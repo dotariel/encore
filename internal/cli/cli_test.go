@@ -1,0 +1,187 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"leaf-audio/internal/library"
+)
+
+type result struct {
+	code int
+	out  string
+	err  string
+}
+
+func writeTrack(t *testing.T, dir, id, artist, title string) {
+	os.MkdirAll(dir, 0o755)
+	meta, _ := json.Marshal(library.Track{ID: id, Artist: artist, Title: title, Duration: 215})
+	if err := os.WriteFile(filepath.Join(dir, id+".json"), meta, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, id+".m4a"), make([]byte, 2_000_000), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// beforeEach points both directories at temp folders and holds two songs in the library.
+func beforeEach(t *testing.T) (lib, leaf string) {
+	lib, leaf = t.TempDir(), t.TempDir()
+	t.Setenv("LEAF_AUDIO_LIBRARY", lib)
+	t.Setenv("LEAF_AUDIO_DIR", leaf)
+	writeTrack(t, lib, "aaaaaaaaaaa", "Kenny Loggins", "Danger Zone")
+	writeTrack(t, lib, "bbbbbbbbbbb", "Shakira", "Dai Dai")
+	return lib, leaf
+}
+
+func runCLI(stdin string, args ...string) result {
+	var out, errOut bytes.Buffer
+	code := Run(args, IO{In: strings.NewReader(stdin), Out: &out, Err: &errOut})
+	return result{code, out.String(), errOut.String()}
+}
+
+func TestListShowsNumberedSongsAndTotals(t *testing.T) {
+	beforeEach(t)
+
+	r := runCLI("", "list")
+
+	want := "  1. Kenny Loggins - Danger Zone  [3:35, 2.0 MB, aaaaaaaaaaa]\n  2. Shakira - Dai Dai  [3:35, 2.0 MB, bbbbbbbbbbb]\n\n2 songs, 4.0 MB\n"
+	if r.code != 0 || r.out != want {
+		t.Errorf("code %d, out:\n%s\nwant:\n%s", r.code, r.out, want)
+	}
+}
+
+func TestListFilterKeepsListNumbers(t *testing.T) {
+	beforeEach(t)
+
+	r := runCLI("", "ls", "shakira")
+
+	if !strings.HasPrefix(r.out, "  2. Shakira - Dai Dai") || !strings.Contains(r.out, "1 songs") {
+		t.Errorf("out:\n%s", r.out)
+	}
+}
+
+func TestDeleteAsksAndHonoursTheAnswer(t *testing.T) {
+	testCases := []struct {
+		stdin   string
+		args    []string
+		deleted bool
+	}{
+		{"n\n", []string{"delete", "danger"}, false},
+		{"", []string{"delete", "danger"}, false},
+		{"y\n", []string{"delete", "danger"}, true},
+		{"", []string{"rm", "1", "-y"}, true},
+	}
+
+	for _, tc := range testCases {
+		lib, _ := beforeEach(t)
+
+		r := runCLI(tc.stdin, tc.args...)
+
+		gone := !library.NewLibrary(lib).Has("aaaaaaaaaaa")
+		if r.code != 0 || gone != tc.deleted {
+			t.Errorf("%v with %q: code %d deleted %v, want %v; out %q err %q", tc.args, tc.stdin, r.code, gone, tc.deleted, r.out, r.err)
+		}
+	}
+}
+
+func TestAmbiguousDeleteListsTheMatchesAndDeletesNothing(t *testing.T) {
+	lib, _ := beforeEach(t)
+
+	r := runCLI("", "delete", "a", "-y")
+
+	if r.code != 1 || !strings.Contains(r.err, `"a" matches 2 songs; be more specific:`) || !strings.Contains(r.err, "Dai Dai") {
+		t.Errorf("code %d err:\n%s", r.code, r.err)
+	}
+	if tracks, _ := library.NewLibrary(lib).Load(); len(tracks) != 2 {
+		t.Errorf("%d songs left, want 2", len(tracks))
+	}
+}
+
+func TestRenameSetsArtistAndTitle(t *testing.T) {
+	lib, _ := beforeEach(t)
+
+	r := runCLI("", "rename", "2", "Shakira", "-", "Dai", "Dai", "(Remix)")
+
+	got, _ := library.NewLibrary(lib).Get("bbbbbbbbbbb")
+	if r.code != 0 || got.Artist != "Shakira" || got.Title != "Dai Dai (Remix)" {
+		t.Errorf("code %d err %q, got %+v", r.code, r.err, got)
+	}
+	if r.out != "Renamed Shakira - Dai Dai to Shakira - Dai Dai (Remix)\n" {
+		t.Errorf("out %q", r.out)
+	}
+}
+
+func TestImportReportsCopiedAndSkipped(t *testing.T) {
+	_, leaf := beforeEach(t)
+	writeTrack(t, leaf, "aaaaaaaaaaa", "Kenny Loggins", "Danger Zone")
+	writeTrack(t, leaf, "ccccccccccc", "Milli Vanilli", "Girl I'm Gonna Miss You")
+
+	r := runCLI("", "import")
+
+	if r.code != 0 || !strings.Contains(r.out, "Imported 1 songs from "+leaf+", 1 already here") {
+		t.Errorf("code %d out %q err %q", r.code, r.out, r.err)
+	}
+}
+
+func TestBareCommandAndPlayOpenThePlayer(t *testing.T) {
+	beforeEach(t)
+	orig := runTUI
+	defer func() { runTUI = orig }()
+	var queries []string
+	runTUI = func(_, _ *library.Library, query string) error {
+		queries = append(queries, query)
+		return nil
+	}
+
+	bare := runCLI("")
+	play := runCLI("", "play", "dai", "dai")
+
+	if bare.code != 0 || play.code != 0 || strings.Join(queries, "|") != "|dai dai" {
+		t.Errorf("codes %d %d, queries %q", bare.code, play.code, queries)
+	}
+}
+
+func TestUsageErrorsExitTwo(t *testing.T) {
+	testCases := [][]string{
+		{"frobnicate"},
+		{"add"},
+		{"delete", "-y"},
+		{"rename", "1"},
+	}
+
+	for _, args := range testCases {
+		beforeEach(t)
+
+		r := runCLI("", args...)
+
+		if r.code != 2 || !strings.Contains(r.err, "Usage:") {
+			t.Errorf("%v: code %d err %q", args, r.code, r.err)
+		}
+	}
+}
+
+func TestHelpPrintsUsage(t *testing.T) {
+	r := runCLI("", "--help")
+
+	if r.code != 0 || !strings.Contains(r.out, "leaf-audio import") {
+		t.Errorf("code %d out %q", r.code, r.out)
+	}
+}
+
+func TestDirectoriesFollowTheEnvironment(t *testing.T) {
+	t.Setenv("LEAF_AUDIO_LIBRARY", "/lib")
+	t.Setenv("LEAF_AUDIO_DIR", "/cache")
+
+	if LibraryDir() != "/lib" || LeafCacheDir() != "/cache" {
+		t.Errorf("LibraryDir %q LeafCacheDir %q", LibraryDir(), LeafCacheDir())
+	}
+	t.Setenv("LEAF_AUDIO_LIBRARY", "")
+	if !strings.HasSuffix(LibraryDir(), filepath.Join("Music", "leaf-audio")) {
+		t.Errorf("default LibraryDir %q", LibraryDir())
+	}
+}

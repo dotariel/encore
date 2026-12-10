@@ -1,33 +1,48 @@
 # leaf-audio
 
-A small CLI to list and delete the songs that `leaf play` saves to its audio cache. leaf has no way to delete a saved song itself: its `s` key only un-keeps a track saved in the same player session, and it prunes the library to the 60 newest tracks on its own.
+A terminal music player with its own library. It finds songs the way `leaf play` does (yt-dlp, YouTube Music search first), keeps them in `~/Music/leaf-audio` with no size limit, and adds what leaf's library lacks: delete, rename, filter, shuffle and import from leaf's cache.
 
 ## Layout
 
-- `leaf-audio`: the whole tool, a single Python 3 script (stdlib only, no build step). It runs directly through its `#!/usr/bin/env python3` line.
-- `~/bin/leaf-audio` is a symlink to this file, which puts it on `PATH`.
+- `main.go`: calls `internal/cli`.
+- `internal/cli`: subcommands and the default directories.
+- `internal/library`: the on-disk library (load, find, delete, rename, import, `found.json`).
+- `internal/fetch`: words or links to a saved song through yt-dlp; Spotify song links become a search.
+- `internal/player`: ffmpeg decodes to raw PCM and `ebitengine/oto` plays it. Seeking restarts ffmpeg at the new offset.
+- `internal/tui`: the bubbletea player screen.
+
+## Build and test
+
+```
+go test -race ./...
+go build -o ~/bin/leaf-audio .
+```
+
+Needs `yt-dlp` and `ffmpeg` on `PATH` (`brew install yt-dlp ffmpeg`). Tests fake yt-dlp and the audio device; one player test runs the real ffmpeg and is skipped without it.
 
 ## Usage
 
 ```
-leaf-audio                       # interactive menu: [l]ist [d]elete [q]uit
-leaf-audio list
-leaf-audio delete <n|id|text>    # list number, YouTube ID, or text in artist/title
-leaf-audio delete <...> -y       # skip the confirmation
+leaf-audio                          # the player
+leaf-audio play <n|id|text>         # the player, starting on a song
+leaf-audio list [text]
+leaf-audio add <words|link>
+leaf-audio delete <n|id|text> [-y]
+leaf-audio rename <n|id|text> "Artist - Title"
+leaf-audio import                   # copy leaf's saved songs in
 ```
 
-Text that matches more than one song deletes nothing and lists the matches instead. List numbers come from sorting by artist, then title, and stay the same in filtered output.
+Player keys: `enter` play, `space` pause, `←/→` 5s, `H/L` 30s, `+/-` volume, `n/p` next/previous, `s` shuffle, `/` filter, `esc` clear, `a` add, `r` rename, `d` delete, `i` import, `R` reload, `?` keys, `q` quit.
 
-## The cache it reads
+A song ending plays the next one in the shown list. Text that matches more than one song in `delete` or `rename` changes nothing and lists the matches.
 
-`~/Library/Caches/leaf/audio`, overridable with `LEAF_AUDIO_DIR`.
+## Directories
 
-- `<id>.m4a`: the audio. `<id>` is the YouTube video ID.
-- `<id>.json`: `{"id", "title", "artist", "duration"}`. leaf lists a track only when both files exist.
-- `found.json`: maps search words or links to an `<id>`, so leaf can skip yt-dlp on a repeat request.
+- Library: `~/Music/leaf-audio`, or `LEAF_AUDIO_LIBRARY`.
+- leaf's cache, read by `import`: `~/Library/Caches/leaf/audio`, or `LEAF_AUDIO_DIR`.
 
-Deleting a song removes its `.m4a`, its `.json`, and every `found.json` entry that points to it. leaf itself never cleans `found.json`, and a stale entry is harmless: leaf just downloads the song again.
+Both use leaf's layout: `<id>.m4a`, `<id>.json` (`{"id","title","artist","duration"}`) and `found.json`, which maps a request to an ID so a repeat skips yt-dlp. Search words are keyed lower-cased with spacing collapsed, links as written, matching leaf.
 
 ## Upstream
 
-leaf is https://github.com/DeepanshuMishraa/leaf (installed through Homebrew from `deepanshumishraa/tap`). The cache format is defined in `src/online.rs` (`Keeping::settle`, `prune`, `KEEP`, `FOUND`, `cache_dir`), and the player's library sidebar is in `src/audiolibrary.rs`. When leaf upgrades, check that file for changes to the cache format.
+leaf is https://github.com/DeepanshuMishraa/leaf. The yt-dlp flags, search order, title parsing and Spotify handling mirror its `src/online.rs` (`fetch`, `search`, `parse_printed`, `song_words`). When leaf changes its cache format, `import` is what breaks.
