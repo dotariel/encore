@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""List and delete songs in leaf's audio cache.
+
+Usage:
+  leaf-audio                 interactive menu
+  leaf-audio list
+  leaf-audio delete <n|id|text> [-y]
+"""
+import json
+import os
+import sys
+from pathlib import Path
+
+AUDIO_DIR = Path(os.environ.get("LEAF_AUDIO_DIR", Path.home() / "Library/Caches/leaf/audio"))
+FOUND = AUDIO_DIR / "found.json"
+
+
+def load_songs():
+    songs = []
+    for meta in sorted(AUDIO_DIR.glob("*.json")):
+        if meta == FOUND:
+            continue
+        try:
+            info = json.loads(meta.read_text())
+        except (OSError, json.JSONDecodeError):
+            continue
+        audio = meta.with_suffix(".m4a")
+        info.setdefault("id", meta.stem)
+        info["size"] = audio.stat().st_size if audio.exists() else 0
+        songs.append(info)
+    songs.sort(key=lambda s: (s.get("artist", "").lower(), s.get("title", "").lower()))
+    for i, s in enumerate(songs, 1):
+        s["n"] = i
+    return songs
+
+
+def fmt_duration(seconds):
+    seconds = int(seconds or 0)
+    return f"{seconds // 60}:{seconds % 60:02d}"
+
+
+def print_songs(songs):
+    if not songs:
+        print("No songs.")
+        return
+    for s in songs:
+        print(f"{s['n']:>3}. {s.get('artist', '?')} - {s.get('title', '?')}"
+              f"  [{fmt_duration(s.get('duration'))}, {s['size'] / 1e6:.1f} MB, {s['id']}]")
+    total = sum(s["size"] for s in songs)
+    print(f"\n{len(songs)} songs, {total / 1e6:.1f} MB")
+
+
+def find_song(songs, query):
+    if query.isdigit() and 1 <= int(query) <= len(songs):
+        return [songs[int(query) - 1]]
+    exact = [s for s in songs if s["id"] == query]
+    if exact:
+        return exact
+    q = query.lower()
+    return [s for s in songs
+            if q in f"{s.get('artist', '')} {s.get('title', '')}".lower()]
+
+
+def delete_song(song):
+    sid = song["id"]
+    for ext in (".m4a", ".json"):
+        (AUDIO_DIR / f"{sid}{ext}").unlink(missing_ok=True)
+    if FOUND.exists():
+        found = json.loads(FOUND.read_text())
+        kept = {k: v for k, v in found.items() if v != sid}
+        if len(kept) != len(found):
+            FOUND.write_text(json.dumps(kept, ensure_ascii=False))
+    print(f"Deleted {song.get('artist', '?')} - {song.get('title', '?')} ({sid})")
+
+
+def confirm(prompt):
+    try:
+        return input(f"{prompt} [y/N] ").strip().lower() in ("y", "yes")
+    except EOFError:
+        return False
+
+
+def cmd_delete(query, assume_yes=False):
+    songs = load_songs()
+    matches = find_song(songs, query)
+    if not matches:
+        print(f"No song matches '{query}'.")
+        return 1
+    if len(matches) > 1:
+        print(f"'{query}' matches {len(matches)} songs; be more specific:")
+        print_songs(matches)
+        return 1
+    song = matches[0]
+    if assume_yes or confirm(f"Delete {song.get('artist', '?')} - {song.get('title', '?')}?"):
+        delete_song(song)
+        return 0
+    print("Cancelled.")
+    return 1
+
+
+def menu():
+    while True:
+        try:
+            choice = input("\n[l]ist  [d]elete  [q]uit > ").strip().lower()
+        except EOFError:
+            return 0
+        if choice in ("l", "list"):
+            print_songs(load_songs())
+        elif choice in ("d", "delete"):
+            print_songs(load_songs())
+            try:
+                query = input("Song number, id or text (blank to cancel): ").strip()
+            except EOFError:
+                return 0
+            if query:
+                cmd_delete(query)
+        elif choice in ("q", "quit", ""):
+            return 0
+
+
+def main(argv):
+    if not AUDIO_DIR.is_dir():
+        print(f"Audio directory not found: {AUDIO_DIR}", file=sys.stderr)
+        return 1
+    if not argv:
+        return menu()
+    cmd, rest = argv[0], argv[1:]
+    if cmd in ("list", "ls", "l"):
+        print_songs(load_songs())
+        return 0
+    if cmd in ("delete", "rm", "d"):
+        assume_yes = "-y" in rest
+        args = [a for a in rest if a != "-y"]
+        if not args:
+            print("Usage: leaf-audio delete <n|id|text> [-y]", file=sys.stderr)
+            return 2
+        return cmd_delete(" ".join(args), assume_yes)
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
