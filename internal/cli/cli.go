@@ -32,8 +32,23 @@ Usage:
   leaf-audio rename <n|id|text> "Artist - Title"
   leaf-audio import                   copy the songs leaf play saved into this library
 
+Playlists (quote a name with spaces when more follows it):
+  leaf-audio playlist                 list playlists
+  leaf-audio playlist new <name>
+  leaf-audio playlist show <name>
+  leaf-audio playlist play <name>     open the player on a playlist
+  leaf-audio playlist add <name> <n|id|text>
+  leaf-audio playlist remove <name> <position|text>
+  leaf-audio playlist rename <name> <new name>
+  leaf-audio playlist delete <name> [-y]
+
 The library is ~/Music/leaf-audio (LEAF_AUDIO_LIBRARY). leaf's cache, read by import,
 is ~/Library/Caches/leaf/audio (LEAF_AUDIO_DIR).`
+
+type startAt struct {
+	song     string
+	playlist string
+}
 
 type IO struct {
 	In  io.Reader
@@ -42,16 +57,20 @@ type IO struct {
 }
 
 // runTUI is swapped in tests, which cannot open an audio device or a terminal.
-var runTUI = func(lib, leaf *library.Library, query string) error {
+var runTUI = func(lib, leaf *library.Library, start startAt) error {
 	p, err := player.New()
 	if err != nil {
 		return err
 	}
 	m := tui.New(lib, leaf, p, fetch.NewFetcher(lib))
-	if query != "" {
-		if err := m.PlayFirst(query); err != nil {
-			return err
-		}
+	switch {
+	case start.playlist != "":
+		err = m.PlayPlaylist(start.playlist)
+	case start.song != "":
+		err = m.PlayFirst(start.song)
+	}
+	if err != nil {
+		return err
 	}
 	_, err = tea.NewProgram(m, tea.WithAltScreen()).Run()
 	return err
@@ -84,12 +103,12 @@ func Run(args []string, stdio IO) int {
 	lib := library.NewLibrary(LibraryDir())
 	leaf := library.NewLibrary(LeafCacheDir())
 	if len(args) == 0 {
-		return fail(stdio, runTUI(lib, leaf, ""))
+		return fail(stdio, runTUI(lib, leaf, startAt{}))
 	}
 	cmd, rest := args[0], args[1:]
 	switch cmd {
 	case "play":
-		return fail(stdio, runTUI(lib, leaf, strings.Join(rest, " ")))
+		return fail(stdio, runTUI(lib, leaf, startAt{song: strings.Join(rest, " ")}))
 	case "list", "ls", "l":
 		return fail(stdio, list(lib, strings.Join(rest, " "), stdio.Out))
 	case "add", "a":
@@ -98,15 +117,7 @@ func Run(args []string, stdio IO) int {
 		}
 		return fail(stdio, add(lib, strings.Join(rest, " "), stdio))
 	case "delete", "rm", "d":
-		yes := false
-		var query []string
-		for _, a := range rest {
-			if a == "-y" || a == "--yes" {
-				yes = true
-			} else {
-				query = append(query, a)
-			}
-		}
+		query, yes := withoutYes(rest)
 		if len(query) == 0 {
 			return usageError(stdio, "delete needs a song number, id or text")
 		}
@@ -116,6 +127,8 @@ func Run(args []string, stdio IO) int {
 			return usageError(stdio, `rename needs a song and "Artist - Title"`)
 		}
 		return fail(stdio, rename(lib, rest[0], strings.Join(rest[1:], " "), stdio.Out))
+	case "playlist", "playlists", "pl":
+		return runPlaylist(lib, leaf, rest, stdio)
 	case "import":
 		return fail(stdio, importLeaf(lib, leaf, stdio.Out))
 	case "help", "-h", "--help":

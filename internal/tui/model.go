@@ -45,6 +45,10 @@ const (
 	adding
 	renaming
 	confirmDelete
+	picking
+	naming
+	renamingPlaylist
+	confirmDeletePlaylist
 )
 
 type (
@@ -67,12 +71,16 @@ type Model struct {
 	player  Player
 	fetcher Fetcher
 
-	tracks  []library.Track
-	visible []library.Track
-	cursor  int
-	offset  int
-	width   int
-	height  int
+	tracks    []library.Track
+	source    []library.Track
+	visible   []library.Track
+	playlists []library.Playlist
+	playlist  *library.Playlist
+	picker    picker
+	cursor    int
+	offset    int
+	width     int
+	height    int
 
 	mode    mode
 	input   textinput.Model
@@ -126,15 +134,16 @@ func (m *Model) reload() {
 		m.status = err.Error()
 	}
 	m.tracks = tracks
+	m.loadPlaylists()
 	m.applyFilter()
 }
 
 func (m *Model) applyFilter() {
 	selected := m.selected().ID
 	if m.filter == "" {
-		m.visible = m.tracks
+		m.visible = m.source
 	} else {
-		m.visible = matching(m.tracks, m.filter)
+		m.visible = matching(m.source, m.filter)
 	}
 	m.cursor = 0
 	if selected != "" {
@@ -226,6 +235,12 @@ func (m *Model) key(msg tea.KeyMsg) tea.Cmd {
 			m.status = "Kept " + m.pending.Name()
 		}
 		return nil
+	case picking:
+		return m.pickerKey(msg)
+	case naming, renamingPlaylist:
+		return m.playlistPromptKey(msg)
+	case confirmDeletePlaylist:
+		return m.confirmDeletePlaylistKey(msg)
 	}
 	// Keys typed faster than a frame arrive as one message; each is its own command.
 	if msg.Type == tea.KeyRunes && len(msg.Runes) > 1 && !msg.Paste {
@@ -312,7 +327,10 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 		}
 		m.pending = t
 		m.mode = confirmDelete
-		m.status = "Delete " + t.Name() + "? y/n"
+		m.status = "Delete " + t.Name() + " from the library? y/n"
+		if len(m.playlists) > 0 {
+			m.status = "Delete " + t.Name() + " from the library and every playlist? y/n"
+		}
 	case "i":
 		m.status = "Importing from leaf…"
 		return m.importLeaf()
@@ -321,6 +339,14 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 		m.status = fmt.Sprintf("%d songs", len(m.tracks))
 	case "?":
 		m.showHelp = !m.showHelp
+	case "tab":
+		m.openPicker(pickSource)
+	case "o":
+		if m.selected().ID != "" {
+			m.openPicker(pickAddTo)
+		}
+	case "x", "J", "K":
+		return m.playlistEditKey(msg.String())
 	}
 	m.clamp()
 	return nil
@@ -455,10 +481,14 @@ func (m *Model) play(t library.Track) error {
 	return nil
 }
 
-// advance moves through the visible list when the playing track is in it, else the whole library.
+// advance moves through the visible list when the playing track is in it, else the shown
+// playlist or library.
 func (m *Model) advance(step int) {
 	list := m.visible
 	if indexOf(list, m.playing.ID) < 0 {
+		list = m.source
+	}
+	if indexOf(list, m.playing.ID) < 0 && m.playlist == nil {
 		list = m.tracks
 	}
 	if len(list) == 0 {

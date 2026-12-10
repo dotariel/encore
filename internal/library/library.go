@@ -166,12 +166,15 @@ func One(tracks []Track, query string) (Track, error) {
 	}
 }
 
-// Delete removes the track's files and every remembered request that found it.
+// Delete removes the track's files, its playlist entries and every remembered request that found it.
 func (l *Library) Delete(t Track) error {
 	for _, p := range []string{l.AudioPath(t.ID), l.metaPath(t.ID)} {
 		if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("deleting %s: %w", p, err)
 		}
+	}
+	if err := l.removeFromPlaylists(t.ID); err != nil {
+		return err
 	}
 	found, err := l.found()
 	if err != nil {

@@ -1,15 +1,15 @@
 # leaf-audio
 
-A terminal music player with its own library. It finds songs the way `leaf play` does (yt-dlp, YouTube Music search first), keeps them in `~/Music/leaf-audio` with no size limit, and adds what leaf's library lacks: delete, rename, filter, shuffle and import from leaf's cache.
+A terminal music player with its own library. It finds songs the way `leaf play` does (yt-dlp, YouTube Music search first), keeps them in `~/Music/leaf-audio` with no size limit, and adds what leaf's library lacks: delete, rename, filter, shuffle, playlists and import from leaf's cache.
 
 ## Layout
 
 - `main.go`: calls `internal/cli`.
 - `internal/cli`: subcommands and the default directories.
-- `internal/library`: the on-disk library (load, find, delete, rename, import, `found.json`).
+- `internal/library`: the on-disk library (load, find, delete, rename, import, `found.json`) and playlists (`playlist.go`).
 - `internal/fetch`: words or links to a saved song through yt-dlp; Spotify song links become a search.
 - `internal/player`: ffmpeg decodes to raw PCM and `ebitengine/oto` plays it. Seeking restarts ffmpeg at the new offset.
-- `internal/tui`: the bubbletea player screen.
+- `internal/tui`: the bubbletea player screen; `playlists.go` holds the playlist picker and edits.
 
 ## Build and test
 
@@ -30,11 +30,21 @@ leaf-audio add <words|link>
 leaf-audio delete <n|id|text> [-y]
 leaf-audio rename <n|id|text> "Artist - Title"
 leaf-audio import                   # copy leaf's saved songs in
+leaf-audio playlist                 # list playlists
+leaf-audio playlist new|show|play <name>
+leaf-audio playlist add <name> <n|id|text>
+leaf-audio playlist remove <name> <position|text>
+leaf-audio playlist rename <name> <new name>
+leaf-audio playlist delete <name> [-y]
 ```
+
+Quote a playlist name with spaces when more arguments follow it.
 
 Player keys: `enter` play, `space` pause, `←/→` 5s, `H/L` 30s, `+/-` volume, `n/p` next/previous, `s` shuffle, `/` filter, `esc` clear, `a` add, `r` rename, `d` delete, `i` import, `R` reload, `?` keys, `q` quit.
 
-A song ending plays the next one in the shown list. Text that matches more than one song in `delete` or `rename` changes nothing and lists the matches.
+Playlists: `tab` picks All songs or a playlist (`n` new, `r` rename, `d` delete in the picker), `o` adds the selected song to a playlist or a new one, and inside a playlist `x` removes a song and `J`/`K` move it.
+
+A song ending plays the next one in the shown list, so a playlist plays in its own order. Text that matches more than one song in `delete` or `rename` changes nothing and lists the matches.
 
 ## Directories
 
@@ -42,6 +52,8 @@ A song ending plays the next one in the shown list. Text that matches more than 
 - leaf's cache, read by `import`: `~/Library/Caches/leaf/audio`, or `LEAF_AUDIO_DIR`.
 
 Both use leaf's layout: `<id>.m4a`, `<id>.json` (`{"id","title","artist","duration"}`) and `found.json`, which maps a request to an ID so a repeat skips yt-dlp. Search words are keyed lower-cased with spacing collapsed, links as written, matching leaf.
+
+Playlists are `playlists/<slug>.json` in the library: `{"name", "ids"}`, IDs in play order. Names are unique ignoring case. Deleting a song from the library removes it from every playlist; an ID whose song is gone is skipped when shown.
 
 ## Upstream
 

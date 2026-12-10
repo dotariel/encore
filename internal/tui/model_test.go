@@ -295,7 +295,7 @@ func TestDeleteAsksFirstAndStopsThePlayingSong(t *testing.T) {
 	m, p, _ := beforeEach(t)
 	press(m, "enter", "d")
 
-	if !strings.Contains(m.View(), "Delete Abba - Waterloo? y/n") {
+	if !strings.Contains(m.View(), "Delete Abba - Waterloo from the library? y/n") {
 		t.Fatalf("no confirmation:\n%s", m.View())
 	}
 	press(m, "y")

@@ -24,6 +24,7 @@ var (
 var helpLines = []string{
 	"enter play  space pause  ←/→ 5s  H/L 30s  +/- volume  n/p next/prev  s shuffle",
 	"/ filter  esc clear  a add  r rename  d delete  i import from leaf  R reload  q quit",
+	"tab playlists  o add to playlist  x remove from playlist  J/K move in playlist",
 }
 
 func FormatDuration(seconds float64) string {
@@ -35,7 +36,11 @@ func (m *Model) View() string {
 	var b strings.Builder
 	b.WriteString(m.header())
 	b.WriteString("\n\n")
-	b.WriteString(m.list())
+	if m.picker.open {
+		b.WriteString(m.pickerView())
+	} else {
+		b.WriteString(m.list())
+	}
 	b.WriteString("\n")
 	b.WriteString(m.nowPlaying())
 	b.WriteString("\n")
@@ -49,11 +54,12 @@ func (m *Model) View() string {
 }
 
 func (m *Model) header() string {
-	count := fmt.Sprintf("%d songs", len(m.tracks))
+	count := fmt.Sprintf("%d songs", len(m.source))
 	if m.filter != "" {
-		count = fmt.Sprintf("%d of %d songs matching %q", len(m.visible), len(m.tracks), m.filter)
+		count = fmt.Sprintf("%d of %d songs matching %q", len(m.visible), len(m.source), m.filter)
 	}
-	return titleStyle.Render("leaf-audio") + "  " + dimStyle.Render(count+"  ? keys")
+	return titleStyle.Render("leaf-audio") + "  " + nowStyle.Render(m.sourceName()) + "  " +
+		dimStyle.Render(count+"  tab playlists  ? keys")
 }
 
 func (m *Model) list() string {
@@ -61,8 +67,11 @@ func (m *Model) list() string {
 	lines := make([]string, 0, h)
 	if len(m.visible) == 0 {
 		empty := "No songs. Press a to add one, or i to import leaf's."
-		if m.filter != "" {
+		switch {
+		case m.filter != "":
 			empty = "Nothing matches. esc clears the filter."
+		case m.playlist != nil:
+			empty = "This playlist is empty. In All songs (tab), o adds a song to it."
 		}
 		lines = append(lines, dimStyle.Render(empty))
 	}
@@ -133,8 +142,49 @@ func progressBar(pos, dur float64, width int) string {
 }
 
 func (m *Model) statusLine() string {
-	if m.mode == filtering || m.mode == adding || m.mode == renaming {
+	if m.mode == filtering || m.mode == adding || m.mode == renaming || m.mode == naming || m.mode == renamingPlaylist {
 		return m.input.View()
 	}
 	return statusStyle.Render(ansi.Truncate(m.status, max(m.width, 10), "…"))
+}
+
+func (m *Model) pickerView() string {
+	h := m.listHeight()
+	lines := []string{dimStyle.Render("Show which songs?")}
+	if m.picker.purpose == pickAddTo {
+		lines[0] = dimStyle.Render("Add " + m.selected().Name() + " to:")
+	}
+	var rows []string
+	if m.picker.purpose == pickSource {
+		mark := "  "
+		if m.playlist == nil {
+			mark = "• "
+		}
+		rows = append(rows, fmt.Sprintf("%sAll songs  (%d)", mark, len(m.tracks)))
+	}
+	for _, p := range m.playlists {
+		mark := "  "
+		switch {
+		case m.picker.purpose == pickSource && m.playlist != nil && p.Same(*m.playlist):
+			mark = "• "
+		case m.picker.purpose == pickAddTo && p.Has(m.selected().ID):
+			mark = "✓ "
+		}
+		rows = append(rows, fmt.Sprintf("%s%s  (%d)", mark, p.Name, len(p.Songs(m.tracks))))
+	}
+	if m.picker.purpose == pickAddTo {
+		rows = append(rows, "+ New playlist…")
+	}
+	start := max(m.picker.cursor-(h-2), 0)
+	for i := start; i < len(rows) && len(lines) < h; i++ {
+		row := ansi.Truncate(rows[i], max(m.width, 10), "…")
+		if i == m.picker.cursor {
+			row = cursorStyle.Render(row + strings.Repeat(" ", max(m.width-lipgloss.Width(row), 0)))
+		}
+		lines = append(lines, row)
+	}
+	for len(lines) < h {
+		lines = append(lines, "")
+	}
+	return strings.Join(lines, "\n")
 }

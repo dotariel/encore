@@ -132,17 +132,24 @@ func TestBareCommandAndPlayOpenThePlayer(t *testing.T) {
 	beforeEach(t)
 	orig := runTUI
 	defer func() { runTUI = orig }()
-	var queries []string
-	runTUI = func(_, _ *library.Library, query string) error {
-		queries = append(queries, query)
+	var starts []startAt
+	runTUI = func(_, _ *library.Library, start startAt) error {
+		starts = append(starts, start)
 		return nil
 	}
 
 	bare := runCLI("")
 	play := runCLI("", "play", "dai", "dai")
+	playlist := runCLI("", "playlist", "play", "road", "trip")
 
-	if bare.code != 0 || play.code != 0 || strings.Join(queries, "|") != "|dai dai" {
-		t.Errorf("codes %d %d, queries %q", bare.code, play.code, queries)
+	want := []startAt{{}, {song: "dai dai"}, {playlist: "road trip"}}
+	if bare.code != 0 || play.code != 0 || playlist.code != 0 || len(starts) != 3 {
+		t.Fatalf("codes %d %d %d, starts %+v", bare.code, play.code, playlist.code, starts)
+	}
+	for i := range want {
+		if starts[i] != want[i] {
+			t.Errorf("start %d = %+v, want %+v", i, starts[i], want[i])
+		}
 	}
 }
 
