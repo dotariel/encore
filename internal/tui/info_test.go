@@ -89,3 +89,19 @@ func TestTInSongInfoEditsTagsAndComesBack(t *testing.T) {
 		t.Errorf("mode %v; box after tagging:\n%s", m.mode, after)
 	}
 }
+
+func TestTheLogoTopsTheSongListAndMovesToTheStageWhenItIsHidden(t *testing.T) {
+	m, _, _ := beforeEach(t)
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
+
+	shown := strings.Split(ansi.Strip(m.View()), "\n")
+	press(m, "b")
+	hidden := strings.Split(ansi.Strip(m.View()), "\n")
+
+	if !strings.HasPrefix(shown[0], "  ▃▅█▄▆ encore") || !strings.Contains(shown[1], "All songs") {
+		t.Errorf("first rows with the list:\n%s\n%s", shown[0], shown[1])
+	}
+	if !strings.HasPrefix(hidden[0], " ▃▅█▄▆ encore") {
+		t.Errorf("first row with the list hidden: %q", hidden[0])
+	}
+}

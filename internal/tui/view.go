@@ -84,7 +84,7 @@ func (m *Model) leftPanel() []string {
 		body = m.pickerView()
 		keys = m.keyHints([][2]string{{"enter", "choose"}, {"esc", "close"}})
 	}
-	lines := append([]string{""}, strings.Split(body, "\n")...)
+	lines := append([]string{"  " + m.logo()}, strings.Split(body, "\n")...)
 	for len(lines) < m.height-1 {
 		lines = append(lines, "")
 	}
@@ -97,6 +97,14 @@ func (m *Model) keyHints(pairs [][2]string) string {
 		parts[i] = m.st.key.Render(p[0]) + " " + m.st.dim.Render(p[1])
 	}
 	return strings.Join(parts, "   ")
+}
+
+// logo is the brand's mark and wordmark in text: five spectrum bars with the middle one lit,
+// then "en" in the text color and "core" in the theme's amber.
+func (m *Model) logo() string {
+	amber := m.st.status.Bold(true)
+	return m.st.dim.Render("▃▅") + amber.Render("█") + m.st.dim.Render("▄▆") + " " +
+		m.st.bright.Render("en") + amber.Render("core")
 }
 
 // heading names the songs shown, with the filter if any, and counts them on the right.
@@ -183,11 +191,20 @@ func (m *Model) stage() []string {
 		block = append(block, "", next)
 	}
 	lines := make([]string, h)
-	top := max((h-1-len(block))/2, 0)
+	// With the song list hidden the logo moves to the stage's top-left corner, so the
+	// stage starts a row lower.
+	first := 0
+	if m.listHidden {
+		first = 1
+	}
+	top := max((h-1-len(block))/2, first)
 	for i, line := range block {
 		if top+i < h-1 {
 			lines[top+i] = center(line, w)
 		}
+	}
+	if m.listHidden && h > 0 {
+		lines[0] = " " + m.logo()
 	}
 	if h > 0 {
 		lines[h-1] = center(m.bottomLine(), w)

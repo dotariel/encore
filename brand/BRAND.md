@@ -77,6 +77,9 @@ Clear space is one bar width (11 units) on every side. Below 32 px always use th
 - [`lockup-stacked.svg`](./assets/lockup-stacked.svg): mark over wordmark, for square spots.
 - [`banner.svg`](./assets/banner.svg): the dark lockup on its own rounded stage, for the README. One image that
   reads on light and dark pages, since GitHub does not resolve a relative `<picture>` `srcset` in a private repo.
+- In the terminal player, where no SVG can draw, the logo is text: `▃▅█▄▆ encore`, the bars in the theme's
+  muted color with the middle one in its amber, `en` in the text color and `core` in amber, both bold. It tops
+  the song list, and moves to the stage's top-left corner when the list is hidden.
 - App icon: [`icon-dark.svg`](./assets/icon-dark.svg) (primary) and [`icon-light.svg`](./assets/icon-light.svg),
   with rasterized `favicon-16.png`, `favicon-32.png` and `icon-512.png`.
 
