@@ -11,6 +11,10 @@ A terminal music player with its own library. It finds songs the way `leaf play`
 - `internal/player`: ffmpeg decodes to raw PCM and `ebitengine/oto` plays it. Seeking restarts ffmpeg at the new offset.
 - `internal/tui`: the bubbletea player screen: a 40-column song list (title, then artist and length) beside a stage that centers the song, the visualizer, progress and transport, with the keys on the bottom row; `playlists.go` holds the playlist picker and edits, `wave.go` and `spectrum.go` the visualizers (braille waveform, FFT bars) of what is playing, from the PCM the player keeps.
 
+## Specs
+
+`docs/specs/<topic>.md`, one per subsystem or feature. A change to specified behavior updates its spec in the same commit. Designs not built yet: `server.md` (the playback server, first) and `mcp.md` (the MCP server on top of it).
+
 ## Build and test
 
 ```
