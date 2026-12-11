@@ -18,7 +18,7 @@ const (
 	seekStep     = 5
 	longSeekStep = 30
 	volumeStep   = 0.1
-	// tickInterval is fast enough for the waveform to move smoothly.
+	// tickInterval is fast enough for the visualizer to move smoothly.
 	tickInterval = 50 * time.Millisecond
 )
 
@@ -94,14 +94,14 @@ type Model struct {
 	fetching []string
 	status   string
 	showHelp bool
-	showWave bool
+	viz      visualizer
 }
 
 // New builds the model. leaf is leaf's own cache, the source for import.
 func New(lib, leaf *library.Library, p Player, f Fetcher) *Model {
 	input := textinput.New()
 	input.CharLimit = 500
-	m := &Model{lib: lib, leaf: leaf, player: p, fetcher: f, input: input, height: 24, width: 80, showWave: true}
+	m := &Model{lib: lib, leaf: leaf, player: p, fetcher: f, input: input, height: 24, width: 80}
 	m.reload()
 	return m
 }
@@ -177,8 +177,8 @@ func (m *Model) listHeight() int {
 	if m.showHelp {
 		h -= len(helpLines)
 	}
-	if m.showWave {
-		h -= waveRows
+	if m.viz != vizOff {
+		h -= vizRows
 	}
 	return max(h, 1)
 }
@@ -302,7 +302,8 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 	case "s":
 		m.shuffle = !m.shuffle
 	case "v":
-		m.showWave = !m.showWave
+		m.viz = (m.viz + 1) % visualizer(len(vizNames))
+		m.status = "Visualizer: " + vizNames[m.viz]
 		m.clamp()
 	case "/":
 		m.mode = filtering

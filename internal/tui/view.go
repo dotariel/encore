@@ -23,7 +23,7 @@ var (
 )
 
 var helpLines = []string{
-	"enter play  space pause  ←/→ 5s  H/L 30s  +/- volume  n/p next/prev  s shuffle  v waveform",
+	"enter play  space pause  ←/→ 5s  H/L 30s  +/- volume  n/p next/prev  s shuffle  v visualizer",
 	"/ filter  esc clear  a add  r rename  d delete  i import from leaf  R reload  q quit",
 	"tab playlists  o add to playlist  x remove from playlist  J/K move in playlist",
 }
@@ -43,8 +43,8 @@ func (m *Model) View() string {
 		b.WriteString(m.list())
 	}
 	b.WriteString("\n")
-	if m.showWave {
-		b.WriteString(waveStyle.Render(strings.Join(waveform(m.player.Samples(waveSamples), m.width, waveRows), "\n")))
+	if m.viz != vizOff {
+		b.WriteString(waveStyle.Render(strings.Join(m.visualizer(), "\n")))
 		b.WriteString("\n")
 	}
 	b.WriteString(m.nowPlaying())
@@ -56,6 +56,13 @@ func (m *Model) View() string {
 		}
 	}
 	return b.String()
+}
+
+func (m *Model) visualizer() []string {
+	if m.viz == vizSpectrum {
+		return spectrum(m.player.Samples(spectrumSamples), m.width, vizRows)
+	}
+	return waveform(m.player.Samples(waveSamples), m.width, vizRows)
 }
 
 func (m *Model) header() string {

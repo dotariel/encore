@@ -3,10 +3,20 @@ package tui
 import "strings"
 
 const (
-	waveRows = 4
+	vizRows = 4
 	// waveSamples is about 50ms of audio, a few cycles of a low note.
 	waveSamples = 2205
 )
+
+type visualizer int
+
+const (
+	vizWave visualizer = iota
+	vizSpectrum
+	vizOff
+)
+
+var vizNames = [...]string{"waveform", "spectrum", "off"}
 
 // brailleDots holds the bit for each dot of a braille cell, by row then column.
 var brailleDots = [4][2]rune{{0x01, 0x08}, {0x02, 0x10}, {0x04, 0x20}, {0x40, 0x80}}

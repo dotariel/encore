@@ -474,7 +474,7 @@ func TestNowPlayingFitsTheWidth(t *testing.T) {
 	}
 }
 
-func TestWaveformShowsAboveNowPlayingAndVHidesIt(t *testing.T) {
+func TestVCyclesWaveformSpectrumAndOff(t *testing.T) {
 	m, p, _ := beforeEach(t)
 	p.SamplesFunc = func(count int) []float64 {
 		samples := make([]float64, count)
@@ -484,16 +484,20 @@ func TestWaveformShowsAboveNowPlayingAndVHidesIt(t *testing.T) {
 		return samples
 	}
 	press(m, "enter")
-	full := strings.Repeat("⣿", 100)
 
-	shown := m.View()
+	wave := m.View()
 	press(m, "v")
-	hidden := m.View()
+	bars := m.View()
+	press(m, "v")
+	off := m.View()
 
-	if !strings.Contains(shown, full) || strings.Count(shown, "\n") != strings.Count(hidden, "\n") {
-		t.Errorf("shown view lacks a full waveform or changes height:\n%s", shown)
+	if !strings.Contains(wave, strings.Repeat("⣿", 100)) {
+		t.Errorf("first style is not a full waveform:\n%s", wave)
 	}
-	if strings.Contains(hidden, "⣿") || m.listHeight() != 14 {
-		t.Errorf("hidden view still has the waveform or list height %d is not 14:\n%s", m.listHeight(), hidden)
+	if !strings.Contains(bars, "Visualizer: spectrum") || !strings.Contains(bars, "▁ ▁") {
+		t.Errorf("second style is not the spectrum:\n%s", bars)
+	}
+	if strings.Count(wave, "\n") != strings.Count(off, "\n") || strings.Contains(off, "▁ ▁") || m.listHeight() != 14 {
+		t.Errorf("off still draws, changes height, or list height %d is not 14:\n%s", m.listHeight(), off)
 	}
 }

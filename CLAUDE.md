@@ -9,7 +9,7 @@ A terminal music player with its own library. It finds songs the way `leaf play`
 - `internal/library`: the on-disk library (load, find, delete, rename, import, `found.json`) and playlists (`playlist.go`).
 - `internal/fetch`: words or links to a saved song through yt-dlp; Spotify song links become a search.
 - `internal/player`: ffmpeg decodes to raw PCM and `ebitengine/oto` plays it. Seeking restarts ffmpeg at the new offset.
-- `internal/tui`: the bubbletea player screen; `playlists.go` holds the playlist picker and edits, `wave.go` the braille waveform of what is playing, from the PCM the player keeps.
+- `internal/tui`: the bubbletea player screen; `playlists.go` holds the playlist picker and edits, `wave.go` and `spectrum.go` the visualizers (braille waveform, FFT bars) of what is playing, from the PCM the player keeps.
 
 ## Build and test
 
@@ -40,7 +40,7 @@ tapedeck playlist delete <name> [-y]
 
 Quote a playlist name with spaces when more arguments follow it.
 
-Player keys: `enter` play, `space` pause, `←/→` 5s, `H/L` 30s, `+/-` volume, `n/p` next/previous, `s` shuffle, `v` waveform, `/` filter, `esc` clear, `a` add, `r` rename, `d` delete, `i` import, `R` reload, `?` keys, `q` quit.
+Player keys: `enter` play, `space` pause, `←/→` 5s, `H/L` 30s, `+/-` volume, `n/p` next/previous, `s` shuffle, `v` visualizer (waveform, spectrum, off), `/` filter, `esc` clear, `a` add, `r` rename, `d` delete, `i` import, `R` reload, `?` keys, `q` quit.
 
 Playlists: `tab` picks All songs or a playlist (`n` new, `r` rename, `d` delete in the picker), `o` adds the selected song to a playlist or a new one, and inside a playlist `x` removes a song and `J`/`K` move it.
 
