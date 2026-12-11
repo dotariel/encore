@@ -72,8 +72,8 @@ func (l *Library) Playlist(name string) (Playlist, error) {
 
 func (l *Library) CreatePlaylist(name string) (Playlist, error) {
 	name = strings.TrimSpace(name)
-	if name == "" {
-		return Playlist{}, errors.New("a playlist needs a name")
+	if err := checkPlaylistName(name); err != nil {
+		return Playlist{}, err
 	}
 	if _, err := l.Playlist(name); err == nil {
 		return Playlist{}, fmt.Errorf("%q: %w", name, ErrPlaylistExists)
@@ -140,8 +140,8 @@ func (l *Library) DeletePlaylist(p Playlist) error {
 
 func (l *Library) RenamePlaylist(p Playlist, name string) (Playlist, error) {
 	name = strings.TrimSpace(name)
-	if name == "" {
-		return p, errors.New("a playlist needs a name")
+	if err := checkPlaylistName(name); err != nil {
+		return p, err
 	}
 	if other, err := l.Playlist(name); err == nil && other.file != p.file {
 		return p, fmt.Errorf("%q: %w", name, ErrPlaylistExists)
@@ -230,3 +230,14 @@ func indexOf(ids []string, id string) int {
 func (p Playlist) Same(other Playlist) bool { return p.file == other.file }
 
 func (p Playlist) Has(id string) bool { return indexOf(p.IDs, id) >= 0 }
+
+// checkPlaylistName keeps names that a source could mistake for a view.
+func checkPlaylistName(name string) error {
+	switch {
+	case name == "":
+		return errors.New("a playlist needs a name")
+	case strings.HasPrefix(name, viewPrefix):
+		return fmt.Errorf("a playlist name can't start with %s", viewPrefix)
+	}
+	return nil
+}

@@ -139,4 +139,11 @@ func TestScreenshots(t *testing.T) {
 
 	press(m, "u")
 	shot(t, m, "queue")
+	press(m, "esc")
+
+	pressTab(m)
+	for i := 0; i < 10 && m.browseRows()[m.picker.cursor].kind != library.Artist; i++ {
+		press(m, "j")
+	}
+	shot(t, m, "browse")
 }

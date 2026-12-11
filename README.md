@@ -199,6 +199,14 @@ artist, title and length out, so it's off until you turn it on: `,` in the playe
 |---|---|
 | ![The Song info box](docs/screenshots/song-info.svg) | ![The queue](docs/screenshots/queue.svg) |
 
+**Browsing** (`tab`): the left side becomes a browser. **Library** has All songs, Liked, Recently added
+(the last 30 days) and Most played; **Browse** opens every artist, genre, tag or decade, with how many songs
+each holds; then your **Playlists**. Pick one and the list shows just those songs. Play from it and encore
+keeps playing within it, the way it does for a playlist. Agents can play the same views ("play my liked
+songs", "something from the 80s").
+
+![The browser](docs/screenshots/browse.svg)
+
 <details>
 <summary><b>Every key</b></summary>
 
@@ -215,7 +223,7 @@ artist, title and length out, so it's off until you turn it on: `,` in the playe
 | `u` | The queue: what's playing, what's queued next (`x` removes one), and what follows |
 | `A` | Agents: who connected, from which folder, and what they did |
 | `/` | Filter the list as you type, `esc` clears it |
-| `tab` | Switch between All songs and your playlists |
+| `tab` | Browse: All songs, Liked, Recently added, Most played, by artist, genre, tag or decade, and your playlists |
 | `o` | Add the selected song to a playlist |
 | `a` `r` `d` | Add, rename, delete |
 | `b` | Hide or show the song list (the stage takes the whole width) |
@@ -290,7 +298,7 @@ encore playlist play "Road Trip"
 encore playlist show | remove | rename | delete ...
 ```
 
-In the player, `tab` switches playlists, `o` adds the selected song to one, and inside a playlist `x`
+In the player, `tab` opens the browser (playlists are at its bottom), `o` adds the selected song to one, and inside a playlist `x`
 removes a song and `J`/`K` move it.
 
 The server exits after 30 minutes with nothing playing and nobody connected, and logs to

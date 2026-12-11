@@ -25,7 +25,7 @@ var helpGroups = [][]keyGroup{
 		{"Library", [][2]string{{"/", "filter"}, {"esc", "clear filter"}, {"a", "add a song"}, {"r", "rename"}, {"d", "delete"}, {"i", "import from leaf"}, {"R", "reload"}}},
 	},
 	{
-		{"Playlists", [][2]string{{"tab", "pick a playlist"}, {"o", "add to playlist"}, {"x", "remove from it"}, {"J/K", "move in it"}}},
+		{"Playlists", [][2]string{{"tab", "browse: views, artists, playlists"}, {"o", "add to playlist"}, {"x", "remove from it"}, {"J/K", "move in it"}}},
 		{"View", [][2]string{{"A", "agents"}, {"b", "song list"}, {"v", "visualizer"}, {"c", "captions"}, {"T", "theme"}, {",", "settings"}, {"?", "these keys"}, {"q", "quit, music plays on"}, {"Q", "stop music and quit"}}},
 	},
 }

@@ -20,7 +20,7 @@ The Go module is `app/` (`go.mod` is there; the module is still named `encore`, 
 
 ## Specs
 
-`docs/specs/<topic>.md`, one per subsystem or feature: `server.md` (the playback server, its protocol, its queue and up next, and its clients), `mcp.md` (the MCP tools), `analysis.md` (leveling and the song outline), `lyrics.md` (captions), `import-files.md` (adding songs from disk), `song-metadata.md` (what agents pick by: features, history, tags, filters), `settings.md` (the settings modal and `encore config`), `media-keys.md` (the keyboard's media keys and Now Playing, macOS) and `agent-log.md` (who connected and what they did). A change to specified behavior updates its spec in the same commit.
+`docs/specs/<topic>.md`, one per subsystem or feature: `server.md` (the playback server, its protocol, its queue and up next, and its clients), `mcp.md` (the MCP tools), `analysis.md` (leveling and the song outline), `lyrics.md` (captions), `import-files.md` (adding songs from disk), `song-metadata.md` (what agents pick by: features, history, tags, filters), `settings.md` (the settings modal and `encore config`), `media-keys.md` (the keyboard's media keys and Now Playing, macOS) and `agent-log.md` (who connected and what they did), `browse.md` (the `tab` browser and views as queue sources). A change to specified behavior updates its spec in the same commit.
 
 ## Build and test
 
@@ -76,7 +76,7 @@ Quote a playlist name with spaces when more arguments follow it.
 
 Player keys: `enter` play, `space` pause, `←/→` 5s, `H/L` 30s, `+/-` volume, `M` mute, `n/p` next/previous, `s` shuffle, `e` play next, `E` clear up next, `u` queue, `A` agents, `N` leveling, `c` captions, `f` like, `F` dislike, `t` tags, `m` song info, `b` song list, `,` settings, `v` visualizer (waveform, spectrum, off), `T` theme picker (`enter` keeps, `esc` cancels), `/` filter, `esc` clear, `a` add, `r` rename, `d` delete, `i` import, `R` reload, `?` keys (`esc` closes), `q` quit (the music plays on), `Q` stop the music and the server.
 
-Playlists: `tab` picks All songs or a playlist (`n` new, `r` rename, `d` delete in the picker), `o` adds the selected song to a playlist or a new one, and inside a playlist `x` removes a song and `J`/`K` move it.
+Browsing and playlists: `tab` opens the browser (All songs, Liked, Recently added, Most played; Artists, Genres, Tags and Decades, each opening a list of groups; then playlists, with `n` new, `r` rename, `d` delete), `o` adds the selected song to a playlist or a new one, and inside a playlist `x` removes a song and `J`/`K` move it.
 
 A song ending plays the next one in the list that was shown when it started (the server keeps that queue), so a playlist plays in its own order. Text that matches more than one song in `delete` or `rename` changes nothing and lists the matches.
 

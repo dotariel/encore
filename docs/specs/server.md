@@ -95,8 +95,8 @@ adds shows up in an open TUI.
 | `hello` | | Returns `version` with the state. The first call on a connection. |
 | `state` | | Nothing. |
 | `frame` | `samples` | The state, plus the last `samples` mono samples heard (at most 4096), as base64 little-endian int16. The TUI calls it every tick for the visualizer. |
-| `play` | `id`, `source?`, `filter?` | Builds the queue from `source` (a playlist name, or All songs when absent) narrowed by `filter` (the TUI's `/` text, matched as `library.Find` does), and plays `id` from it. `id` must be in that queue. |
-| `play_list` | `source` | Plays a playlist from its first song (a random one when shuffle is on). |
+| `play` | `id`, `source?`, `filter?` | Builds the queue from `source` (a [view](browse.md) such as `@liked` or `@artist:Abba`, a playlist name, or All songs when absent) narrowed by `filter` (the TUI's `/` text, matched as `library.Find` does), and plays `id` from it. `id` must be in that queue. |
+| `play_list` | `source` | Plays a playlist or a view from its first song (a random one when shuffle is on). |
 | `pause`, `resume`, `toggle` | | `resume` (and `toggle` when stopped) restarts the queue's song, or with no queue yet plays All songs from the top, so a hotkey bound to `toggle` starts music from nothing. |
 | `next`, `previous` | | Moves through the queue, wrapping at both ends, as `n`/`p` do now. |
 | `seek` | `to` or `by` (seconds) | Clamped to the song, as `Player.Seek` does now. |

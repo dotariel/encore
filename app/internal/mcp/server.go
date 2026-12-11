@@ -210,6 +210,7 @@ type (
 	playIn struct {
 		Song     string `json:"song,omitempty" jsonschema:"the song to play; with no song and no playlist, play resumes"`
 		Playlist string `json:"playlist,omitempty" jsonschema:"the playlist to play from its first song, or the one the song plays in"`
+		View     string `json:"view,omitempty" jsonschema:"instead of a playlist, a view of the library to play from its first song, or the one the song plays in, so play continues within it: liked, recent (added in the last 30 days), top (most played), artist:<name>, genre:<name>, tag:<name> or decade:<1980>"`
 	}
 	seekIn struct {
 		To string   `json:"to,omitempty" jsonschema:"a place in the song: seconds (90) or minutes and seconds (1:30)"`
@@ -289,7 +290,7 @@ func NewServer(lib, leaf *library.Library, f Fetcher, p Player, look lyrics.Look
 	sdk.AddTool(s, &sdk.Tool{Name: "import_from_leaf", Description: "Copy the songs leaf play saved into this library."}, t.importFromLeaf)
 
 	sdk.AddTool(s, &sdk.Tool{Name: "now_playing", Description: "What is playing: the song and everything known about it, position, volume, shuffle, the queue it plays from and the songs up next.", Annotations: read}, t.nowPlaying)
-	sdk.AddTool(s, &sdk.Tool{Name: "play", Description: "Play a song (in All songs, or in the playlist given), or a playlist from its first song. With neither, resume."}, t.play)
+	sdk.AddTool(s, &sdk.Tool{Name: "play", Description: "Play a song (in All songs, or in the playlist or view given), or a playlist or view from its first song. With none, resume. A view keeps play within liked songs, recent additions, the most played, or one artist, genre, tag or decade."}, t.play)
 	sdk.AddTool(s, &sdk.Tool{Name: "pause", Description: "Pause the music."}, t.command(protocol.Pause))
 	sdk.AddTool(s, &sdk.Tool{Name: "resume", Description: "Resume the music, or start the library from the top when nothing was queued."}, t.command(protocol.Resume))
 	sdk.AddTool(s, &sdk.Tool{Name: "next", Description: "Play the next song in the queue."}, t.command(protocol.Next))
@@ -647,6 +648,13 @@ func (t *tools) play(_ context.Context, _ *sdk.CallToolRequest, in playIn) (*sdk
 			return nil, protocol.State{}, err
 		}
 		req = protocol.Request{Cmd: protocol.PlayList, Source: p.Name}
+	}
+	if in.View != "" {
+		v, ok := library.ParseView("@" + strings.TrimPrefix(in.View, "@"))
+		if !ok {
+			return nil, protocol.State{}, fmt.Errorf("view %q: use liked, recent, top, artist:<name>, genre:<name>, tag:<name> or decade:<1980>", in.View)
+		}
+		req = protocol.Request{Cmd: protocol.PlayList, Source: v.Source()}
 	}
 	if in.Song != "" {
 		track, err := t.find(in.Song)

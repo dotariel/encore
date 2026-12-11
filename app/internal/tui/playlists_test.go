@@ -37,9 +37,9 @@ func TestTabShowsAPlaylistInItsOwnOrder(t *testing.T) {
 
 	pressTab(m)
 	picker := m.View()
-	press(m, "j", "enter")
+	press(m, "G", "enter")
 
-	if !strings.Contains(picker, "• All songs  (3)") || !strings.Contains(picker, "Mix  (2)") {
+	if !strings.Contains(picker, "• All songs") || !strings.Contains(picker, "Mix") || !strings.Contains(picker, "Playlists") {
 		t.Errorf("picker:\n%s", picker)
 	}
 	if visibleIDs(m) != "c,a" || m.visible[0].N != 1 {
@@ -49,7 +49,7 @@ func TestTabShowsAPlaylistInItsOwnOrder(t *testing.T) {
 		t.Errorf("view:\n%s", view)
 	}
 	pressTab(m)
-	press(m, "k", "enter")
+	press(m, "g", "enter")
 	if visibleIDs(m) != "a,b,c" {
 		t.Errorf("back to all songs: %s", visibleIDs(m))
 	}
@@ -58,7 +58,7 @@ func TestTabShowsAPlaylistInItsOwnOrder(t *testing.T) {
 func TestNextStaysInsideThePlaylist(t *testing.T) {
 	m, p := beforeEachWithPlaylist(t)
 	pressTab(m)
-	press(m, "j", "enter", "enter")
+	press(m, "G", "enter", "enter")
 
 	press(m, "n", "n")
 
@@ -104,7 +104,7 @@ func TestAddToANewPlaylistNamedOnTheSpot(t *testing.T) {
 func TestRemoveAndMoveInsideAPlaylist(t *testing.T) {
 	m, _ := beforeEachWithPlaylist(t)
 	pressTab(m)
-	press(m, "j", "enter")
+	press(m, "G", "enter")
 
 	press(m, "J")
 	moved := visibleIDs(m)
@@ -136,7 +136,7 @@ func TestPickerCreatesRenamesAndDeletesPlaylists(t *testing.T) {
 	press(m, "n")
 	typeText(m, "Chill")
 	press(m, "enter")
-	created := m.picker.cursor
+	created := m.browseRows()[m.picker.cursor]
 	press(m, "r")
 	m.input.SetValue("Calm")
 	press(m, "enter")
@@ -144,8 +144,8 @@ func TestPickerCreatesRenamesAndDeletesPlaylists(t *testing.T) {
 	confirm := m.status
 	press(m, "y")
 
-	if created != 1 {
-		t.Errorf("cursor after create = %d, want 1 (Chill sorts first)", created)
+	if created.playlist == nil || created.playlist.Name != "Chill" {
+		t.Errorf("cursor after create is on %+v, want the new playlist", created)
 	}
 	if !strings.Contains(confirm, "Delete the playlist Calm? Its songs stay in the library.") {
 		t.Errorf("confirm %q", confirm)
@@ -159,7 +159,7 @@ func TestPickerCreatesRenamesAndDeletesPlaylists(t *testing.T) {
 func TestDeletingTheShownPlaylistFallsBackToAllSongs(t *testing.T) {
 	m, _ := beforeEachWithPlaylist(t)
 	pressTab(m)
-	press(m, "j", "enter")
+	press(m, "G", "enter")
 	pressTab(m)
 
 	press(m, "d", "y", "esc")
@@ -172,7 +172,7 @@ func TestDeletingTheShownPlaylistFallsBackToAllSongs(t *testing.T) {
 func TestRenamingTheShownPlaylistKeepsShowingIt(t *testing.T) {
 	m, _ := beforeEachWithPlaylist(t)
 	pressTab(m)
-	press(m, "j", "enter")
+	press(m, "G", "enter")
 	pressTab(m)
 
 	press(m, "r")
@@ -222,7 +222,7 @@ func TestPlaylistSongsGoneFromTheLibraryAreSkipped(t *testing.T) {
 	m.lib.AddToPlaylist(mix, "vanished")
 
 	pressTab(m)
-	press(m, "j", "enter")
+	press(m, "G", "enter")
 
 	if visibleIDs(m) != "c,a" {
 		t.Errorf("visible %s", visibleIDs(m))

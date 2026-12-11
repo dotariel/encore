@@ -212,6 +212,8 @@ func TestPlayResolvesSongsAndPlaylistsAndStartsTheServer(t *testing.T) {
 		{map[string]any{"playlist": "mix"}, protocol.Request{Cmd: protocol.PlayList, Source: "Mix"}},
 		{map[string]any{"song": "3", "playlist": "Mix"}, protocol.Request{Cmd: protocol.Play, ID: "ccccccccccc", Source: "Mix"}},
 		{map[string]any{}, protocol.Request{Cmd: protocol.Resume}},
+		{map[string]any{"view": "artist:Abba"}, protocol.Request{Cmd: protocol.PlayList, Source: "@artist:Abba"}},
+		{map[string]any{"song": "blondie", "view": "liked"}, protocol.Request{Cmd: protocol.Play, ID: "bbbbbbbbbbb", Source: "@liked"}},
 	}
 
 	for _, tc := range testCases {
@@ -221,6 +223,16 @@ func TestPlayResolvesSongsAndPlaylistsAndStartsTheServer(t *testing.T) {
 		if isErr || got.Cmd != tc.want.Cmd || got.ID != tc.want.ID || got.Source != tc.want.Source || !p.starts[0] {
 			t.Errorf("play %v sent %+v start %v, want %+v", tc.args, got, p.starts[0], tc.want)
 		}
+	}
+}
+
+func TestPlayRefusesAViewItDoesNotKnow(t *testing.T) {
+	s, p, _, _ := beforeEach(t)
+
+	text, isErr := call(t, s, "play", map[string]any{"view": "mood:happy"})
+
+	if !isErr || !strings.Contains(text, "artist:<name>") || len(p.requests) != 0 {
+		t.Errorf("error %v %q, requests %v", isErr, text, p.requests)
 	}
 }
 

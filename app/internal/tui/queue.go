@@ -68,7 +68,9 @@ func (m *Model) queueBox() []string {
 	}
 	body = append(body, "")
 	source := m.state.Queue.Source
-	if source == "" {
+	if v, ok := library.ParseView(source); ok {
+		source = v.Name()
+	} else if source == "" {
 		source = "All songs"
 	}
 	if m.state.Queue.Filter != "" {

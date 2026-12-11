@@ -101,6 +101,7 @@ type Model struct {
 	visible   []library.Track
 	playlists []library.Playlist
 	playlist  *library.Playlist
+	view      *library.View
 	picker    picker
 	cursor    int
 	offset    int
@@ -172,7 +173,9 @@ func (m *Model) reattach() {
 	if m.playingID() == "" {
 		return
 	}
-	if src := m.state.Queue.Source; src != "" {
+	if v, ok := library.ParseView(m.state.Queue.Source); ok {
+		m.showView(v)
+	} else if src := m.state.Queue.Source; src != "" {
 		if p, err := m.lib.Playlist(src); err == nil {
 			m.show(&p)
 		}
@@ -807,11 +810,14 @@ func (m *Model) importLeaf() tea.Cmd {
 	}
 }
 
-// play asks the server to play t from the list as shown: this playlist or All songs,
+// play asks the server to play t from the list as shown: this view, playlist or All songs,
 // narrowed by the filter, so a song ending plays the next one shown.
 func (m *Model) play(t library.Track) error {
 	source := ""
-	if m.playlist != nil {
+	switch {
+	case m.view != nil:
+		source = m.view.Source()
+	case m.playlist != nil:
 		source = m.playlist.Name
 	}
 	return m.request(protocol.Request{Cmd: protocol.Play, ID: t.ID, Source: source, Filter: m.filter}, true)

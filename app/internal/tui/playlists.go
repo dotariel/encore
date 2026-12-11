@@ -2,6 +2,8 @@ package tui
 
 import (
 	"fmt"
+	"slices"
+	"time"
 
 	"encore/internal/library"
 	"encore/internal/protocol"
@@ -21,6 +23,8 @@ type picker struct {
 	purpose pickPurpose
 	cursor  int
 	target  library.Playlist
+	// kind is the group kind being browsed, such as artists; "" is the top level.
+	kind string
 }
 
 func (m *Model) loadPlaylists() {
@@ -38,15 +42,21 @@ func (m *Model) loadPlaylists() {
 			}
 		}
 	}
-	if m.playlist == nil {
+	switch {
+	case m.view != nil:
+		m.source = m.view.Songs(m.tracks, m.lib.Stats(), time.Now())
+	case m.playlist == nil:
 		m.source = m.tracks
-	} else {
+	default:
 		m.source = m.playlist.Songs(m.tracks)
 	}
 }
 
 func (m *Model) sourceName() string {
-	if m.playlist == nil {
+	switch {
+	case m.view != nil:
+		return m.view.Name()
+	case m.playlist == nil:
 		return "All songs"
 	}
 	return m.playlist.Name
@@ -62,7 +72,7 @@ func (m *Model) PlayPlaylist(name string) error {
 }
 
 func (m *Model) show(p *library.Playlist) {
-	m.playlist = p
+	m.playlist, m.view = p, nil
 	m.filter = ""
 	m.cursor, m.offset = 0, 0
 	m.loadPlaylists()
@@ -80,10 +90,14 @@ func (m *Model) pickerLen() int {
 }
 
 func (m *Model) pickedPlaylist() (library.Playlist, bool) {
-	i := m.picker.cursor
 	if m.picker.purpose == pickSource {
-		i--
+		rows := m.browseRows()
+		if c := m.picker.cursor; c < len(rows) && rows[c].playlist != nil {
+			return *rows[c].playlist, true
+		}
+		return library.Playlist{}, false
 	}
+	i := m.picker.cursor
 	if i < 0 || i >= len(m.playlists) {
 		return library.Playlist{}, false
 	}
@@ -94,12 +108,11 @@ func (m *Model) openPicker(purpose pickPurpose) {
 	m.loadPlaylists()
 	m.picker = picker{open: true, purpose: purpose}
 	m.mode = picking
-	if purpose == pickSource && m.playlist != nil {
-		for i, p := range m.playlists {
-			if p.Same(*m.playlist) {
-				m.picker.cursor = i + 1
-			}
+	if purpose == pickSource {
+		if m.view != nil && slices.Contains(library.GroupKinds, m.view.Kind) {
+			m.picker.kind = m.view.Kind
 		}
+		m.picker.cursor = m.currentRow()
 	}
 	m.status = "enter choose  n new  r rename  d delete  esc close"
 	if purpose == pickAddTo {
@@ -114,6 +127,20 @@ func (m *Model) closePicker() {
 
 func (m *Model) pickerKey(msg tea.KeyMsg) tea.Cmd {
 	m.status = ""
+	if m.picker.purpose == pickSource {
+		switch msg.String() {
+		case "j", "down", "k", "up", "g", "home", "G", "end":
+			m.browseMove(msg.String())
+			return nil
+		case "esc", "h", "left":
+			if m.picker.kind != "" {
+				kind := m.picker.kind
+				m.picker.kind = ""
+				m.picker.cursor = m.rowOf(func(r browseRow) bool { return r.kind == kind })
+				return nil
+			}
+		}
+	}
 	switch msg.String() {
 	case "j", "down":
 		m.picker.cursor = min(m.picker.cursor+1, m.pickerLen()-1)
@@ -145,17 +172,10 @@ func (m *Model) pickerKey(msg tea.KeyMsg) tea.Cmd {
 }
 
 func (m *Model) choose() tea.Cmd {
-	p, ok := m.pickedPlaylist()
 	if m.picker.purpose == pickSource {
-		m.closePicker()
-		if ok {
-			m.show(&p)
-		} else {
-			m.show(nil)
-		}
-		m.status = fmt.Sprintf("%s, %d songs", m.sourceName(), len(m.source))
-		return nil
+		return m.chooseRow()
 	}
+	p, ok := m.pickedPlaylist()
 	if !ok {
 		return m.promptPlaylist(naming, "New playlist name: ", "")
 	}
@@ -230,11 +250,7 @@ func (m *Model) playlistPromptKey(msg tea.KeyMsg) tea.Cmd {
 		return nil
 	}
 	m.loadPlaylists()
-	for i, existing := range m.playlists {
-		if existing.Same(p) {
-			m.picker.cursor = i + 1
-		}
-	}
+	m.picker.cursor = m.rowOf(func(r browseRow) bool { return r.playlist != nil && r.playlist.Same(p) })
 	m.status = "Created " + p.Name + ". In the song list, o adds a song to it."
 	return nil
 }
@@ -253,7 +269,7 @@ func (m *Model) confirmDeletePlaylistKey(msg tea.KeyMsg) tea.Cmd {
 	m.loadPlaylists()
 	m.applyFilter()
 	m.changed()
-	m.picker.cursor = min(m.picker.cursor, m.pickerLen()-1)
+	m.picker.cursor = m.currentRow()
 	m.status = "Deleted the playlist " + p.Name
 	return nil
 }

@@ -364,13 +364,16 @@ func (s *Server) do(req protocol.Request) (protocol.Reply, error) {
 	return reply, nil
 }
 
-// ids lists the songs of source (a playlist, or All songs when empty) narrowed by filter.
+// ids lists the songs of source (a view, a playlist, or All songs when empty) narrowed by
+// filter.
 func (s *Server) ids(source, filter string) ([]string, error) {
 	tracks, err := s.lib.Load()
 	if err != nil {
 		return nil, err
 	}
-	if source != "" {
+	if v, ok := library.ParseView(source); ok {
+		tracks = v.Songs(tracks, s.lib.Stats(), time.Now())
+	} else if source != "" {
 		p, err := s.lib.Playlist(source)
 		if err != nil {
 			return nil, err

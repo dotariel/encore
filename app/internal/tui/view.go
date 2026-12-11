@@ -143,6 +143,8 @@ func (m *Model) list() string {
 			empty = "Nothing matches. esc clears the filter."
 		case m.playlist != nil:
 			empty = "This playlist is empty. In All songs (tab), o adds a song to it."
+		case m.view != nil:
+			empty = "No songs here yet."
 		}
 		for _, line := range strings.Split(lipgloss.NewStyle().Width(m.listWidth()-4).Render(empty), "\n") {
 			lines = append(lines, "  "+m.st.dim.Render(line))
@@ -378,6 +380,9 @@ func (m *Model) bottomLine() string {
 }
 
 func (m *Model) pickerView() string {
+	if m.picker.purpose == pickSource {
+		return m.browseView()
+	}
 	h := m.listHeight()
 	lines := []string{"  " + m.st.bright.Render("Show which songs?"), ""}
 	if m.picker.purpose == pickAddTo {

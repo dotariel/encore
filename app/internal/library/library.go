@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const foundFile = "found.json"
@@ -55,6 +56,8 @@ type Track struct {
 	N    int    `json:"-"`
 	Path string `json:"-"`
 	Size int64  `json:"-"`
+	// Added is when the song's file was saved to the library.
+	Added time.Time `json:"-"`
 }
 
 func (t Track) Name() string {
@@ -123,7 +126,7 @@ func (l *Library) read(id string) (Track, bool) {
 	if err != nil {
 		return Track{}, false
 	}
-	t.Size = info.Size()
+	t.Size, t.Added = info.Size(), info.ModTime()
 	return t, true
 }
 

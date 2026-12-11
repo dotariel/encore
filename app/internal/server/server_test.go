@@ -175,6 +175,20 @@ func TestPlayListPlaysAPlaylistInItsOwnOrder(t *testing.T) {
 	}
 }
 
+func TestPlayingAViewKeepsPlayWithinIt(t *testing.T) {
+	s, p, lib := beforeEach(t)
+	for _, id := range []string{"a", "c"} {
+		lib.UpdateTrack(id, func(t *library.Track) error { t.Liked = protocol.Bool(true); return nil })
+	}
+
+	st := do(t, s, protocol.Request{Cmd: protocol.PlayList, Source: "@liked"})
+	do(t, s, protocol.Request{Cmd: protocol.Next})
+
+	if p.playedIDs() != "a,c" || st.Queue.Source != "@liked" || st.Queue.Length != 2 {
+		t.Errorf("played %s source %q queue %+v", p.playedIDs(), st.Queue.Source, st.Queue)
+	}
+}
+
 func TestRequestsTheServerCannotHonorAreErrors(t *testing.T) {
 	s, _, _ := beforeEach(t)
 	testCases := []struct {
