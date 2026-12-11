@@ -1,30 +1,41 @@
 package tui
 
 import (
+	"strings"
 	"testing"
 
 	"tapedeck/internal/library"
 )
 
-func TestTCyclesThemesAndRemembersTheChoice(t *testing.T) {
+func TestThemePickerPreviewsThenKeepsTheChoice(t *testing.T) {
 	m, p, f := beforeEach(t)
 
-	press(m, "T")
+	press(m, "T", "j")
+	previewing, picker := m.theme.name, m.View()
+	press(m, "enter")
 	reopened := New(m.lib, m.leaf, p, f)
 
-	if m.theme.name != "deck-light" || m.status != "Theme: deck-light" {
-		t.Errorf("theme %q status %q, want deck-light", m.theme.name, m.status)
+	if previewing != "deck-light" || !strings.Contains(picker, "deepspan") || !strings.Contains(picker, "Theme") {
+		t.Errorf("previewing %q; picker:\n%s", previewing, picker)
 	}
-	if reopened.theme.name != "deck-light" || m.lib.Settings() != (library.Settings{Theme: "deck-light"}) {
-		t.Errorf("reopened with %q, settings %+v", reopened.theme.name, m.lib.Settings())
+	if m.mode != normal || m.status != "Theme: deck-light" || reopened.theme.name != "deck-light" {
+		t.Errorf("mode %v status %q reopened with %q", m.mode, m.status, reopened.theme.name)
 	}
 }
 
-func TestThemesWrapAroundAndUnknownNamesAreTheDefault(t *testing.T) {
-	last := themes[len(themes)-1]
+func TestEscInTheThemePickerPutsTheOldThemeBack(t *testing.T) {
+	m, _, _ := beforeEach(t)
 
-	if last.next().name != "deck-dark" || themeNamed("nope").name != "deck-dark" || themeNamed("deepspan").bg != "#090b12" {
-		t.Errorf("next of %s = %s, unknown = %s", last.name, last.next().name, themeNamed("nope").name)
+	press(m, "T", "j", "j", "esc")
+
+	if m.theme.name != "deck-dark" || m.mode != normal || m.lib.Settings() != (library.Settings{}) {
+		t.Errorf("theme %q mode %v settings %+v", m.theme.name, m.mode, m.lib.Settings())
+	}
+}
+
+func TestUnknownThemeNamesAreTheDefault(t *testing.T) {
+	if themeNamed("nope").name != "deck-dark" || themeNamed("deepspan").bg != "#090b12" {
+		t.Errorf("unknown = %s, deepspan bg = %s", themeNamed("nope").name, themeNamed("deepspan").bg)
 	}
 }
 

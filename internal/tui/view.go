@@ -18,12 +18,6 @@ const (
 	maxBarsWidth   = 76
 )
 
-var helpLines = []string{
-	"enter play  space pause  ←/→ 5s  H/L 30s  +/- volume  n/p next/prev  s shuffle",
-	"/ filter  esc clear  a add  r rename  d delete  i import from leaf  R reload  q quit",
-	"tab playlists  o add to playlist  x remove from playlist  J/K move  v visualizer  T theme",
-}
-
 func FormatDuration(seconds float64) string {
 	s := int(seconds)
 	return fmt.Sprintf("%d:%02d", s/60, s%60)
@@ -38,7 +32,16 @@ func (m *Model) View() string {
 	sep := m.st.line.Render("│")
 	lines := make([]string, m.height)
 	for i := range lines {
-		lines[i] = m.st.fill(left[i]+strings.Repeat(" ", max(lw-lipgloss.Width(left[i]), 0))+sep+stage[i], m.width)
+		lines[i] = left[i] + strings.Repeat(" ", max(lw-lipgloss.Width(left[i]), 0)) + sep + stage[i]
+	}
+	switch m.mode {
+	case helping:
+		overlay(lines, m.helpBox(), m.width)
+	case choosingTheme:
+		overlay(lines, m.themeBox(), m.width)
+	}
+	for i, line := range lines {
+		lines[i] = m.st.fill(line, m.width)
 	}
 	return strings.Join(lines, "\n")
 }
@@ -148,12 +151,6 @@ func (m *Model) stage() []string {
 	}
 	block = append(block, m.progress(inner)...)
 	block = append(block, "", m.transport())
-	if m.showHelp {
-		block = append(block, "")
-		for _, line := range helpLines {
-			block = append(block, m.st.dim.Render(line))
-		}
-	}
 	lines := make([]string, h)
 	top := max((h-1-len(block))/2, 0)
 	for i, line := range block {

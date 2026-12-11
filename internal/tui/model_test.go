@@ -507,3 +507,18 @@ func TestVCyclesWaveformSpectrumAndOff(t *testing.T) {
 		t.Errorf("off still draws or changes height:\n%s", off)
 	}
 }
+
+func TestQuestionMarkOpensTheKeysAndEscClosesThem(t *testing.T) {
+	m, p, _ := beforeEach(t)
+
+	press(m, "?")
+	open := m.View()
+	press(m, "j", "esc")
+
+	if !strings.Contains(open, "Playback") || !strings.Contains(open, "import from leaf") {
+		t.Errorf("keys modal missing:\n%s", open)
+	}
+	if m.mode != normal || m.cursor != 0 || len(p.played) != 0 {
+		t.Errorf("mode %v cursor %d: keys behind the modal took effect", m.mode, m.cursor)
+	}
+}

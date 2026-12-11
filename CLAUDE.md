@@ -40,7 +40,7 @@ tapedeck playlist delete <name> [-y]
 
 Quote a playlist name with spaces when more arguments follow it.
 
-Player keys: `enter` play, `space` pause, `←/→` 5s, `H/L` 30s, `+/-` volume, `n/p` next/previous, `s` shuffle, `v` visualizer (waveform, spectrum, off), `T` theme, `/` filter, `esc` clear, `a` add, `r` rename, `d` delete, `i` import, `R` reload, `?` keys, `q` quit.
+Player keys: `enter` play, `space` pause, `←/→` 5s, `H/L` 30s, `+/-` volume, `n/p` next/previous, `s` shuffle, `v` visualizer (waveform, spectrum, off), `T` theme picker (`enter` keeps, `esc` cancels), `/` filter, `esc` clear, `a` add, `r` rename, `d` delete, `i` import, `R` reload, `?` keys (`esc` closes), `q` quit.
 
 Playlists: `tab` picks All songs or a playlist (`n` new, `r` rename, `d` delete in the picker), `o` adds the selected song to a playlist or a new one, and inside a playlist `x` removes a song and `J`/`K` move it.
 
@@ -53,7 +53,7 @@ A song ending plays the next one in the shown list, so a playlist plays in its o
 
 Both use leaf's layout: `<id>.m4a`, `<id>.json` (`{"id","title","artist","duration"}`) and `found.json`, which maps a request to an ID so a repeat skips yt-dlp. Search words are keyed lower-cased with spacing collapsed, links as written, matching leaf.
 
-Settings are `settings.json` in the library: `{"theme"}`, the last theme `T` chose. The themes are copied from the skins of deck, a terminal tool with k9s-style themes, into `internal/tui/theme.go`: deck-dark (the default), deck-light, the two color-blind ones, deepspan and terminal.
+Settings are `settings.json` in the library: `{"theme"}`, the last theme chosen in the `T` picker. The themes are copied from the skins of deck, a terminal tool with k9s-style themes, into `internal/tui/theme.go`: deck-dark (the default), deck-light, the two color-blind ones, deepspan and terminal.
 
 Playlists are `playlists/<slug>.json` in the library: `{"name", "ids"}`, IDs in play order. Names are unique ignoring case. Deleting a song from the library removes it from every playlist; an ID whose song is gone is skipped when shown.
 

@@ -55,21 +55,13 @@ func themeNamed(name string) theme {
 	return themes[0]
 }
 
-func (t theme) next() theme {
-	for i, th := range themes {
-		if th.name == t.name {
-			return themes[(i+1)%len(themes)]
-		}
-	}
-	return themes[0]
-}
-
 type styles struct {
 	bright, text, dim, faint, line, key, accent, status, peak lipgloss.Style
 	reflection                                                [reflectionRows]lipgloss.Style
 	from, to                                                  string
-	// paint starts the background; empty when the theme keeps the terminal's.
-	paint string
+	// paint starts the background and dialog a modal's; empty when the theme keeps the
+	// terminal's.
+	paint, dialog string
 }
 
 func newStyles(t theme) styles {
@@ -87,10 +79,16 @@ func newStyles(t theme) styles {
 		s.reflection[i] = fg(c)
 	}
 	if t.bg != "" {
-		r := lipgloss.NewStyle().Background(lipgloss.Color(t.bg)).Render("x")
-		s.paint = r[:strings.Index(r, "x")]
+		s.paint, s.dialog = background(t.bg), background(blend(t.bg, t.fg, 0.06))
 	}
 	return s
+}
+
+// background is the escape sequence that starts c as the background, empty when the
+// terminal shows no color.
+func background(c string) string {
+	r := lipgloss.NewStyle().Background(lipgloss.Color(c)).Render("x")
+	return r[:strings.Index(r, "x")]
 }
 
 // bar is the gradient's color for bar i of n.
@@ -102,14 +100,18 @@ func (s styles) bar(i, n int) lipgloss.Style {
 	return lipgloss.NewStyle().Foreground(lipgloss.Color(blend(s.from, s.to, t)))
 }
 
-// fill paints the background under a line, including after each reset inside it, and
-// pads it to width.
 func (s styles) fill(line string, width int) string {
-	if s.paint == "" {
+	return paintWith(s.paint, line, width)
+}
+
+// paintWith paints the background seq under a line, including after each reset inside
+// it, and pads it to width.
+func paintWith(seq, line string, width int) string {
+	if seq == "" {
 		return line
 	}
 	pad := strings.Repeat(" ", max(width-lipgloss.Width(line), 0))
-	return s.paint + strings.ReplaceAll(line, "\x1b[0m", "\x1b[0m"+s.paint) + pad + "\x1b[0m"
+	return seq + strings.ReplaceAll(line, "\x1b[0m", "\x1b[0m"+seq) + pad + "\x1b[0m"
 }
 
 // blend mixes two #rrggbb colors, t of the way from a to b.

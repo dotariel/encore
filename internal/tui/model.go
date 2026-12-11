@@ -51,6 +51,8 @@ const (
 	naming
 	renamingPlaylist
 	confirmDeletePlaylist
+	helping
+	choosingTheme
 )
 
 type (
@@ -93,13 +95,15 @@ type Model struct {
 	shuffle  bool
 	fetching []string
 	status   string
-	showHelp bool
 	levels   []float64
 	peaks    []float64
 	title    string
 	theme    theme
-	st       styles
-	viz      visualizer
+	// themeBefore is the theme to put back when the picker is cancelled.
+	themeBefore theme
+	themeCursor int
+	st          styles
+	viz         visualizer
 }
 
 // New builds the model. leaf is leaf's own cache, the source for import.
@@ -279,6 +283,10 @@ func (m *Model) key(msg tea.KeyMsg) tea.Cmd {
 		return m.playlistPromptKey(msg)
 	case confirmDeletePlaylist:
 		return m.confirmDeletePlaylistKey(msg)
+	case helping:
+		return m.helpKey(msg)
+	case choosingTheme:
+		return m.themeKey(msg)
 	}
 	// Keys typed faster than a frame arrive as one message; each is its own command.
 	if msg.Type == tea.KeyRunes && len(msg.Runes) > 1 && !msg.Paste {
@@ -334,11 +342,7 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 	case "s":
 		m.shuffle = !m.shuffle
 	case "T":
-		m.useTheme(m.theme.next())
-		m.status = "Theme: " + m.theme.name
-		if err := m.lib.SaveSettings(library.Settings{Theme: m.theme.name}); err != nil {
-			m.status += " (not saved: " + err.Error() + ")"
-		}
+		m.openThemes()
 	case "v":
 		m.viz = (m.viz + 1) % visualizer(len(vizNames))
 		m.status = "Visualizer: " + vizNames[m.viz]
@@ -387,7 +391,7 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 		m.reload()
 		m.status = fmt.Sprintf("%d songs", len(m.tracks))
 	case "?":
-		m.showHelp = !m.showHelp
+		m.mode = helping
 	case "tab":
 		m.openPicker(pickSource)
 	case "o":
