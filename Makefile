@@ -1,12 +1,21 @@
 BINDIR ?= $(HOME)/bin
 
-.PHONY: build test install dist release
+.PHONY: build test check install dist release
 
 build:
 	go build -o encore .
 
 test:
 	go test -race ./...
+
+# check is everything before a release: vet here and for Windows, the tests, and a build of
+# every released platform.
+check:
+	go vet ./...
+	GOOS=windows go vet ./...
+	go test -race ./...
+	scripts/dist.sh check
+	rm -rf dist
 
 install: test
 	mkdir -p $(BINDIR)
@@ -17,8 +26,7 @@ dist:
 	scripts/dist.sh $(VERSION)
 
 # release publishes VERSION, an existing tag, from this machine: tests, the dist archives,
-# then a GitHub release. The release workflow does the same on GitHub when hosted runners
-# are available.
+# then a GitHub release.
 release: test
 	@test -n "$(VERSION)" || (echo "make release VERSION=v0.1.0 (a tag already pushed)"; exit 1)
 	@git rev-parse -q --verify "refs/tags/$(VERSION)" >/dev/null || (echo "no tag $(VERSION); git tag -a $(VERSION) -m 'encore $(VERSION)' && git push origin $(VERSION)"; exit 1)

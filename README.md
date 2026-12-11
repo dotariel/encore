@@ -237,13 +237,17 @@ The mark, wordmark, colors and type are in [`brand/`](brand/), with the rules in
 ```
 make test           # go test -race ./...
 make build
+make check          # vet (here and for Windows), the tests, and a build of every platform
 make dist           # every released platform into dist/, with checksums
 make release VERSION=v0.1.0   # tests, builds and publishes that tag as a GitHub release
 ```
 
-The workflows in `.github/workflows` do the same on GitHub: CI on each push to `master` and each pull request,
-and a release when a `v*` tag is pushed. They need GitHub-hosted runners, which this repository's enterprise
-currently turns off; until they're on, `make release` publishes from your machine.
+Releases are cut from a machine, not CI: tag, push the tag, then `make release`.
+
+```
+git tag -a v0.2.0 -m "encore v0.2.0" && git push origin v0.2.0
+make release VERSION=v0.2.0
+```
 
 The tests never open an audio device, never start a real server and never touch the network. A few use
 the real ffmpeg and skip themselves when it isn't installed. How each part works is in `docs/specs/`,
