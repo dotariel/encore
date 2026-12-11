@@ -9,14 +9,15 @@ import (
 
 // Files kept beside <id>.m4a: the analysis outline and the lyrics cache.
 const (
-	outlineExt  = ".outline"
-	lyricsExt   = ".lrc"
-	noLyricsExt = ".nolyrics"
+	outlineExt     = ".outline"
+	lyricsExt      = ".lrc"
+	plainLyricsExt = ".txt"
+	noLyricsExt    = ".nolyrics"
 )
 
 func (l *Library) sidecars(id string) []string {
 	var paths []string
-	for _, ext := range []string{outlineExt, lyricsExt, noLyricsExt} {
+	for _, ext := range []string{outlineExt, lyricsExt, plainLyricsExt, noLyricsExt} {
 		paths = append(paths, filepath.Join(l.Dir, id+ext))
 	}
 	return paths
@@ -62,14 +63,28 @@ func (l *Library) Outline(id string) []byte {
 	return data
 }
 
-// Lyrics returns the cached LRC text. known is true once the song has been looked up,
-// whether or not lyrics were found.
+// Lyrics returns the cached synced lyrics, as LRC text. known is true once the song has
+// been looked up, whether or not synced lyrics were found.
 func (l *Library) Lyrics(id string) (lrc string, known bool) {
 	if data, err := os.ReadFile(filepath.Join(l.Dir, id+lyricsExt)); err == nil {
 		return string(data), true
 	}
-	_, err := os.Stat(filepath.Join(l.Dir, id+noLyricsExt))
-	return "", err == nil
+	for _, ext := range []string{plainLyricsExt, noLyricsExt} {
+		if _, err := os.Stat(filepath.Join(l.Dir, id+ext)); err == nil {
+			return "", true
+		}
+	}
+	return "", false
+}
+
+// PlainLyrics returns the cached lyrics without timings, kept when LRCLIB had no synced ones.
+func (l *Library) PlainLyrics(id string) (string, bool) {
+	data, err := os.ReadFile(filepath.Join(l.Dir, id+plainLyricsExt))
+	return string(data), err == nil
+}
+
+func (l *Library) SavePlainLyrics(id, text string) error {
+	return writeAtomic(filepath.Join(l.Dir, id+plainLyricsExt), []byte(text))
 }
 
 func (l *Library) SaveLyrics(id, lrc string) error {
@@ -81,8 +96,11 @@ func (l *Library) SaveNoLyrics(id string) error {
 	return writeAtomic(filepath.Join(l.Dir, id+noLyricsExt), nil)
 }
 
+// ForgetLyrics drops whatever is cached of a song's lyrics, so they are looked up again.
+func (l *Library) ForgetLyrics(id string) error { return l.forgetLyrics(id) }
+
 func (l *Library) forgetLyrics(id string) error {
-	for _, ext := range []string{lyricsExt, noLyricsExt} {
+	for _, ext := range []string{lyricsExt, plainLyricsExt, noLyricsExt} {
 		if err := os.Remove(filepath.Join(l.Dir, id+ext)); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("forgetting lyrics: %w", err)
 		}

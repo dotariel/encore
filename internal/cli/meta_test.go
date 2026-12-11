@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"encore/internal/library"
+	"encore/internal/lyrics"
 	"encore/internal/server"
 )
 
@@ -114,5 +115,42 @@ func TestConfigListsSetsAndRefuses(t *testing.T) {
 	}
 	if library.NewLibrary(lib).Settings().Idle() != 60 {
 		t.Error("idle_minutes not saved")
+	}
+}
+
+type fakeLooker struct {
+	LookupFunc func(title string) (lyrics.Answer, error)
+}
+
+func (f fakeLooker) Lookup(_ context.Context, _, title string, _ float64) (lyrics.Answer, error) {
+	return f.LookupFunc(title)
+}
+
+func TestLyricsPrintsTheWordsAndCachesThem(t *testing.T) {
+	lib, _ := beforeEach(t)
+	original := lyricsLooker
+	defer func() { lyricsLooker = original }()
+	asked := 0
+	lyricsLooker = fakeLooker{LookupFunc: func(title string) (lyrics.Answer, error) {
+		asked++
+		if title == "Dai Dai" {
+			return lyrics.Answer{Plain: "Oh, yeah\noh, yeah"}, nil
+		}
+		return lyrics.Answer{Synced: "[ar:Kenny]\n[00:05.00]Revvin' up your engine\n[00:08.00]Listen to her howlin' roar"}, nil
+	}}
+
+	words := runCLI("", "lyrics", "danger")
+	again := runCLI("", "lyrics", "1", "--synced")
+	plain := runCLI("", "lyrics", "shakira")
+	plainSynced := runCLI("", "lyrics", "shakira", "--synced")
+
+	if words.out != "Revvin' up your engine\nListen to her howlin' roar\n" || !strings.HasPrefix(again.out, "[ar:Kenny]") || asked != 2 {
+		t.Errorf("words %q again %q asked %d", words.out, again.out, asked)
+	}
+	if plain.out != "Oh, yeah\noh, yeah\n" || plainSynced.code != 1 || !strings.Contains(plainSynced.err, "without timings only") {
+		t.Errorf("plain %q; plain --synced %d %q", plain.out, plainSynced.code, plainSynced.err)
+	}
+	if _, ok := library.NewLibrary(lib).PlainLyrics("bbbbbbbbbbb"); !ok {
+		t.Error("plain lyrics were not kept")
 	}
 }

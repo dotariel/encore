@@ -45,9 +45,9 @@ claude   ● encore - play (playlist: "Deep Work")
 claude mcp add --scope user encore -- encore mcp
 ```
 
-From then on an agent has 29 tools over your music. It can find songs by what they sound like and what
+From then on an agent has 30 tools over your music. It can find songs by what they sound like and what
 they're for (`list_songs`), read and change the library (`add_song`, `import_files`, `rename_song`,
-`delete_song`), learn from you (`like_song`, `tag_songs`, `describe_song`), build playlists
+`delete_song`), learn from you (`like_song`, `tag_songs`, `describe_song`), read lyrics (`get_lyrics`), build playlists
 (`create_playlist`, `add_to_playlist` and the rest), and drive playback (`play`, `pause`, `next`,
 `enqueue`, `seek`, `set_volume`, `set_shuffle`, `now_playing`). Every result is JSON, so the agent works
 from facts rather than screen text.
@@ -163,6 +163,7 @@ encore server status | stop
 encore list --tag focus --instrumental --bpm 70-110 --long
 encore tag danger zone +deploy-celebration
 encore like 3                   # or dislike, or like --off
+encore lyrics danger zone       # the words; --synced for timings
 encore config                   # every setting; encore config enrich on
 ```
 

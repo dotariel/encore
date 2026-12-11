@@ -55,6 +55,7 @@ encore list --tag focus --instrumental --bpm 70-110 --long
 encore tag <n|id|text> +focus -party
 encore like|dislike [--off] <n|id|text>
 encore describe <n|id|text> "..."
+encore lyrics <n|id|text> [--synced] [--refresh]
 encore enrich [--all|--on|--off]    # genres and moods from MusicBrainz/Last.fm; background off until --on
 encore config [name [value]]
 encore server stop|status
@@ -80,7 +81,7 @@ Both use leaf's layout: `<id>.m4a`, `<id>.json` (`{"id","title","artist","durati
 
 Settings are `settings.json` in the library (mode 0600): theme, volume, visualizer, level, captions, enrich (off unless true), contact, lastfm_key, idle_minutes. `,` in the player and `encore config` change them. Each writer changes only its own key (`UpdateSettings`). The themes are copied from the skins of deck, a terminal tool with k9s-style themes, into `internal/tui/theme.go`: deck-dark (the default), deck-light, the two color-blind ones, deepspan and terminal, plus synthwave, tape-amber, catppuccin-mocha and tokyo-night.
 
-Listens go to `history.jsonl` and `stats.json` in the library (server-written). Beside each song encore may keep `<id>.outline` (512 bytes of loudness over time), `<id>.lrc` (synced lyrics) or `<id>.nolyrics` (looked up, none found). Delete removes them; rename forgets the lyrics.
+Listens go to `history.jsonl` and `stats.json` in the library (server-written). Beside each song encore may keep `<id>.outline` (512 bytes of loudness over time), `<id>.lrc` (synced lyrics), `<id>.txt` (lyrics without timings) or `<id>.nolyrics` (looked up, none found). Delete removes them; rename forgets the lyrics.
 
 Playlists are `playlists/<slug>.json` in the library: `{"name", "ids"}`, IDs in play order. Names are unique ignoring case. Deleting a song from the library removes it from every playlist; an ID whose song is gone is skipped when shown.
 

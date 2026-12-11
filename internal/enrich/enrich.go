@@ -77,9 +77,9 @@ type Change struct {
 	Genres       []string
 	Moods        []string
 	Instrumental *bool
-	Lyrics       string
-	LyricsKnown  bool
-	Day          string
+	// Lyrics is LRCLIB's answer, kept beside the song when it has none cached.
+	Lyrics *lyrics.Answer
+	Day    string
 }
 
 // Lookup asks every service about the song. A service that fails is skipped; the error
@@ -105,7 +105,7 @@ func (e *Enricher) Lookup(ctx context.Context, t library.Track) (Change, error) 
 	if a, err := e.lyrics.Lookup(ctx, t.Artist, t.Title, t.Duration); err != nil {
 		errs = append(errs, err)
 	} else {
-		ch.Instrumental, ch.Lyrics, ch.LyricsKnown = a.Instrumental, a.Synced, true
+		ch.Instrumental, ch.Lyrics = a.Instrumental, &a
 	}
 	if len(errs) == 3 || (e.lastfm == nil && len(errs) == 2) {
 		return ch, errs[0]
@@ -140,12 +140,8 @@ func (e *Enricher) Save(ctx context.Context, lib *library.Library, t library.Tra
 	if err != nil {
 		return t, err
 	}
-	if _, known := lib.Lyrics(t.ID); !known && ch.LyricsKnown {
-		if ch.Lyrics != "" {
-			lib.SaveLyrics(t.ID, ch.Lyrics)
-		} else if ch.Instrumental != nil {
-			lib.SaveNoLyrics(t.ID)
-		}
+	if _, known := lib.Lyrics(t.ID); !known && ch.Lyrics != nil {
+		lyrics.Store(lib, t.ID, *ch.Lyrics)
 	}
 	return lib.UpdateTrack(t.ID, func(tr *library.Track) error {
 		ch.Apply(tr)

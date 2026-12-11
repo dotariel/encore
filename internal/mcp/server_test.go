@@ -13,10 +13,21 @@ import (
 	"encore/internal/client"
 	"encore/internal/fetch"
 	"encore/internal/library"
+	"encore/internal/lyrics"
 	"encore/internal/protocol"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
+
+// fakeLyrics answers every lookup with Waterloo's lyrics, timed.
+type fakeLyrics struct{}
+
+func (fakeLyrics) Lookup(_ context.Context, artist, title string, _ float64) (lyrics.Answer, error) {
+	if title != "Waterloo" {
+		return lyrics.Answer{}, nil
+	}
+	return lyrics.Answer{Synced: "[00:10.00]My my\n[00:12.00]At Waterloo Napoleon did surrender"}, nil
+}
 
 type fakeFetcher struct {
 	FetchFunc  func(ctx context.Context, input string) (library.Track, error)
@@ -78,7 +89,7 @@ func beforeEach(t *testing.T) (*sdk.ClientSession, *fakePlayer, *fakeFetcher, *l
 	}}
 	ctx := context.Background()
 	serverEnd, clientEnd := sdk.NewInMemoryTransports()
-	if _, err := NewServer(lib, leaf, f, p, "test").Connect(ctx, serverEnd, nil); err != nil {
+	if _, err := NewServer(lib, leaf, f, p, fakeLyrics{}, "test").Connect(ctx, serverEnd, nil); err != nil {
 		t.Fatal(err)
 	}
 	session, err := sdk.NewClient(&sdk.Implementation{Name: "test"}, nil).Connect(ctx, clientEnd, nil)
@@ -122,7 +133,7 @@ func TestEveryToolIsListedAndDeletesAreMarkedDestructive(t *testing.T) {
 	}
 	slices.Sort(names)
 	slices.Sort(destructive)
-	want := "add_song,add_to_playlist,clear_up_next,create_playlist,delete_playlist,delete_song,describe_song,enqueue,import_files,import_from_leaf,like_song,list_playlists,list_songs,list_tags,next,now_playing,pause,play,previous,remove_from_playlist,rename_playlist,rename_song,resume,seek,set_shuffle,set_volume,show_playlist,stop,tag_songs"
+	want := "add_song,add_to_playlist,clear_up_next,create_playlist,delete_playlist,delete_song,describe_song,enqueue,get_lyrics,import_files,import_from_leaf,like_song,list_playlists,list_songs,list_tags,next,now_playing,pause,play,previous,remove_from_playlist,rename_playlist,rename_song,resume,seek,set_shuffle,set_volume,show_playlist,stop,tag_songs"
 	if strings.Join(names, ",") != want || strings.Join(destructive, ",") != "delete_playlist,delete_song" {
 		t.Errorf("tools %v\ndestructive %v", names, destructive)
 	}
@@ -364,5 +375,26 @@ func TestNowPlayingCarriesTheSongsDetails(t *testing.T) {
 
 	if isErr || !strings.Contains(text, `"info":{`) || !strings.Contains(text, `"tags":["focus"]`) || !strings.Contains(text, `"state":"playing"`) {
 		t.Errorf("now_playing %s", text)
+	}
+}
+
+func TestGetLyricsReturnsTheWordsOrTheTimedText(t *testing.T) {
+	s, _, _, lib := beforeEach(t)
+
+	words, _ := call(t, s, "get_lyrics", map[string]any{"song": "waterloo"})
+	timed, _ := call(t, s, "get_lyrics", map[string]any{"song": "1", "synced": true})
+	none, isErr := call(t, s, "get_lyrics", map[string]any{"song": "blondie"})
+
+	if !strings.Contains(words, `"lyrics":"My my\nAt Waterloo Napoleon did surrender"`) || !strings.Contains(words, `"timed":false`) {
+		t.Errorf("words %s", words)
+	}
+	if !strings.Contains(timed, `[00:10.00]My my`) || !strings.Contains(timed, `"timed":true`) {
+		t.Errorf("timed %s", timed)
+	}
+	if !isErr || !strings.Contains(none, "no lyrics found for Blondie - Call Me") {
+		t.Errorf("none: %v %q", isErr, none)
+	}
+	if lrc, known := lib.Lyrics("aaaaaaaaaaa"); !known || lrc == "" {
+		t.Error("lyrics were not cached beside the song")
 	}
 }

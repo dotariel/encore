@@ -43,6 +43,8 @@ Song info (what agents pick by):
   encore tag <n|id|text> +focus -party
   encore like|dislike [--off] <n|id|text>
   encore describe <n|id|text> "starts quiet, huge chorus at 1:10"
+  encore lyrics <n|id|text> [--synced] [--refresh]
+                                    the words, from LRCLIB (cached beside the song)
   encore enrich [--all|--on|--off]  look up genres and moods online (off in the background until --on)
   encore config [name [value]]      every setting: level captions visualizer theme enrich contact
                                     lastfm_key idle_minutes
@@ -179,6 +181,8 @@ func Run(args []string, stdio IO) int {
 		return afterChange(lib, fail(stdio, changeSong(lib, rest[0], func(t *library.Track) error {
 			return library.SetDescription(t, strings.Join(rest[1:], " "))
 		}, stdio.Out)))
+	case "lyrics":
+		return fail(stdio, lyricsCommand(lib, rest, stdio.Out))
 	case "enrich":
 		return afterChange(lib, fail(stdio, enrichCommand(lib, rest, stdio)))
 	case "config":

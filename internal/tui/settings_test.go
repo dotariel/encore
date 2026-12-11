@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"encore/internal/lyrics"
+
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 )
@@ -95,7 +97,10 @@ func TestTheVisualizerChoiceIsRemembered(t *testing.T) {
 
 func TestFoundLyricsMarkTheSongAsHavingWords(t *testing.T) {
 	m, _, _ := beforeEach(t)
-	m.lyrics.(*fakeLyrics).FetchFunc = func(string, string) (string, bool, error) { return "[00:01.00]hi", true, nil }
+	no := false
+	m.lyrics.(*fakeLyrics).LookupFunc = func(string, string) (lyrics.Answer, error) {
+		return lyrics.Answer{Synced: "[00:01.00]hi", Instrumental: &no}, nil
+	}
 	press(m, "enter")
 
 	run(m, m.followSong())

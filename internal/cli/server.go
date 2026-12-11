@@ -231,7 +231,7 @@ func seekRequest(arg string) (protocol.Request, error) {
 func serveMCP(lib, leaf *library.Library) error {
 	c := newClient(lib)
 	defer c.Close()
-	s := mcp.NewServer(lib, leaf, fetch.NewFetcher(lib), c, Version())
+	s := mcp.NewServer(lib, leaf, fetch.NewFetcher(lib), c, lyricsLooker, Version())
 	return s.Run(context.Background(), &sdk.StdioTransport{})
 }
 

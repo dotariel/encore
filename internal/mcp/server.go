@@ -13,6 +13,7 @@ import (
 	"encore/internal/client"
 	"encore/internal/fetch"
 	"encore/internal/library"
+	"encore/internal/lyrics"
 	"encore/internal/protocol"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -38,6 +39,7 @@ type tools struct {
 	lib, leaf *library.Library
 	fetcher   Fetcher
 	player    Player
+	lyrics    lyrics.Looker
 }
 
 type Song struct {
@@ -59,6 +61,13 @@ type Song struct {
 
 type Songs struct {
 	Songs []Song `json:"songs"`
+}
+
+type Lyrics struct {
+	Song   string `json:"song"`
+	Lyrics string `json:"lyrics"`
+	// Timed says whether lyrics carries [mm:ss.xx] timings.
+	Timed bool `json:"timed"`
 }
 
 type TagCount struct {
@@ -159,6 +168,11 @@ type (
 		Add    []string `json:"add,omitempty" jsonschema:"tags to add, such as deep-work or deploy-celebration"`
 		Remove []string `json:"remove,omitempty"`
 	}
+	lyricsIn struct {
+		Song    string `json:"song"`
+		Synced  bool   `json:"synced,omitempty" jsonschema:"the LRC text with [mm:ss.xx] timings instead of the words alone"`
+		Refresh bool   `json:"refresh,omitempty" jsonschema:"ask LRCLIB again even when lyrics are cached"`
+	}
 	describeIn struct {
 		Song        string `json:"song"`
 		Description string `json:"description" jsonschema:"one line, at most 200 characters, for what the name can't say; empty clears it"`
@@ -231,8 +245,8 @@ Learn from the person: when they react ("love this", "not now", "too much"), or 
 what you picked, record it with like_song or tag_songs, so the next pick for that kind of work is better.`
 
 // NewServer builds the MCP server with every tool.
-func NewServer(lib, leaf *library.Library, f Fetcher, p Player, version string) *sdk.Server {
-	t := &tools{lib: lib, leaf: leaf, fetcher: f, player: p}
+func NewServer(lib, leaf *library.Library, f Fetcher, p Player, look lyrics.Looker, version string) *sdk.Server {
+	t := &tools{lib: lib, leaf: leaf, fetcher: f, player: p, lyrics: look}
 	s := sdk.NewServer(&sdk.Implementation{Name: "encore", Version: version}, &sdk.ServerOptions{Instructions: Instructions})
 	read := &sdk.ToolAnnotations{ReadOnlyHint: true}
 	destructive := &sdk.ToolAnnotations{DestructiveHint: protocol.Bool(true)}
@@ -241,6 +255,7 @@ func NewServer(lib, leaf *library.Library, f Fetcher, p Player, version string) 
 	sdk.AddTool(s, &sdk.Tool{Name: "like_song", Description: "Record that the person likes a song, dislikes it (agents then leave it out), or neither."}, t.likeSong)
 	sdk.AddTool(s, &sdk.Tool{Name: "tag_songs", Description: "Add or remove tags on songs, such as deep-work, debugging or deploy-celebration, so the next pick for that kind of work is better."}, t.tagSongs)
 	sdk.AddTool(s, &sdk.Tool{Name: "list_tags", Description: "Every tag in use, with how many songs carry it.", Annotations: read}, t.listTags)
+	sdk.AddTool(s, &sdk.Tool{Name: "get_lyrics", Description: "A song's lyrics: the words, or with synced the LRC text with timings. Looked up on LRCLIB (sending the artist, title and length) the first time, then kept beside the song.", Annotations: &sdk.ToolAnnotations{OpenWorldHint: protocol.Bool(true)}}, t.getLyrics)
 	sdk.AddTool(s, &sdk.Tool{Name: "describe_song", Description: "Set a song's one-line description, for what its name can't say."}, t.describeSong)
 	sdk.AddTool(s, &sdk.Tool{Name: "add_song", Description: "Find a song with yt-dlp and save it to the library. Returns once the file is saved; can take a minute.", Annotations: &sdk.ToolAnnotations{OpenWorldHint: protocol.Bool(true)}}, t.addSong)
 	sdk.AddTool(s, &sdk.Tool{Name: "import_files", Description: "Import an audio file, or every audio file in a folder and its subfolders, from this machine into the library. Files already in it are not added twice."}, t.importFiles)
@@ -331,6 +346,27 @@ func (t *tools) tagSongs(_ context.Context, _ *sdk.CallToolRequest, in tagIn) (*
 		out.Songs = append(out.Songs, detailed(t.withNumber(tr), stats))
 	}
 	t.changed()
+	return nil, out, nil
+}
+
+func (t *tools) getLyrics(ctx context.Context, _ *sdk.CallToolRequest, in lyricsIn) (*sdk.CallToolResult, Lyrics, error) {
+	tr, err := t.find(in.Song)
+	if err != nil {
+		return nil, Lyrics{}, err
+	}
+	song, err := lyrics.ForTrack(ctx, t.lib, t.lyrics, tr, in.Refresh)
+	if err != nil {
+		return nil, Lyrics{}, fmt.Errorf("looking up the lyrics of %s: %w", tr.Name(), err)
+	}
+	out := Lyrics{Song: tr.Name()}
+	switch {
+	case in.Synced && song.Synced != "":
+		out.Lyrics, out.Timed = strings.TrimSpace(song.Synced), true
+	case song.Text() != "":
+		out.Lyrics = song.Text()
+	default:
+		return nil, Lyrics{}, fmt.Errorf("no lyrics found for %s", tr.Name())
+	}
 	return nil, out, nil
 }
 

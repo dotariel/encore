@@ -35,6 +35,7 @@ type record struct {
 // it has words at all (nil when LRCLIB has never heard of it).
 type Answer struct {
 	Synced       string
+	Plain        string
 	Instrumental *bool
 }
 
@@ -42,7 +43,7 @@ func (r record) answer() Answer {
 	instrumental := r.Instrumental
 	a := Answer{Instrumental: &instrumental}
 	if !r.Instrumental {
-		a.Synced = r.SyncedLyrics
+		a.Synced, a.Plain = r.SyncedLyrics, r.PlainLyrics
 		if r.SyncedLyrics == "" && r.PlainLyrics == "" {
 			a.Instrumental = nil
 		}
@@ -85,8 +86,14 @@ func (f *Fetcher) Lookup(ctx context.Context, artist, title string, duration flo
 		if math.Abs(r.Duration-duration) > durationSlack {
 			continue
 		}
-		if r.SyncedLyrics != "" || r.Instrumental {
-			return r.answer(), nil
+		if r.SyncedLyrics != "" || r.PlainLyrics != "" || r.Instrumental {
+			if r.SyncedLyrics != "" || r.Instrumental {
+				return r.answer(), nil
+			}
+			if best == nil || best.PlainLyrics == "" {
+				best = &results[i]
+			}
+			continue
 		}
 		if best == nil {
 			best = &results[i]

@@ -39,9 +39,9 @@ type Fetcher interface {
 	Import(ctx context.Context, path string, each func(fetch.Imported)) error
 }
 
-// LyricsFetcher finds a song's synced lyrics; found is false when there are none.
+// LyricsFetcher asks LRCLIB about a song; lyrics.Fetcher does.
 type LyricsFetcher interface {
-	Fetch(ctx context.Context, artist, title string, duration float64) (lrc string, found bool, err error)
+	Lookup(ctx context.Context, artist, title string, duration float64) (lyrics.Answer, error)
 }
 
 type mode int
@@ -80,10 +80,9 @@ type (
 		err                  error
 	}
 	lyricsMsg struct {
-		id    string
-		lrc   string
-		found bool
-		err   error
+		id     string
+		answer lyrics.Answer
+		err    error
 	}
 )
 
@@ -368,27 +367,21 @@ func (m *Model) followSong() tea.Cmd {
 	m.finding[id] = true
 	song, fetcher := *m.state.Song, m.lyrics
 	return func() tea.Msg {
-		lrc, found, err := fetcher.Fetch(context.Background(), song.Artist, song.Title, song.Duration)
-		return lyricsMsg{id: song.ID, lrc: lrc, found: found, err: err}
+		a, err := fetcher.Lookup(context.Background(), song.Artist, song.Title, song.Duration)
+		return lyricsMsg{id: song.ID, answer: a, err: err}
 	}
 }
 
 // gotLyrics caches an answer, found or not; a failed lookup is not cached, so the next
-// play asks again.
+// play asks again. Captions show only synced lyrics.
 func (m *Model) gotLyrics(msg lyricsMsg) {
 	delete(m.finding, msg.id)
-	switch {
-	case msg.err != nil:
+	if msg.err != nil {
 		return
-	case msg.found:
-		m.lib.SaveLyrics(msg.id, msg.lrc)
-		// Synced lyrics settle whether the song has words.
-		m.lib.SetInstrumental(msg.id, false)
-	default:
-		m.lib.SaveNoLyrics(msg.id)
 	}
+	lyrics.Store(m.lib, msg.id, msg.answer)
 	if msg.id == m.songFor {
-		m.lines = lyrics.Parse(msg.lrc)
+		m.lines = lyrics.Parse(msg.answer.Synced)
 	}
 }
 

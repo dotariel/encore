@@ -12,6 +12,7 @@ import (
 	"encore/internal/client"
 	"encore/internal/fetch"
 	"encore/internal/library"
+	"encore/internal/lyrics"
 	"encore/internal/player"
 	"encore/internal/protocol"
 	"encore/internal/server"
@@ -110,18 +111,18 @@ func (f *fakeServer) last() string {
 	return f.requests[len(f.requests)-1]
 }
 
-// fakeLyrics answers with FetchFunc, or that a song has no lyrics, and counts lookups.
+// fakeLyrics answers with LookupFunc, or that a song has no lyrics, and counts lookups.
 type fakeLyrics struct {
-	FetchFunc func(artist, title string) (string, bool, error)
-	asked     int
+	LookupFunc func(artist, title string) (lyrics.Answer, error)
+	asked      int
 }
 
-func (f *fakeLyrics) Fetch(_ context.Context, artist, title string, _ float64) (string, bool, error) {
+func (f *fakeLyrics) Lookup(_ context.Context, artist, title string, _ float64) (lyrics.Answer, error) {
 	f.asked++
-	if f.FetchFunc != nil {
-		return f.FetchFunc(artist, title)
+	if f.LookupFunc != nil {
+		return f.LookupFunc(artist, title)
 	}
-	return "", false, nil
+	return lyrics.Answer{}, nil
 }
 
 type fakeFetcher struct {
@@ -649,8 +650,8 @@ func TestCaptionsShowTheLineAtThePositionAndCHidesThem(t *testing.T) {
 func TestASongWithNoCachedLyricsIsLookedUpOnceAndTheAnswerKept(t *testing.T) {
 	m, _, _ := beforeEach(t)
 	lf := m.lyrics.(*fakeLyrics)
-	lf.FetchFunc = func(artist, title string) (string, bool, error) {
-		return "[00:00.00]" + artist + " sings " + title, true, nil
+	lf.LookupFunc = func(artist, title string) (lyrics.Answer, error) {
+		return lyrics.Answer{Synced: "[00:00.00]" + artist + " sings " + title}, nil
 	}
 	press(m, "enter")
 
@@ -673,8 +674,8 @@ func TestASongWithNoCachedLyricsIsLookedUpOnceAndTheAnswerKept(t *testing.T) {
 
 func TestAFailedLyricsLookupIsNotCached(t *testing.T) {
 	m, _, _ := beforeEach(t)
-	m.lyrics.(*fakeLyrics).FetchFunc = func(string, string) (string, bool, error) {
-		return "", false, errors.New("offline")
+	m.lyrics.(*fakeLyrics).LookupFunc = func(string, string) (lyrics.Answer, error) {
+		return lyrics.Answer{}, errors.New("offline")
 	}
 	press(m, "enter")
 

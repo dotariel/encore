@@ -12,6 +12,7 @@ import (
 
 	"encore/internal/enrich"
 	"encore/internal/library"
+	"encore/internal/lyrics"
 )
 
 // listQuery reads list's arguments: words are the text to match, flags are filters.
@@ -303,5 +304,53 @@ func enrichCommand(lib *library.Library, args []string, stdio IO) error {
 		fmt.Fprintf(stdio.Out, "%3d. %s  %s\n", t.N, t.Name(), details(saved, library.Stat{}))
 	}
 	fmt.Fprintf(stdio.Out, "Looked up %d songs.\n", done)
+	return nil
+}
+
+// lyricsLooker is swapped in tests, which never reach LRCLIB.
+var lyricsLooker lyrics.Looker = lyrics.NewFetcher()
+
+// lyricsCommand prints a song's lyrics, looking them up on LRCLIB when it never has been:
+// the words alone, or with --synced the LRC text with timings.
+func lyricsCommand(lib *library.Library, args []string, out io.Writer) error {
+	synced, refresh := false, false
+	var words []string
+	for _, a := range args {
+		switch a {
+		case "--synced":
+			synced = true
+		case "--refresh":
+			refresh = true
+		default:
+			words = append(words, a)
+		}
+	}
+	if len(words) == 0 {
+		return errors.New("lyrics needs a song number, id or text")
+	}
+	tracks, err := lib.Load()
+	if err != nil {
+		return err
+	}
+	t, err := library.One(tracks, strings.Join(words, " "))
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	song, err := lyrics.ForTrack(ctx, lib, lyricsLooker, t, refresh)
+	if err != nil {
+		return fmt.Errorf("looking up the lyrics of %s: %w", t.Name(), err)
+	}
+	switch {
+	case synced && song.Synced != "":
+		fmt.Fprintln(out, strings.TrimSpace(song.Synced))
+	case synced && song.Plain != "":
+		return fmt.Errorf("%s has lyrics without timings only; leave out --synced to see them", t.Name())
+	case song.Text() != "":
+		fmt.Fprintln(out, song.Text())
+	default:
+		return fmt.Errorf("no lyrics found for %s", t.Name())
+	}
 	return nil
 }
