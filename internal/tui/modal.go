@@ -100,9 +100,9 @@ func (m *Model) themeBox() []string {
 		for _, c := range []string{t.key, t.accent, t.violet, t.amber} {
 			swatch += lipgloss.NewStyle().Foreground(lipgloss.Color(c)).Render("██") + " "
 		}
-		name := m.st.text.Render(padRight(t.name, 16))
+		name := m.st.text.Render(padRight(t.name, 18))
 		if i == m.themeCursor {
-			name = m.st.bright.Render(padRight(t.name, 16))
+			name = m.st.bright.Render(padRight(t.name, 18))
 		}
 		body = append(body, m.edge(i == m.themeCursor)+name+swatch)
 	}

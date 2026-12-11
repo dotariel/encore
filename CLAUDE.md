@@ -53,7 +53,7 @@ A song ending plays the next one in the shown list, so a playlist plays in its o
 
 Both use leaf's layout: `<id>.m4a`, `<id>.json` (`{"id","title","artist","duration"}`) and `found.json`, which maps a request to an ID so a repeat skips yt-dlp. Search words are keyed lower-cased with spacing collapsed, links as written, matching leaf.
 
-Settings are `settings.json` in the library: `{"theme"}`, the last theme chosen in the `T` picker. The themes are copied from the skins of deck, a terminal tool with k9s-style themes, into `internal/tui/theme.go`: deck-dark (the default), deck-light, the two color-blind ones, deepspan and terminal.
+Settings are `settings.json` in the library: `{"theme"}`, the last theme chosen in the `T` picker. The themes are copied from the skins of deck, a terminal tool with k9s-style themes, into `internal/tui/theme.go`: deck-dark (the default), deck-light, the two color-blind ones, deepspan and terminal, plus synthwave, tape-amber, catppuccin-mocha and tokyo-night.
 
 Playlists are `playlists/<slug>.json` in the library: `{"name", "ids"}`, IDs in play order. Names are unique ignoring case. Deleting a song from the library removes it from every playlist; an ID whose song is gone is skipped when shown.
 
