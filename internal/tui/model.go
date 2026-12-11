@@ -4,10 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	"tapedeck/internal/client"
+	"tapedeck/internal/fetch"
 	"tapedeck/internal/library"
 	"tapedeck/internal/lyrics"
 	"tapedeck/internal/protocol"
@@ -32,6 +36,7 @@ type Server interface {
 
 type Fetcher interface {
 	Fetch(ctx context.Context, input string) (library.Track, error)
+	Import(ctx context.Context, path string, each func(fetch.Imported)) error
 }
 
 // LyricsFetcher finds a song's synced lyrics; found is false when there are none.
@@ -65,6 +70,11 @@ type (
 	importedMsg struct {
 		copied, skipped int
 		err             error
+	}
+	importedFilesMsg struct {
+		folder               string
+		added, kept, skipped int
+		err                  error
 	}
 	lyricsMsg struct {
 		id    string
@@ -298,6 +308,16 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case lyricsMsg:
 		m.gotLyrics(msg)
 		return m, nil
+	case importedFilesMsg:
+		m.fetching = slices.DeleteFunc(m.fetching, func(f string) bool { return f == msg.folder })
+		if msg.err != nil {
+			m.status = "Couldn't import " + filepath.Base(msg.folder) + ": " + msg.err.Error()
+		} else {
+			m.status = fmt.Sprintf("Imported %d songs from %s, %d already here, %d skipped", msg.added, filepath.Base(msg.folder), msg.kept, msg.skipped)
+		}
+		m.reload()
+		m.changed()
+		return m, nil
 	case fetchedMsg:
 		return m, m.fetched(msg)
 	case importedMsg:
@@ -515,7 +535,7 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 		m.applyFilter()
 	case "a":
 		m.mode = adding
-		m.input.Prompt = "Add (words or link): "
+		m.input.Prompt = "Add (words, link, or a file or folder): "
 		m.input.SetValue("")
 		return m.input.Focus()
 	case "r":
@@ -607,13 +627,40 @@ func (m *Model) leavePrompt() {
 	m.input.Blur()
 }
 
+// add finds words or a link, or takes a file from disk; a folder imports every song in it
+// without playing any.
 func (m *Model) add(input string) tea.Cmd {
+	if path, ok := fetch.LocalPath(input); ok {
+		if info, err := os.Stat(path); err == nil && info.IsDir() {
+			return m.importFolder(path)
+		}
+	}
 	m.fetching = append(m.fetching, input)
 	m.status = "Finding " + input + "…"
 	fetcher := m.fetcher
 	return func() tea.Msg {
 		t, err := fetcher.Fetch(context.Background(), input)
 		return fetchedMsg{input: input, track: t, err: err}
+	}
+}
+
+func (m *Model) importFolder(path string) tea.Cmd {
+	m.fetching = append(m.fetching, path)
+	m.status = "Importing " + filepath.Base(path) + "…"
+	fetcher := m.fetcher
+	return func() tea.Msg {
+		msg := importedFilesMsg{folder: path}
+		msg.err = fetcher.Import(context.Background(), path, func(i fetch.Imported) {
+			switch {
+			case i.Err != nil:
+				msg.skipped++
+			case i.Added:
+				msg.added++
+			default:
+				msg.kept++
+			}
+		})
+		return msg
 	}
 }
 

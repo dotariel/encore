@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"tapedeck/internal/client"
+	"tapedeck/internal/fetch"
 	"tapedeck/internal/library"
 	"tapedeck/internal/protocol"
 
@@ -18,11 +19,16 @@ import (
 )
 
 type fakeFetcher struct {
-	FetchFunc func(ctx context.Context, input string) (library.Track, error)
+	FetchFunc  func(ctx context.Context, input string) (library.Track, error)
+	ImportFunc func(path string, each func(fetch.Imported)) error
 }
 
 func (f fakeFetcher) Fetch(ctx context.Context, input string) (library.Track, error) {
 	return f.FetchFunc(ctx, input)
+}
+
+func (f fakeFetcher) Import(_ context.Context, path string, each func(fetch.Imported)) error {
+	return f.ImportFunc(path, each)
 }
 
 // fakePlayer records requests and answers with a playing state, or with DoFunc when set.
@@ -116,7 +122,7 @@ func TestEveryToolIsListedAndDeletesAreMarkedDestructive(t *testing.T) {
 	}
 	slices.Sort(names)
 	slices.Sort(destructive)
-	want := "add_song,add_to_playlist,clear_up_next,create_playlist,delete_playlist,delete_song,enqueue,import_from_leaf,list_playlists,list_songs,next,now_playing,pause,play,previous,remove_from_playlist,rename_playlist,rename_song,resume,seek,set_shuffle,set_volume,show_playlist,stop"
+	want := "add_song,add_to_playlist,clear_up_next,create_playlist,delete_playlist,delete_song,enqueue,import_files,import_from_leaf,list_playlists,list_songs,next,now_playing,pause,play,previous,remove_from_playlist,rename_playlist,rename_song,resume,seek,set_shuffle,set_volume,show_playlist,stop"
 	if strings.Join(names, ",") != want || strings.Join(destructive, ",") != "delete_playlist,delete_song" {
 		t.Errorf("tools %v\ndestructive %v", names, destructive)
 	}
@@ -255,5 +261,29 @@ func TestEnqueueResolvesTheSongAndClearUpNextEmptiesIt(t *testing.T) {
 
 	if p.requests[0].Cmd != protocol.Enqueue || p.requests[0].ID != "aaaaaaaaaaa" || p.requests[1].Cmd != protocol.Dequeue || p.requests[1].ID != "" {
 		t.Errorf("requests %+v", p.requests)
+	}
+}
+
+func TestImportFilesReportsEachFileAndTellsTheServer(t *testing.T) {
+	s, p, f, lib := beforeEach(t)
+	dir := t.TempDir()
+	f.ImportFunc = func(path string, each func(fetch.Imported)) error {
+		writeTrack(t, lib.Dir, "Ldddddddddd", "Daft Punk", "Da Funk")
+		each(fetch.Imported{Path: path + "/a.wav", Added: true, Track: library.Track{ID: "Ldddddddddd", Artist: "Daft Punk", Title: "Da Funk"}})
+		each(fetch.Imported{Path: path + "/b.mp3", Track: library.Track{ID: "aaaaaaaaaaa", Title: "Waterloo"}})
+		each(fetch.Imported{Path: path + "/c.mp3", Err: errors.New("no audio")})
+		return nil
+	}
+
+	text, isErr := call(t, s, "import_files", map[string]any{"path": dir})
+	missing, missingErr := call(t, s, "import_files", map[string]any{"path": "/no/such/folder"})
+
+	var got FileImport
+	json.Unmarshal([]byte(text), &got)
+	if isErr || len(got.Added) != 1 || got.Added[0].N != 4 || len(got.Already) != 1 || got.Skipped[0].Error != "no audio" || p.cmds() != protocol.Reload {
+		t.Errorf("error %v result %+v requests %s", isErr, got, p.cmds())
+	}
+	if !missingErr || !strings.Contains(missing, "nothing at /no/such/folder") {
+		t.Errorf("missing: %v %q", missingErr, missing)
 	}
 }

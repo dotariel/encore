@@ -7,7 +7,7 @@ A terminal music player with its own library. It finds songs the way `leaf play`
 - `main.go`: calls `internal/cli`.
 - `internal/cli`: subcommands and the default directories.
 - `internal/library`: the on-disk library (load, find, delete, rename, import, `found.json`) and playlists (`playlist.go`).
-- `internal/fetch`: words or links to a saved song through yt-dlp; Spotify song links become a search.
+- `internal/fetch`: words or links to a saved song through yt-dlp; Spotify song links become a search. `local.go` imports files and folders from disk.
 - `internal/player`: ffmpeg decodes to raw PCM and `ebitengine/oto` plays it. Seeking restarts ffmpeg at the new offset.
 - `internal/server`: the background playback server: owns the player and the queue (`queue.go`), answers on a Unix socket. `internal/protocol` is its wire format, `internal/client` dials it and starts it when allowed.
 - `internal/mcp`: `tapedeck mcp`, the MCP tools over the library and the server.
@@ -17,7 +17,7 @@ A terminal music player with its own library. It finds songs the way `leaf play`
 
 ## Specs
 
-`docs/specs/<topic>.md`, one per subsystem or feature: `server.md` (the playback server, its protocol, its queue and up next, and its clients), `mcp.md` (the MCP tools), `analysis.md` (leveling and the song outline) and `lyrics.md` (captions). A change to specified behavior updates its spec in the same commit.
+`docs/specs/<topic>.md`, one per subsystem or feature: `server.md` (the playback server, its protocol, its queue and up next, and its clients), `mcp.md` (the MCP tools), `analysis.md` (leveling and the song outline), `lyrics.md` (captions) and `import-files.md` (adding songs from disk). A change to specified behavior updates its spec in the same commit.
 
 ## Build and test
 
@@ -34,7 +34,7 @@ Needs `yt-dlp` and `ffmpeg` on `PATH` (`brew install yt-dlp ffmpeg`). Tests fake
 tapedeck                          # the player
 tapedeck play <n|id|text>         # the player, starting on a song
 tapedeck list [text]
-tapedeck add <words|link>
+tapedeck add <words|link|file|folder>
 tapedeck delete <n|id|text> [-y]
 tapedeck rename <n|id|text> "Artist - Title"
 tapedeck import                   # copy leaf's saved songs in

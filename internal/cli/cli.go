@@ -29,6 +29,7 @@ Usage:
   tapedeck list [text]              list songs, optionally only those matching text
   tapedeck add <words|link>         find a song and save it (YouTube, YouTube Music,
                                       SoundCloud, Bandcamp or a Spotify song link)
+  tapedeck add <file|folder>...     import audio from disk (mp3, flac, wav, m4a, ...)
   tapedeck delete <n|id|text> [-y]  delete a song
   tapedeck rename <n|id|text> "Artist - Title"
   tapedeck import                   copy the songs leaf play saved into this library
@@ -140,6 +141,9 @@ func Run(args []string, stdio IO) int {
 	case "add", "a":
 		if len(rest) == 0 {
 			return usageError(stdio, "add needs words or a link")
+		}
+		if paths, ok := localPaths(rest); ok {
+			return afterChange(lib, fail(stdio, importPaths(lib, paths, stdio)))
 		}
 		return afterChange(lib, fail(stdio, add(lib, strings.Join(rest, " "), stdio)))
 	case "delete", "rm", "d":
@@ -268,6 +272,57 @@ func add(lib *library.Library, input string, stdio IO) error {
 		return err
 	}
 	fmt.Fprintf(stdio.Out, "Added %s (%s, %s)\n", t.Name(), tui.FormatDuration(t.Duration), t.ID)
+	return nil
+}
+
+// localPaths reads add's arguments as files or folders on disk: all of them as one path, as
+// an unquoted path with spaces arrives, or each as its own. ok is false for words or a link.
+func localPaths(args []string) ([]string, bool) {
+	if p, ok := fetch.LocalPath(strings.Join(args, " ")); ok {
+		return []string{p}, true
+	}
+	var paths []string
+	for _, a := range args {
+		p, ok := fetch.LocalPath(a)
+		if !ok {
+			return nil, false
+		}
+		paths = append(paths, p)
+	}
+	return paths, true
+}
+
+// importPaths adds files and folders from disk, a line per file. It fails only when files
+// failed and none was added.
+func importPaths(lib *library.Library, paths []string, stdio IO) error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	f := fetch.NewFetcher(lib)
+	var added, kept, failed int
+	for _, p := range paths {
+		err := f.Import(ctx, p, func(i fetch.Imported) {
+			switch {
+			case i.Err != nil:
+				failed++
+				fmt.Fprintf(stdio.Out, "Skipped %s: %v\n", filepath.Base(i.Path), i.Err)
+			case i.Added:
+				added++
+				fmt.Fprintf(stdio.Out, "Added %s (%s)\n", i.Track.Name(), tui.FormatDuration(i.Track.Duration))
+			default:
+				kept++
+				fmt.Fprintf(stdio.Out, "Already here: %s\n", i.Track.Name())
+			}
+		})
+		if err != nil {
+			return err
+		}
+	}
+	if added+kept+failed > 1 {
+		fmt.Fprintf(stdio.Out, "\n%d added, %d already here, %d skipped\n", added, kept, failed)
+	}
+	if failed > 0 && added == 0 && kept == 0 {
+		return fmt.Errorf("nothing imported")
+	}
 	return nil
 }
 

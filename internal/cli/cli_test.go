@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -222,5 +223,32 @@ func TestDefaultLibraryMovesTheOldLeafAudioFolderOnce(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "bbbbbbbbbbb.m4a")); err == nil {
 		t.Error("second run moved the old folder over the new library")
+	}
+}
+
+func TestAddImportsFilesFromDiskAndSaysWhatHappened(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("ffmpeg not installed")
+	}
+	lib, _ := beforeEach(t)
+	dir := t.TempDir()
+	song := filepath.Join(dir, "Blur - Song 2.wav")
+	if out, err := exec.Command("ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "sine=duration=1", song).CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	broken := filepath.Join(dir, "broken.mp3")
+	os.WriteFile(broken, []byte("not audio"), 0o644)
+
+	first := runCLI("", "add", dir)
+	again := runCLI("", "add", song)
+
+	if first.code != 0 || !strings.Contains(first.out, "Added Blur - Song 2 (0:01)") || !strings.Contains(first.out, "Skipped broken.mp3") || !strings.Contains(first.out, "1 added, 0 already here, 1 skipped") {
+		t.Errorf("first: code %d out %q err %q", first.code, first.out, first.err)
+	}
+	if again.code != 0 || again.out != "Already here: Blur - Song 2\n" {
+		t.Errorf("again: code %d out %q", again.code, again.out)
+	}
+	if tracks, _ := library.NewLibrary(lib).Load(); len(tracks) != 3 {
+		t.Errorf("library has %d songs, want 3", len(tracks))
 	}
 }

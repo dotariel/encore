@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"tapedeck/internal/client"
+	"tapedeck/internal/fetch"
 	"tapedeck/internal/library"
 	"tapedeck/internal/player"
 	"tapedeck/internal/protocol"
@@ -124,11 +125,16 @@ func (f *fakeLyrics) Fetch(_ context.Context, artist, title string, _ float64) (
 }
 
 type fakeFetcher struct {
-	FetchFunc func(ctx context.Context, input string) (library.Track, error)
+	FetchFunc  func(ctx context.Context, input string) (library.Track, error)
+	ImportFunc func(path string, each func(fetch.Imported)) error
 }
 
 func (f fakeFetcher) Fetch(ctx context.Context, input string) (library.Track, error) {
 	return f.FetchFunc(ctx, input)
+}
+
+func (f fakeFetcher) Import(_ context.Context, path string, each func(fetch.Imported)) error {
+	return f.ImportFunc(path, each)
 }
 
 func writeTrack(t *testing.T, dir, id, artist, title string) {
@@ -704,5 +710,31 @@ func TestCapitalNTogglesLevelingAndShowsIt(t *testing.T) {
 
 	if !strings.Contains(on, "level") || m.lib.Settings().LevelOn() || strings.Contains(ansi.Strip(m.transport()), "level") {
 		t.Errorf("leveling still on after N; transport %q", ansi.Strip(m.transport()))
+	}
+}
+
+func TestAddingAFolderImportsItsSongsWithoutPlaying(t *testing.T) {
+	m, p, f := beforeEach(t)
+	folder := t.TempDir()
+	f.ImportFunc = func(path string, each func(fetch.Imported)) error {
+		if path != folder {
+			t.Errorf("imported %q", path)
+		}
+		writeTrack(t, m.lib.Dir, "d", "Donna Summer", "Hot Stuff")
+		each(fetch.Imported{Added: true})
+		each(fetch.Imported{})
+		each(fetch.Imported{Err: errors.New("not audio")})
+		return nil
+	}
+
+	press(m, "a")
+	typeText(m, folder)
+	cmd := press(m, "enter")
+	importing := m.View()
+	run(m, cmd)
+
+	want := "Imported 1 songs from " + filepath.Base(folder) + ", 1 already here, 1 skipped"
+	if !strings.Contains(importing, "finding 1…") || m.status != want || len(m.tracks) != 4 || len(p.played) != 0 {
+		t.Errorf("status %q tracks %d played %v", m.status, len(m.tracks), p.played)
 	}
 }

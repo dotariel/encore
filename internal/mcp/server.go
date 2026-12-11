@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"tapedeck/internal/client"
+	"tapedeck/internal/fetch"
 	"tapedeck/internal/library"
 	"tapedeck/internal/protocol"
 
@@ -24,6 +25,7 @@ var progressEvery = 5 * time.Second
 
 type Fetcher interface {
 	Fetch(ctx context.Context, input string) (library.Track, error)
+	Import(ctx context.Context, path string, each func(fetch.Imported)) error
 }
 
 // Player is the playback server, through internal/client.
@@ -72,12 +74,26 @@ type Imported struct {
 	Skipped int `json:"skipped"`
 }
 
+type FileImport struct {
+	Added   []Song       `json:"added"`
+	Already []Song       `json:"already_here"`
+	Skipped []FileFailed `json:"skipped"`
+}
+
+type FileFailed struct {
+	Path  string `json:"path"`
+	Error string `json:"error"`
+}
+
 type (
 	queryIn struct {
 		Query string `json:"query,omitempty" jsonschema:"text to match against Artist - Title; all songs when empty"`
 	}
 	requestIn struct {
-		Request string `json:"request" jsonschema:"search words, or a YouTube, YouTube Music, SoundCloud, Bandcamp or Spotify song link"`
+		Request string `json:"request" jsonschema:"search words, a YouTube, YouTube Music, SoundCloud, Bandcamp or Spotify song link, or the path of an audio file on this machine"`
+	}
+	pathIn struct {
+		Path string `json:"path" jsonschema:"an audio file or a folder on this machine; ~ is the home directory"`
 	}
 	songIn struct {
 		Song string `json:"song" jsonschema:"a list number, a YouTube ID, or text matching one song's Artist - Title"`
@@ -128,6 +144,7 @@ func NewServer(lib, leaf *library.Library, f Fetcher, p Player, version string) 
 
 	sdk.AddTool(s, &sdk.Tool{Name: "list_songs", Description: "List the songs in the library, numbered, optionally only those matching text.", Annotations: read}, t.listSongs)
 	sdk.AddTool(s, &sdk.Tool{Name: "add_song", Description: "Find a song with yt-dlp and save it to the library. Returns once the file is saved; can take a minute.", Annotations: &sdk.ToolAnnotations{OpenWorldHint: protocol.Bool(true)}}, t.addSong)
+	sdk.AddTool(s, &sdk.Tool{Name: "import_files", Description: "Import an audio file, or every audio file in a folder and its subfolders, from this machine into the library. Files already in it are not added twice."}, t.importFiles)
 	sdk.AddTool(s, &sdk.Tool{Name: "rename_song", Description: "Set a song's artist and title."}, t.renameSong)
 	sdk.AddTool(s, &sdk.Tool{Name: "delete_song", Description: "Delete a song from the library and from every playlist.", Annotations: destructive}, t.deleteSong)
 	sdk.AddTool(s, &sdk.Tool{Name: "list_playlists", Description: "List the playlists and how many songs each holds.", Annotations: read}, t.listPlaylists)
@@ -198,6 +215,32 @@ func (t *tools) addSong(ctx context.Context, req *sdk.CallToolRequest, in reques
 	}
 	t.changed()
 	return nil, t.numbered(track), nil
+}
+
+func (t *tools) importFiles(ctx context.Context, _ *sdk.CallToolRequest, in pathIn) (*sdk.CallToolResult, FileImport, error) {
+	path, ok := fetch.LocalPath(in.Path)
+	if !ok {
+		return nil, FileImport{}, fmt.Errorf("nothing at %s", in.Path)
+	}
+	out := FileImport{Added: []Song{}, Already: []Song{}, Skipped: []FileFailed{}}
+	err := t.fetcher.Import(ctx, path, func(i fetch.Imported) {
+		switch {
+		case i.Err != nil:
+			out.Skipped = append(out.Skipped, FileFailed{Path: i.Path, Error: i.Err.Error()})
+		case i.Added:
+			out.Added = append(out.Added, song(i.Track))
+		default:
+			out.Already = append(out.Already, song(i.Track))
+		}
+	})
+	if err != nil {
+		return nil, FileImport{}, err
+	}
+	t.changed()
+	for i := range out.Added {
+		out.Added[i] = t.numbered(library.Track{ID: out.Added[i].ID, Artist: out.Added[i].Artist, Title: out.Added[i].Title, Duration: out.Added[i].Duration})
+	}
+	return nil, out, nil
 }
 
 func (t *tools) renameSong(_ context.Context, _ *sdk.CallToolRequest, in renameSongIn) (*sdk.CallToolResult, Song, error) {

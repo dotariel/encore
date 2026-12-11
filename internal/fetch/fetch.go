@@ -121,6 +121,9 @@ func NewFetcher(lib *library.Library) *Fetcher {
 // Fetch finds the song for words or a link, downloading it only when the library
 // does not already hold it.
 func (f *Fetcher) Fetch(ctx context.Context, input string) (library.Track, error) {
+	if path, ok := LocalPath(input); ok {
+		return f.fetchFile(ctx, path)
+	}
 	req := ParseRequest(input)
 	if req.Text == "" {
 		return library.Track{}, fmt.Errorf("give words or a link: %w", ErrNothingFound)
@@ -152,6 +155,18 @@ func (f *Fetcher) Fetch(ctx context.Context, input string) (library.Track, error
 	// Remembering only saves a repeat search, so a failure here is not the caller's problem.
 	_ = f.Library.Remember(req.Key(), t.ID)
 	return t, nil
+}
+
+// fetchFile adds one file from disk; a folder holds many songs and goes through Import.
+func (f *Fetcher) fetchFile(ctx context.Context, path string) (library.Track, error) {
+	if info, err := os.Stat(path); err == nil && info.IsDir() {
+		return library.Track{}, fmt.Errorf("%s is a folder; import it with tapedeck add on the command line or the import_files tool", path)
+	}
+	if err := checkLocalTools(); err != nil {
+		return library.Track{}, err
+	}
+	t, _, err := f.importFile(ctx, path)
+	return t, err
 }
 
 func (f *Fetcher) cached(req Request) (library.Track, bool) {
