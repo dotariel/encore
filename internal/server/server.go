@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"encore/internal/analysis"
+	"encore/internal/cover"
 	"encore/internal/enrich"
 	"encore/internal/library"
 	"encore/internal/player"
@@ -65,6 +66,12 @@ type Server struct {
 	Analyze      func(ctx context.Context, path string) (analysis.Result, error)
 	analyzeEvery time.Duration
 	unanalyzable map[string]bool
+	// FetchCover downloads a song's cover; nil leaves covers alone. coverEvery is how
+	// often the server looks for a song without one, and noCover the songs whose fetch
+	// failed, not tried again until it restarts.
+	FetchCover func(ctx context.Context, id string) ([]byte, error)
+	coverEvery time.Duration
+	noCover    map[string]bool
 
 	mu        sync.Mutex
 	lib       *library.Library
@@ -105,6 +112,8 @@ func New(lib *library.Library, p Player, version string) *Server {
 		Analyze:      analysis.Analyze,
 		analyzeEvery: 2 * time.Second,
 		unanalyzable: map[string]bool{},
+		coverEvery:   2 * time.Second,
+		noCover:      map[string]bool{},
 		lib:          lib,
 		player:       p,
 		queue:        newQueue(),
@@ -152,6 +161,7 @@ func (s *Server) Serve(ln net.Listener) error {
 	go s.followPlayer()
 	go s.watchIdle()
 	go s.analyzeWhileStopped()
+	go s.fetchCovers()
 	go s.enrichWhileStopped()
 	s.Logf("serving %s on %s", s.lib.Dir, s.path)
 	for {
@@ -579,6 +589,68 @@ func (s *Server) nextToAnalyze() string {
 	for _, t := range tracks {
 		stale := t.Gain == nil || t.Analysis == nil || t.Analysis.V < analysis.Version
 		if stale && !s.unanalyzable[t.ID] {
+			return t.ID
+		}
+	}
+	return ""
+}
+
+// fetchCovers gets each song's cover art, one at a time, the playing song first. Covers
+// are small and come from YouTube, where the song came from, so this runs while music plays.
+func (s *Server) fetchCovers() {
+	if s.FetchCover == nil {
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		<-s.quit
+		cancel()
+	}()
+	t := time.NewTicker(s.coverEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-s.quit:
+			return
+		case <-t.C:
+		}
+		id := s.nextCover()
+		if id == "" {
+			continue
+		}
+		jpg, err := s.FetchCover(ctx, id)
+		switch {
+		case ctx.Err() != nil:
+		case errors.Is(err, cover.ErrNone):
+			err = s.lib.SaveCover(id, nil)
+		case err == nil:
+			err = s.lib.SaveCover(id, jpg)
+		}
+		if err != nil && ctx.Err() == nil {
+			s.mu.Lock()
+			s.noCover[id] = true
+			s.mu.Unlock()
+			s.Logf("cover for %s: %v", id, err)
+		}
+	}
+}
+
+func (s *Server) nextCover() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	wants := func(id string) bool {
+		return cover.HasOne(id) && !s.noCover[id] && !s.lib.CoverLookedUp(id)
+	}
+	if id := s.queue.current(); id != "" && wants(id) {
+		return id
+	}
+	tracks, err := s.lib.Load()
+	if err != nil {
+		return ""
+	}
+	for _, t := range tracks {
+		if wants(t.ID) {
 			return t.ID
 		}
 	}

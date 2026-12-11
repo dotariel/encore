@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -18,6 +19,7 @@ import (
 
 	"encore/internal/analysis"
 	"encore/internal/client"
+	"encore/internal/cover"
 	"encore/internal/fetch"
 	"encore/internal/library"
 	"encore/internal/mcp"
@@ -124,6 +126,10 @@ func serve(lib *library.Library, stdio IO) error {
 	}
 	s := server.New(lib, p, Version())
 	s.NewEnricher = newEnricher
+	client := &http.Client{Timeout: 20 * time.Second}
+	s.FetchCover = func(ctx context.Context, id string) ([]byte, error) {
+		return cover.Fetch(ctx, client, cover.URL(id))
+	}
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	go func() {
@@ -136,7 +142,7 @@ func serve(lib *library.Library, stdio IO) error {
 		served <- s.Serve(ln)
 		close(done)
 	}()
-	mediakeys.Run(s.Do, func() bool { return lib.Settings().MediaKeysOn() }, done)
+	mediakeys.Run(s.Do, func() bool { return lib.Settings().MediaKeysOn() }, lib.CoverPath, done)
 	return <-served
 }
 

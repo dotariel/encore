@@ -7,17 +7,19 @@ import (
 	"path/filepath"
 )
 
-// Files kept beside <id>.m4a: the analysis outline and the lyrics cache.
+// Files kept beside <id>.m4a: the analysis outline, the lyrics cache and the cover.
 const (
 	outlineExt     = ".outline"
 	lyricsExt      = ".lrc"
 	plainLyricsExt = ".txt"
 	noLyricsExt    = ".nolyrics"
+	coverExt       = ".jpg"
+	noCoverExt     = ".nocover"
 )
 
 func (l *Library) sidecars(id string) []string {
 	var paths []string
-	for _, ext := range []string{outlineExt, lyricsExt, plainLyricsExt, noLyricsExt} {
+	for _, ext := range []string{outlineExt, lyricsExt, plainLyricsExt, noLyricsExt, coverExt, noCoverExt} {
 		paths = append(paths, filepath.Join(l.Dir, id+ext))
 	}
 	return paths
@@ -52,6 +54,30 @@ func (l *Library) SetInstrumental(id string, instrumental bool) error {
 		return nil
 	})
 	return err
+}
+
+// CoverPath is the song's square cover art, or "" when it has none yet.
+func (l *Library) CoverPath(id string) string {
+	path := filepath.Join(l.Dir, id+coverExt)
+	if _, err := os.Stat(path); err != nil {
+		return ""
+	}
+	return path
+}
+
+// CoverLookedUp reports whether the song's cover was fetched, or found not to exist.
+func (l *Library) CoverLookedUp(id string) bool {
+	_, none := os.Stat(filepath.Join(l.Dir, id+noCoverExt))
+	return l.CoverPath(id) != "" || none == nil
+}
+
+// SaveCover keeps a song's cover art; nil records that it has none, so it isn't looked
+// up again.
+func (l *Library) SaveCover(id string, jpg []byte) error {
+	if jpg == nil {
+		return writeAtomic(filepath.Join(l.Dir, id+noCoverExt), nil)
+	}
+	return writeAtomic(filepath.Join(l.Dir, id+coverExt), jpg)
 }
 
 // Outline is the song's loudness over time, one byte per span; nil until analyzed.

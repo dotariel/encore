@@ -233,7 +233,8 @@ artist, title and length out, so it's off until you turn it on: `,` in the playe
 </details>
 
 Your keyboard's play/pause, next and previous keys, headphone buttons and Control Center's Now Playing control
-encore while its server runs (macOS), and show what's playing. Turn that off in settings (`,`) if you'd rather
+encore while its server runs (macOS), and show what's playing with the song's cover (the YouTube thumbnail;
+the encore mark for songs from files). Turn that off in settings (`,`) if you'd rather
 they stay with Music.
 
 A song that ends plays the next one in the list you played it from, so a playlist keeps its order and
@@ -302,7 +303,7 @@ want after upgrading.
 |---|---|
 | Library | `~/Music/encore`, or `ENCORE_LIBRARY` |
 | Songs | `<id>.m4a` and `<id>.json` (title, artist, duration, gain, sound, genres, moods, tags, likes) |
-| Per-song extras | `<id>.outline` (seek bar shape), `<id>.lrc` (timed lyrics), `<id>.txt` (lyrics without timings), `<id>.nolyrics` (looked up, none found) |
+| Per-song extras | `<id>.outline` (seek bar shape), `<id>.lrc` (timed lyrics), `<id>.txt` (lyrics without timings), `<id>.nolyrics` (looked up, none found), `<id>.jpg` (cover), `<id>.nocover` (none on YouTube) |
 | Playlists | `playlists/<name>.json` |
 | Settings | `settings.json` (theme, volume, visualizer, captions, leveling, lookups, idle time), readable only by you; change them with `,` or `encore config` |
 | Listening history | `history.jsonl` and `stats.json` |

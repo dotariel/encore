@@ -8,12 +8,14 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"encore/internal/analysis"
+	"encore/internal/cover"
 	"encore/internal/library"
 	"encore/internal/player"
 	"encore/internal/protocol"
@@ -640,5 +642,42 @@ func TestMuteKeepsTheVolumeAndAVolumeChangeUnmutes(t *testing.T) {
 	}
 	if v := lib.Settings().Volume; v == nil || *v < 0.69 {
 		t.Errorf("saved volume %v, want the unmuted level kept", v)
+	}
+}
+
+func TestTheServerFetchesCoversForYouTubeSongsThePlayingOneFirst(t *testing.T) {
+	s, _, lib := beforeEach(t)
+	for _, id := range []string{"hgQInx5xH5E", "bX9RMdcFQAw", "CG2Kyq8llOw", "L1c56d657c2"} {
+		writeTrack(t, lib.Dir, id, "Artist", id)
+	}
+	s.coverEvery = 5 * time.Millisecond
+	var asked []string
+	var mu sync.Mutex
+	s.FetchCover = func(_ context.Context, id string) ([]byte, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		asked = append(asked, id)
+		switch id {
+		case "bX9RMdcFQAw":
+			return nil, cover.ErrNone
+		case "CG2Kyq8llOw":
+			return nil, errors.New("network down")
+		}
+		return []byte("jpeg"), nil
+	}
+	do(t, s, protocol.Request{Cmd: protocol.Play, ID: "hgQInx5xH5E"})
+	ln, _ := Listen(sockPath(t))
+	go s.Serve(ln)
+
+	waitFor(t, func() bool { return lib.CoverLookedUp("bX9RMdcFQAw") && lib.CoverPath("hgQInx5xH5E") != "" })
+	time.Sleep(30 * time.Millisecond)
+
+	mu.Lock()
+	defer mu.Unlock()
+	if len(asked) != 3 || asked[0] != "hgQInx5xH5E" || slices.Contains(asked, "L1c56d657c2") {
+		t.Errorf("asked %v, want the playing song first, each YouTube song once, no local file", asked)
+	}
+	if lib.CoverPath("bX9RMdcFQAw") != "" || lib.CoverLookedUp("CG2Kyq8llOw") {
+		t.Errorf("a song without a cover got one, or a failed fetch was recorded as none")
 	}
 }

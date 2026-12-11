@@ -51,7 +51,12 @@ type Info struct {
 	Title, Artist     string
 	Duration, Elapsed float64
 	Playing           bool
+	// Cover is the song's cover art file, or "" to show the encore mark.
+	Cover string
 }
+
+// Covers finds a song's cover art file, "" when it has none.
+type Covers func(id string) string
 
 // drift is how far the position may wander from where the display thinks it is before
 // it's corrected, as after a seek.
@@ -66,20 +71,20 @@ type tracker struct {
 
 // update says what to send for the server's state: publish with the info, clear when
 // nothing is loaded, or neither when the display is already right.
-func (t *tracker) update(st protocol.State, now time.Time) (info Info, publish, clear bool) {
+func (t *tracker) update(st protocol.State, cover string, now time.Time) (info Info, publish, clear bool) {
 	if st.Song == nil || st.State == protocol.Stopped {
 		was := t.shown
 		t.shown = false
 		return Info{}, false, was
 	}
 	info = Info{Title: st.Song.Title, Artist: st.Song.Artist, Duration: st.Song.Duration,
-		Elapsed: st.Position, Playing: st.State == protocol.Playing}
+		Elapsed: st.Position, Playing: st.State == protocol.Playing, Cover: cover}
 	expected := t.last.Elapsed
 	if t.last.Playing {
 		expected += now.Sub(t.at).Seconds()
 	}
 	same := t.shown && info.Title == t.last.Title && info.Artist == t.last.Artist &&
-		info.Duration == t.last.Duration && info.Playing == t.last.Playing &&
+		info.Duration == t.last.Duration && info.Playing == t.last.Playing && info.Cover == t.last.Cover &&
 		math.Abs(info.Elapsed-expected) < drift
 	if same {
 		return info, false, false
