@@ -30,13 +30,13 @@ func TestDecodeSamplesRejectsBrokenInput(t *testing.T) {
 }
 
 func TestSocketPathPrefersTheOverrideThenTheRuntimeDir(t *testing.T) {
-	t.Setenv("TAPEDECK_SOCKET", "/x/y.sock")
+	t.Setenv("ENCORE_SOCKET", "/x/y.sock")
 	override := SocketPath()
-	t.Setenv("TAPEDECK_SOCKET", "")
+	t.Setenv("ENCORE_SOCKET", "")
 	t.Setenv("XDG_RUNTIME_DIR", "/run/user/501")
 	runtime := SocketPath()
 
-	if override != "/x/y.sock" || runtime != filepath.Join("/run/user/501", "tapedeck.sock") {
+	if override != "/x/y.sock" || runtime != filepath.Join("/run/user/501", "encore.sock") {
 		t.Errorf("override %q runtime %q", override, runtime)
 	}
 }

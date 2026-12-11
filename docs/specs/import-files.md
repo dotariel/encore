@@ -8,7 +8,7 @@ words or a link, as before.
 
 | Place | Takes |
 |---|---|
-| `tapedeck add <file\|folder>...` | Files and folders, several at once. An unquoted path with spaces, which the shell splits, is first tried whole. One line per file, then a count when there was more than one. |
+| `encore add <file\|folder>...` | Files and folders, several at once. An unquoted path with spaces, which the shell splits, is first tried whole. One line per file, then a count when there was more than one. |
 | `a` in the player | A file, which is added and played like a found song, or a folder, imported without playing; the status line gives the counts. Dropping a file on the terminal pastes its path. |
 | MCP `add_song` | A file path in `request`. A folder is an error pointing to `import_files`. |
 | MCP `import_files` | A file or a folder: `{added, already_here, skipped: [{path, error}]}`. |
@@ -34,7 +34,7 @@ words that happen to name something in the working directory are still searched 
 
 A folder is walked recursively for files ending in `.mp3 .m4a .aac .flac .wav .ogg .oga .opus .aif .aiff
 .wma .mp4`, skipping hidden files, in path order. One bad file is skipped with its reason; the rest go on.
-`tapedeck add` exits 1 only when every file failed. Imports need `ffmpeg` and `ffprobe` (one package);
+`encore add` exits 1 only when every file failed. Imports need `ffmpeg` and `ffprobe` (one package);
 yt-dlp is not needed.
 
 ## Code
@@ -43,7 +43,7 @@ yt-dlp is not needed.
 |---|---|
 | `internal/fetch/local.go` | `LocalPath`, `Fetcher.Import` and `Imported`, the per-file steps above. |
 | `internal/fetch/fetch.go` | `Fetch` sends a file path to the import. |
-| `internal/cli/cli.go` | `localPaths` and `importPaths` for `tapedeck add`. |
+| `internal/cli/cli.go` | `localPaths` and `importPaths` for `encore add`. |
 | `internal/tui/model.go` | `importFolder` and its status line. |
 | `internal/mcp/server.go` | `import_files`. |
 

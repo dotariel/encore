@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"tapedeck/internal/library"
-	"tapedeck/internal/protocol"
+	"encore/internal/library"
+	"encore/internal/protocol"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"

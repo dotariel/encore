@@ -15,8 +15,8 @@ import (
 	"regexp"
 	"strings"
 
-	"tapedeck/internal/analysis"
-	"tapedeck/internal/library"
+	"encore/internal/analysis"
+	"encore/internal/library"
 )
 
 // The same choices leaf makes: AAC in MP4 plays everywhere without conversion, and
@@ -57,7 +57,7 @@ var (
 		if err != nil {
 			return "", err
 		}
-		req.Header.Set("User-Agent", "Mozilla/5.0 (tapedeck)")
+		req.Header.Set("User-Agent", "Mozilla/5.0 (encore)")
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			return "", err
@@ -160,7 +160,7 @@ func (f *Fetcher) Fetch(ctx context.Context, input string) (library.Track, error
 // fetchFile adds one file from disk; a folder holds many songs and goes through Import.
 func (f *Fetcher) fetchFile(ctx context.Context, path string) (library.Track, error) {
 	if info, err := os.Stat(path); err == nil && info.IsDir() {
-		return library.Track{}, fmt.Errorf("%s is a folder; import it with tapedeck add on the command line or the import_files tool", path)
+		return library.Track{}, fmt.Errorf("%s is a folder; import it with encore add on the command line or the import_files tool", path)
 	}
 	if err := checkLocalTools(); err != nil {
 		return library.Track{}, err
@@ -209,7 +209,7 @@ func ytdlpArgs(work, target string) []string {
 }
 
 func (f *Fetcher) download(ctx context.Context, target string) (library.Track, error) {
-	work, err := os.MkdirTemp("", "tapedeck-")
+	work, err := os.MkdirTemp("", "encore-")
 	if err != nil {
 		return library.Track{}, err
 	}

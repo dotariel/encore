@@ -13,10 +13,10 @@ import (
 	"testing"
 	"time"
 
-	"tapedeck/internal/analysis"
-	"tapedeck/internal/library"
-	"tapedeck/internal/player"
-	"tapedeck/internal/protocol"
+	"encore/internal/analysis"
+	"encore/internal/library"
+	"encore/internal/player"
+	"encore/internal/protocol"
 )
 
 type fakePlayer struct {

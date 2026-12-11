@@ -46,7 +46,7 @@ the background pass below.
   one every 2 seconds, only while stopped (not while paused). A song that fails is logged and skipped
   until the server restarts. Each one bumps
   the state's `library` count, so an open TUI re-reads the song and picks up its outline.
-- **On demand:** `tapedeck analyze [--all]` analyzes every song without a `gain`, or every song with
+- **On demand:** `encore analyze [--all]` analyzes every song without a `gain`, or every song with
   `--all`, printing one line per song. It runs in the foreground and does not need the server.
 
 ## Leveling
@@ -79,7 +79,7 @@ the background pass below.
 | `internal/fetch/fetch.go` | `Fetcher.Analyze`, run after a download. |
 | `internal/player/player.go` | `Play(path, duration, gain)`; `decodeArgs` with the volume filter. |
 | `internal/tui/view.go` | `outlineBar`. |
-| `internal/cli/server.go` | `tapedeck analyze [--all]`. |
+| `internal/cli/server.go` | `encore analyze [--all]`. |
 
 ## Testing
 

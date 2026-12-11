@@ -102,16 +102,16 @@ func Float(v float64) *float64 { return &v }
 
 func Bool(v bool) *bool { return &v }
 
-// SocketPath is TAPEDECK_SOCKET when set, else tapedeck.sock in XDG_RUNTIME_DIR, else a
+// SocketPath is ENCORE_SOCKET when set, else encore.sock in XDG_RUNTIME_DIR, else a
 // per-user name in the temp directory.
 func SocketPath() string {
-	if p := os.Getenv("TAPEDECK_SOCKET"); p != "" {
+	if p := os.Getenv("ENCORE_SOCKET"); p != "" {
 		return p
 	}
 	if dir := os.Getenv("XDG_RUNTIME_DIR"); dir != "" {
-		return filepath.Join(dir, "tapedeck.sock")
+		return filepath.Join(dir, "encore.sock")
 	}
-	return filepath.Join(os.TempDir(), fmt.Sprintf("tapedeck-%d.sock", os.Getuid()))
+	return filepath.Join(os.TempDir(), fmt.Sprintf("encore-%d.sock", os.Getuid()))
 }
 
 func EncodeSamples(samples []float64) string {

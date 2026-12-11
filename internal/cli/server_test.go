@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"tapedeck/internal/analysis"
-	"tapedeck/internal/library"
-	"tapedeck/internal/player"
-	"tapedeck/internal/protocol"
-	"tapedeck/internal/server"
+	"encore/internal/analysis"
+	"encore/internal/library"
+	"encore/internal/player"
+	"encore/internal/protocol"
+	"encore/internal/server"
 )
 
 // stubPlayer plays nothing; it keeps the state a server asks for.

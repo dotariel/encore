@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
-	"tapedeck/internal/client"
-	"tapedeck/internal/fetch"
-	"tapedeck/internal/library"
-	"tapedeck/internal/lyrics"
-	"tapedeck/internal/protocol"
+	"encore/internal/client"
+	"encore/internal/fetch"
+	"encore/internal/library"
+	"encore/internal/lyrics"
+	"encore/internal/protocol"
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
@@ -405,7 +405,7 @@ func (m *Model) listen() {
 
 // windowTitle names the playing song in the terminal's title bar when it changes.
 func (m *Model) windowTitle() tea.Cmd {
-	title := "tapedeck"
+	title := "encore"
 	if m.playingID() != "" {
 		title = "♪ " + m.state.Song.Title
 	}

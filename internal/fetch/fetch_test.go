@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"tapedeck/internal/analysis"
-	"tapedeck/internal/library"
+	"encore/internal/analysis"
+	"encore/internal/library"
 )
 
 type call struct {

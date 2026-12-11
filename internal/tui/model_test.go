@@ -9,12 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	"tapedeck/internal/client"
-	"tapedeck/internal/fetch"
-	"tapedeck/internal/library"
-	"tapedeck/internal/player"
-	"tapedeck/internal/protocol"
-	"tapedeck/internal/server"
+	"encore/internal/client"
+	"encore/internal/fetch"
+	"encore/internal/library"
+	"encore/internal/player"
+	"encore/internal/protocol"
+	"encore/internal/server"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"

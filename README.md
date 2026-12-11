@@ -1,4 +1,4 @@
-# tapedeck
+# encore
 
 A music player for the terminal that keeps its own library. You give it a few words or a link, it finds
 the song on YouTube Music with yt-dlp and saves it, and then it plays it with a spectrum or waveform,
@@ -22,11 +22,11 @@ synced lyrics and a seek bar shaped like the song. The music keeps playing after
 
 ## Install
 
-tapedeck needs Go 1.27 or later, plus yt-dlp and ffmpeg.
+encore needs Go 1.27 or later, plus yt-dlp and ffmpeg.
 
 ```
 brew install yt-dlp ffmpeg
-make install        # runs the tests, then builds ~/bin/tapedeck
+make install        # runs the tests, then builds ~/bin/encore
 ```
 
 `make install BINDIR=/usr/local/bin` puts it somewhere else. Make sure that folder is on your `PATH`.
@@ -34,14 +34,14 @@ make install        # runs the tests, then builds ~/bin/tapedeck
 ## Getting songs in
 
 ```
-tapedeck add daft punk one more time               # YouTube Music first, then YouTube
-tapedeck add https://youtu.be/CG2Kyq8llOw          # YouTube, SoundCloud, Bandcamp
-tapedeck add https://open.spotify.com/track/...    # a Spotify link becomes a search
-tapedeck add ~/Music/Old\ Albums                   # files or folders from disk
-tapedeck import                                    # songs leaf already saved
+encore add daft punk one more time               # YouTube Music first, then YouTube
+encore add https://youtu.be/CG2Kyq8llOw          # YouTube, SoundCloud, Bandcamp
+encore add https://open.spotify.com/track/...    # a Spotify link becomes a search
+encore add ~/Music/Old\ Albums                   # files or folders from disk
+encore import                                    # songs leaf already saved
 ```
 
-Files from disk can be MP3, FLAC, WAV, OGG, AAC or anything else ffmpeg reads. tapedeck copies them
+Files from disk can be MP3, FLAC, WAV, OGG, AAC or anything else ffmpeg reads. encore copies them
 and converts anything that isn't AAC, and it never touches the originals. Importing the same file twice
 does nothing, because a song's ID comes from the file's contents. In the player, press `a` and drop a
 file or folder on the terminal.
@@ -49,11 +49,11 @@ file or folder on the terminal.
 Each new song gets measured once for loudness, so a quiet 1970s master and a loud 2020s single play at
 about the same level (-14 LUFS). The same pass draws the song's outline for the seek bar. Songs that
 came in some other way get measured in the background while nothing is playing, or all at once with
-`tapedeck analyze`.
+`encore analyze`.
 
 ## Playing
 
-Run `tapedeck` to open the player. Press `?` to see every key.
+Run `encore` to open the player. Press `?` to see every key.
 
 | Key | Does |
 |---|---|
@@ -88,26 +88,26 @@ Playback runs in a small background server that the first command starts. That's
 the music. It also means a hotkey, a status bar or a script can drive it:
 
 ```
-tapedeck toggle                 # play/pause; starts the library from the top if nothing is queued
-tapedeck next | prev | stop
-tapedeck volume 30              # or +10, -10
-tapedeck seek 1:30              # or +15, -15
-tapedeck enqueue dai dai        # play it next
-tapedeck status                 # ▶ Shakira - Dai Dai  1:12 / 3:43
-tapedeck status --json          # never starts the server, safe to poll
-tapedeck server status | stop
+encore toggle                 # play/pause; starts the library from the top if nothing is queued
+encore next | prev | stop
+encore volume 30              # or +10, -10
+encore seek 1:30              # or +15, -15
+encore enqueue dai dai        # play it next
+encore status                 # ▶ Shakira - Dai Dai  1:12 / 3:43
+encore status --json          # never starts the server, safe to poll
+encore server status | stop
 ```
 
 The server exits on its own after 30 minutes with nothing playing and nobody connected. It logs to
-`~/Library/Logs/tapedeck/server.log`. After `make install`, run `tapedeck server stop` so the next start
+`~/Library/Logs/encore/server.log`. After `make install`, run `encore server stop` so the next start
 uses the new build.
 
 ## Using it from Claude Code
 
-`tapedeck mcp` is an MCP server, so an agent can list and change the library and control what plays.
+`encore mcp` is an MCP server, so an agent can list and change the library and control what plays.
 
 ```
-claude mcp add --scope user tapedeck -- tapedeck mcp
+claude mcp add --scope user encore -- encore mcp
 ```
 
 Then ask for things like "play something by Daft Punk", "what's playing?", "make a playlist of
@@ -117,12 +117,12 @@ running, and Claude Code asks before each tool call unless you allow it.
 ## Playlists
 
 ```
-tapedeck playlist                          # list them
-tapedeck playlist new "Road Trip"
-tapedeck playlist add "Road Trip" danger zone
-tapedeck playlist show "Road Trip"
-tapedeck playlist play "Road Trip"         # open the player on it
-tapedeck playlist remove | rename | delete ...
+encore playlist                          # list them
+encore playlist new "Road Trip"
+encore playlist add "Road Trip" danger zone
+encore playlist show "Road Trip"
+encore playlist play "Road Trip"         # open the player on it
+encore playlist remove | rename | delete ...
 ```
 
 In the player, `tab` opens the playlist picker, `o` adds the selected song to one, and inside a playlist
@@ -132,16 +132,17 @@ In the player, `tab` opens the playlist picker, `o` adds the selected song to on
 
 | What | Where |
 |---|---|
-| Library | `~/Music/tapedeck`, or `TAPEDECK_LIBRARY` |
+| Library | `~/Music/encore`, or `ENCORE_LIBRARY` |
 | Songs | `<id>.m4a` and `<id>.json` (title, artist, duration, loudness gain) |
 | Per-song extras | `<id>.outline` (seek bar shape), `<id>.lrc` (lyrics) |
 | Playlists | `playlists/<name>.json` |
 | Settings | `settings.json` (theme, volume, captions, leveling) |
-| Server socket | `$TMPDIR/tapedeck-<uid>.sock`, or `TAPEDECK_SOCKET` |
+| Server socket | `$TMPDIR/encore-<uid>.sock`, or `ENCORE_SOCKET` |
 
-The library uses the same layout as [leaf](https://github.com/DeepanshuMishraa/leaf), which tapedeck
-started out as a companion to, so `tapedeck import` can copy leaf's cache straight in. If you used
-tapedeck back when it was called leaf-audio, the first run moves `~/Music/leaf-audio` over for you.
+The library uses the same layout as [leaf](https://github.com/DeepanshuMishraa/leaf), which encore
+started out as a companion to, so `encore import` can copy leaf's cache straight in. If you used
+it back when it was called tapedeck or leaf-audio, the first run moves `~/Music/tapedeck` or
+`~/Music/leaf-audio` over for you.
 
 ## Development
 

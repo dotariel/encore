@@ -3,8 +3,8 @@ package tui
 import (
 	"fmt"
 
-	"tapedeck/internal/library"
-	"tapedeck/internal/protocol"
+	"encore/internal/library"
+	"encore/internal/protocol"
 
 	tea "github.com/charmbracelet/bubbletea"
 )

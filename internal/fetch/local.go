@@ -15,7 +15,7 @@ import (
 	"strconv"
 	"strings"
 
-	"tapedeck/internal/library"
+	"encore/internal/library"
 )
 
 // audioExts are the files a folder import picks up; a single file of any other kind is
@@ -130,7 +130,7 @@ func (f *Fetcher) importFile(ctx context.Context, path string) (library.Track, b
 	if err != nil {
 		return library.Track{}, false, err
 	}
-	work, err := os.MkdirTemp("", "tapedeck-")
+	work, err := os.MkdirTemp("", "encore-")
 	if err != nil {
 		return library.Track{}, false, err
 	}

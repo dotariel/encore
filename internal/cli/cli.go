@@ -12,51 +12,51 @@ import (
 	"runtime"
 	"strings"
 
-	"tapedeck/internal/fetch"
-	"tapedeck/internal/library"
-	"tapedeck/internal/lyrics"
-	"tapedeck/internal/protocol"
-	"tapedeck/internal/tui"
+	"encore/internal/fetch"
+	"encore/internal/library"
+	"encore/internal/lyrics"
+	"encore/internal/protocol"
+	"encore/internal/tui"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-const usage = `tapedeck: find songs with yt-dlp, keep them, play them.
+const usage = `encore: find songs with yt-dlp, keep them, play them.
 
 Usage:
-  tapedeck                          open the player
-  tapedeck play <n|id|text>         open the player on a song
-  tapedeck list [text]              list songs, optionally only those matching text
-  tapedeck add <words|link>         find a song and save it (YouTube, YouTube Music,
+  encore                          open the player
+  encore play <n|id|text>         open the player on a song
+  encore list [text]              list songs, optionally only those matching text
+  encore add <words|link>         find a song and save it (YouTube, YouTube Music,
                                       SoundCloud, Bandcamp or a Spotify song link)
-  tapedeck add <file|folder>...     import audio from disk (mp3, flac, wav, m4a, ...)
-  tapedeck delete <n|id|text> [-y]  delete a song
-  tapedeck rename <n|id|text> "Artist - Title"
-  tapedeck import                   copy the songs leaf play saved into this library
-  tapedeck analyze [--all]          measure loudness and outline of songs not yet analyzed
+  encore add <file|folder>...     import audio from disk (mp3, flac, wav, m4a, ...)
+  encore delete <n|id|text> [-y]  delete a song
+  encore rename <n|id|text> "Artist - Title"
+  encore import                   copy the songs leaf play saved into this library
+  encore analyze [--all]          measure loudness and outline of songs not yet analyzed
 
 Playlists (quote a name with spaces when more follows it):
-  tapedeck playlist                 list playlists
-  tapedeck playlist new <name>
-  tapedeck playlist show <name>
-  tapedeck playlist play <name>     open the player on a playlist
-  tapedeck playlist add <name> <n|id|text>
-  tapedeck playlist remove <name> <position|text>
-  tapedeck playlist rename <name> <new name>
-  tapedeck playlist delete <name> [-y]
+  encore playlist                 list playlists
+  encore playlist new <name>
+  encore playlist show <name>
+  encore playlist play <name>     open the player on a playlist
+  encore playlist add <name> <n|id|text>
+  encore playlist remove <name> <position|text>
+  encore playlist rename <name> <new name>
+  encore playlist delete <name> [-y]
 
 Playback (the music plays in a background server; q in the player leaves it playing):
-  tapedeck pause | resume | toggle | next | prev | stop
-  tapedeck status [--json]          what is playing, for a status bar
-  tapedeck volume <30|+10|-10>      percent
-  tapedeck seek <+15|-15|1:30>
-  tapedeck enqueue <n|id|text>      play a song next, before the queue goes on
-  tapedeck server stop | status
+  encore pause | resume | toggle | next | prev | stop
+  encore status [--json]          what is playing, for a status bar
+  encore volume <30|+10|-10>      percent
+  encore seek <+15|-15|1:30>
+  encore enqueue <n|id|text>      play a song next, before the queue goes on
+  encore server stop | status
 
 Agents:
-  tapedeck mcp                      an MCP server on stdio: claude mcp add tapedeck -- tapedeck mcp
+  encore mcp                      an MCP server on stdio: claude mcp add encore -- encore mcp
 
-The library is ~/Music/tapedeck (TAPEDECK_LIBRARY). leaf's cache, read by import,
+The library is ~/Music/encore (ENCORE_LIBRARY). leaf's cache, read by import,
 is ~/Library/Caches/leaf/audio (LEAF_AUDIO_DIR).`
 
 type startAt struct {
@@ -76,7 +76,7 @@ var runTUI = func(lib, leaf *library.Library, start startAt) error {
 	defer c.Close()
 	m := tui.New(lib, leaf, c, fetch.NewFetcher(lib), lyrics.NewFetcher())
 	if c.ServerVersion != "" && c.ServerVersion != Version() {
-		m.Notify("The server is from another build of tapedeck (" + c.ServerVersion + "); Q stops it, and it restarts on the next key.")
+		m.Notify("The server is from another build of encore (" + c.ServerVersion + "); Q stops it, and it restarts on the next key.")
 	}
 	var err error
 	switch {
@@ -93,22 +93,26 @@ var runTUI = func(lib, leaf *library.Library, start startAt) error {
 }
 
 func LibraryDir() string {
-	if dir := os.Getenv("TAPEDECK_LIBRARY"); dir != "" {
+	if dir := os.Getenv("ENCORE_LIBRARY"); dir != "" {
 		return dir
 	}
 	home, _ := os.UserHomeDir()
-	dir := filepath.Join(home, "Music", "tapedeck")
-	moveOldLibrary(filepath.Join(home, "Music", "leaf-audio"), dir)
+	dir := filepath.Join(home, "Music", "encore")
+	moveOldLibrary(dir, filepath.Join(home, "Music", "tapedeck"), filepath.Join(home, "Music", "leaf-audio"))
 	return dir
 }
 
-// moveOldLibrary carries over the library kept under the player's former name,
-// leaf-audio. A failed move leaves the old folder where it was.
-func moveOldLibrary(old, dir string) {
+// moveOldLibrary carries over the library kept under one of the player's former names,
+// tapedeck and leaf-audio, the first that exists. A failed move leaves the old folder where it was.
+func moveOldLibrary(dir string, olds ...string) {
 	if _, err := os.Stat(dir); err == nil {
 		return
 	}
-	_ = os.Rename(old, dir)
+	for _, old := range olds {
+		if os.Rename(old, dir) == nil {
+			return
+		}
+	}
 }
 
 // LeafCacheDir mirrors where leaf keeps the songs it plays.

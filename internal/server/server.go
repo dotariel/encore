@@ -14,10 +14,10 @@ import (
 	"sync"
 	"time"
 
-	"tapedeck/internal/analysis"
-	"tapedeck/internal/library"
-	"tapedeck/internal/player"
-	"tapedeck/internal/protocol"
+	"encore/internal/analysis"
+	"encore/internal/library"
+	"encore/internal/player"
+	"encore/internal/protocol"
 )
 
 const (
@@ -223,7 +223,7 @@ func (s *Server) do(req protocol.Request) (protocol.Reply, error) {
 	switch req.Cmd {
 	case protocol.Hello:
 		if req.Library != "" && req.Library != s.lib.Dir {
-			return reply, fmt.Errorf("the server plays from %s, not %s; stop it with tapedeck server stop", s.lib.Dir, req.Library)
+			return reply, fmt.Errorf("the server plays from %s, not %s; stop it with encore server stop", s.lib.Dir, req.Library)
 		}
 		reply.Version, reply.PID, reply.Started = s.version, os.Getpid(), s.started.Format(time.RFC3339)
 	case protocol.GetState, protocol.Quit:

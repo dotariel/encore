@@ -69,7 +69,7 @@ func (f *Fetcher) get(ctx context.Context, path string, into any) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	req.Header.Set("User-Agent", "tapedeck")
+	req.Header.Set("User-Agent", "encore")
 	resp, err := f.Client.Do(req)
 	if err != nil {
 		return 0, fmt.Errorf("asking lrclib: %w", err)

@@ -19,7 +19,7 @@ type theme struct {
 	gradientFrom, gradientTo   string
 }
 
-// themes are deck's shipped palettes, deck-dark first as the default, then tapedeck's own
+// themes are deck's shipped palettes, deck-dark first as the default, then encore's own
 // and two well-known editor palettes.
 var themes = []theme{
 	deckTheme("deck-dark", "#1a1b1e", "#e6e7ea", "#8a8f99", "#8b9cf7", "#4aa8f0", "#c987e0", "#e5b447"),

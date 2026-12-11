@@ -3,7 +3,7 @@ package tui
 import (
 	"strings"
 
-	"tapedeck/internal/library"
+	"encore/internal/library"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"

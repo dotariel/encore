@@ -68,7 +68,7 @@ func beforeEach(t *testing.T, answers map[string]string) (*Fetcher, *[]string) {
 	var seen []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		seen = append(seen, r.URL.RequestURI())
-		if r.Header.Get("User-Agent") != "tapedeck" {
+		if r.Header.Get("User-Agent") != "encore" {
 			t.Errorf("user agent %q", r.Header.Get("User-Agent"))
 		}
 		body, ok := answers[r.URL.Path]

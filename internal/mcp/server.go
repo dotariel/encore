@@ -1,4 +1,4 @@
-// Package mcp serves tapedeck's library and playback as MCP tools over stdio. Library tools
+// Package mcp serves encore's library and playback as MCP tools over stdio. Library tools
 // work on the files; playback tools go through the playback server.
 package mcp
 
@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"tapedeck/internal/client"
-	"tapedeck/internal/fetch"
-	"tapedeck/internal/library"
-	"tapedeck/internal/protocol"
+	"encore/internal/client"
+	"encore/internal/fetch"
+	"encore/internal/library"
+	"encore/internal/protocol"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -138,7 +138,7 @@ type (
 // NewServer builds the MCP server with every tool.
 func NewServer(lib, leaf *library.Library, f Fetcher, p Player, version string) *sdk.Server {
 	t := &tools{lib: lib, leaf: leaf, fetcher: f, player: p}
-	s := sdk.NewServer(&sdk.Implementation{Name: "tapedeck", Version: version}, nil)
+	s := sdk.NewServer(&sdk.Implementation{Name: "encore", Version: version}, nil)
 	read := &sdk.ToolAnnotations{ReadOnlyHint: true}
 	destructive := &sdk.ToolAnnotations{DestructiveHint: protocol.Bool(true)}
 

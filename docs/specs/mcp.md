@@ -1,19 +1,19 @@
 # MCP server
 
-`tapedeck mcp` gives an agent such as Claude Code the same reach as the keyboard: list and change the
+`encore mcp` gives an agent such as Claude Code the same reach as the keyboard: list and change the
 library, and see and control what plays ("play something like Daft Punk", "make a playlist of everything
 I added this week", "what is this song"). It answers in JSON, not text to parse.
 
 ## Shape
 
 ```
-Claude Code ──stdio (MCP)──► tapedeck mcp ──files──► ~/Music/tapedeck (library, playlists, found.json)
+Claude Code ──stdio (MCP)──► encore mcp ──files──► ~/Music/encore (library, playlists, found.json)
                                    │
-                                   └──Unix socket──► tapedeck server ──► player
+                                   └──Unix socket──► encore server ──► player
 ```
 
-- `tapedeck mcp` is a new subcommand that speaks MCP over stdio, registered with
-  `claude mcp add tapedeck -- tapedeck mcp`. It is one process per agent session and holds no state of
+- `encore mcp` is a new subcommand that speaks MCP over stdio, registered with
+  `claude mcp add encore -- encore mcp`. It is one process per agent session and holds no state of
   its own.
 - **Library tools** work on the files directly through `internal/library` and `internal/fetch`, the same
   code the CLI uses. After a change it sends `reload` to the server when one is running, so the queue
@@ -43,7 +43,7 @@ tool's structured content and as text. Tools that only read are annotated `readO
 
 | Tool | Input | Result | Notes |
 |---|---|---|---|
-| `list_songs` | `query?` | `{songs: [{n, id, artist, title, duration}]}` | `query` filters like `tapedeck list text`. |
+| `list_songs` | `query?` | `{songs: [{n, id, artist, title, duration}]}` | `query` filters like `encore list text`. |
 | `add_song` | `request` (words or a link) | the saved song | Runs yt-dlp and returns once the file is saved, so `play` can follow straight away and a failure is this tool's error. Can take a minute; when the call carries a progress token it sends a progress notification every 5 seconds, and it honors cancellation through the request context. |
 | `rename_song` | `song`, `artist`, `title` | the renamed song | |
 | `delete_song` | `song` | `{deleted}` | Annotated `destructiveHint`. Also removes it from every playlist, as `library.Delete` does. |
@@ -54,7 +54,7 @@ tool's structured content and as text. Tools that only read are annotated `readO
 | `remove_from_playlist` | `name`, `song` | the playlist | |
 | `rename_playlist` | `name`, `new_name` | the playlist | When it is the playlist playing, the server's queue follows the new name. |
 | `delete_playlist` | `name` | `{deleted}` | Annotated `destructiveHint`. Deletes the list, not the songs. |
-| `import_from_leaf` | | `{copied, skipped}` | Same as `tapedeck import`. |
+| `import_from_leaf` | | `{copied, skipped}` | Same as `encore import`. |
 
 ### Playback (through the server)
 
@@ -71,7 +71,7 @@ tool's structured content and as text. Tools that only read are annotated `readO
 | `clear_up_next` | | The state. Empties up next. |
 | `stop` | | The state. Stops the music; the server stays up. |
 
-`tapedeck mcp` resolves song text to an ID before it calls the server, which only takes IDs and
+`encore mcp` resolves song text to an ID before it calls the server, which only takes IDs and
 playlist names. Every playback tool except `now_playing` starts the server when none is running, so an
 agent can start music from nothing; Claude Code asks before each call unless the tool is allowed.
 
@@ -84,11 +84,11 @@ agent can start music from nothing; Claude Code asks before each call unless the
 | yt-dlp or ffmpeg missing | Tool error with the `brew install yt-dlp ffmpeg` hint from `fetch.CheckTools`. |
 | Server could not start (playback tools) | Tool error `could not start the server: see <log path>`. |
 | A playback request the server refuses | Tool error with the server's text, for example `"x": no playlist by that name`. |
-| Server reply takes over 2 seconds | Tool error `the tapedeck server did not answer`. |
+| Server reply takes over 2 seconds | Tool error `the encore server did not answer`. |
 
 ## Concurrency
 
-The TUI, the CLI and `tapedeck mcp` all write the library. Every write already goes through
+The TUI, the CLI and `encore mcp` all write the library. Every write already goes through
 `writeAtomic`, so a reader never sees half a file. The last writer wins on the same playlist; each writer
 sends `reload`, and the server's `library` counter makes an open TUI re-read before its next change.
 Two agents adding the same request at once can both run yt-dlp; the second `Add` overwrites the first

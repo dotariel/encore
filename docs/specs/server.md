@@ -7,13 +7,13 @@ TUI, closing the terminal or losing an SSH session does not stop it.
 ## Shape
 
 ```
-tapedeck (TUI) ──┐
-tapedeck pause ──┼──Unix socket──► tapedeck server ──► player (ffmpeg → oto)
-tapedeck mcp ────┘                       │
-                                         └──► ~/Music/tapedeck (reads songs and playlists)
+encore (TUI) ──┐
+encore pause ──┼──Unix socket──► encore server ──► player (ffmpeg → oto)
+encore mcp ────┘                       │
+                                         └──► ~/Music/encore (reads songs and playlists)
 ```
 
-- **`tapedeck server`** runs the daemon in the foreground. Nobody types it; clients start it.
+- **`encore server`** runs the daemon in the foreground. Nobody types it; clients start it.
 - **The server owns** the player, the queue (which songs, in what order, which one is current, and up
   next), shuffle, volume, leveling, the advance to the next song when one ends, and the
   [background analysis](analysis.md) of songs. It does not own the library: clients still
@@ -29,7 +29,7 @@ tapedeck mcp ────┘                       │
 |---|---|
 | `internal/server/server.go` | The listener, one goroutine per connection, the request dispatch, following the player to the next song, failure counting, idle exit. |
 | `internal/server/queue.go` | The queue: source, order, current, shuffle, advance. Pure, no I/O, unit-tested on its own. |
-| `internal/client/client.go` | `Dial` (starting the server if none answers), typed calls for each command, the socket path. Used by the TUI, the CLI and `tapedeck mcp`. |
+| `internal/client/client.go` | `Dial` (starting the server if none answers), typed calls for each command, the socket path. Used by the TUI, the CLI and `encore mcp`. |
 | `internal/protocol/protocol.go` | The request, reply and state types both sides marshal, the socket path, sample encoding, and `ParseTime` (`90` or `1:30`). |
 | `internal/cli/server.go` | `server`, `server stop`, `server status`, `mcp`, the playback commands below, the build `Version`, and the log file. |
 | `internal/tui/model.go` | The TUI's `Server` interface (the client), `request`, `frame`, and following the state. |
@@ -37,23 +37,23 @@ tapedeck mcp ────┘                       │
 
 ## Lifecycle
 
-- **Socket:** `TAPEDECK_SOCKET` when set, else `$XDG_RUNTIME_DIR/tapedeck.sock`, else
-  `os.TempDir()/tapedeck-<uid>.sock`, mode `0600`. On macOS `os.TempDir()` is the per-user `$TMPDIR`, so the
+- **Socket:** `ENCORE_SOCKET` when set, else `$XDG_RUNTIME_DIR/encore.sock`, else
+  `os.TempDir()/encore-<uid>.sock`, mode `0600`. On macOS `os.TempDir()` is the per-user `$TMPDIR`, so the
   path is private already. macOS caps socket paths at 104 bytes, which is why tests put theirs under `/tmp`.
-- **Starting:** a client that cannot connect starts `tapedeck server` as a detached child
+- **Starting:** a client that cannot connect starts `encore server` as a detached child
   (`SysProcAttr.Setsid`, stdin from `/dev/null`, stdout and stderr to the log) using `os.Executable()`,
   then retries the connection every 50ms for up to 3 seconds. Two clients starting it at once is safe:
   the second server finds the socket live and exits 0.
 - **Stale socket:** a server that finds the socket file but cannot connect to it removes it and listens.
-- **One server:** a live socket means a server is running; `tapedeck server` exits 0 with
+- **One server:** a live socket means a server is running; `encore server` exits 0 with
   `already running`.
-- **Stopping:** `quit` from `Q` in the TUI or `tapedeck server stop`. The server stops the player,
+- **Stopping:** `quit` from `Q` in the TUI or `encore server stop`. The server stops the player,
   closes every connection, removes the socket and exits 0. `SIGTERM`, `SIGINT` and `SIGHUP` do the same.
   `Serve` returns only after that cleanup, so the process never exits with the socket left behind.
 - **Idle exit:** a server that has been stopped (nothing playing or paused) with no client connected
   for 30 minutes exits, so a forgotten server does not hold the audio device forever, while reopening
   the TUI soon after needs no new start. A paused song keeps it alive.
-- **Log:** `~/Library/Logs/tapedeck/server.log` on macOS, `$XDG_STATE_HOME/tapedeck/server.log`
+- **Log:** `~/Library/Logs/encore/server.log` on macOS, `$XDG_STATE_HOME/encore/server.log`
   elsewhere. One line per start, stop, error and failed song. Trimmed to its last 1 MB at start.
 - **Volume:** the server starts at the `volume` saved in `settings.json` (100% when none is), and saves it
   on every change. The TUI writes `theme` to the same file, so each writer reads the file, changes only
@@ -134,7 +134,7 @@ adds shows up in an open TUI.
 | Unknown `cmd`, bad JSON | `{"ok": false, "error": "unknown command \"x\""}`; the connection stays open. |
 | `play` with an ID not in the queue it would build | `{"ok": false, "error": "<id> is not in Party"}` |
 | No such playlist | `{"ok": false, "error": "\"x\": no playlist by that name"}` |
-| `hello` from a client with another library | `{"ok": false, "error": "the server plays from <dir>, not <dir>; stop it with tapedeck server stop"}` |
+| `hello` from a client with another library | `{"ok": false, "error": "the server plays from <dir>, not <dir>; stop it with encore server stop"}` |
 | Audio device fails to open at start | The server logs it and exits 1; the client reports `could not start the server: see <log path>`. |
 
 ## Clients
@@ -158,22 +158,22 @@ adds shows up in an open TUI.
 
 | Command | Does |
 |---|---|
-| `tapedeck pause`, `resume`, `toggle`, `next`, `prev`, `stop` | The command, printing the state after it, then exits 0. Starts the server only for `resume` and `toggle`; the rest print `Nothing playing.` when no server answers. |
-| `tapedeck status [--json]` | `▶ Artist - Title  1:12 / 3:32`, or the state JSON. Never starts the server: with none, it prints `stopped` and exits 0, which suits a status bar polling it. |
-| `tapedeck volume <+n\|-n\|n>` | Percent. |
-| `tapedeck seek <+s\|-s\|m:ss\|s>` | Signed moves by seconds; unsigned is a place in the song. |
-| `tapedeck enqueue <n\|id\|text>` | Adds the song to up next. |
-| `tapedeck server stop`, `tapedeck server status` | Stop it; or print its PID, version, start time, socket and log path. Both print `No server running.` when none answers. |
+| `encore pause`, `resume`, `toggle`, `next`, `prev`, `stop` | The command, printing the state after it, then exits 0. Starts the server only for `resume` and `toggle`; the rest print `Nothing playing.` when no server answers. |
+| `encore status [--json]` | `▶ Artist - Title  1:12 / 3:32`, or the state JSON. Never starts the server: with none, it prints `stopped` and exits 0, which suits a status bar polling it. |
+| `encore volume <+n\|-n\|n>` | Percent. |
+| `encore seek <+s\|-s\|m:ss\|s>` | Signed moves by seconds; unsigned is a place in the song. |
+| `encore enqueue <n\|id\|text>` | Adds the song to up next. |
+| `encore server stop`, `encore server status` | Stop it; or print its PID, version, start time, socket and log path. Both print `No server running.` when none answers. |
 
 `add`, `delete`, `rename`, `import` and the playlist edits send `reload` to a running server once they
 succeed.
 
-`tapedeck play <song>` and `tapedeck playlist play <name>` keep opening the TUI, now by asking the
+`encore play <song>` and `encore playlist play <name>` keep opening the TUI, now by asking the
 server to play first and then attaching.
 
 ### MCP
 
-`tapedeck mcp` is a client like the others. See [mcp.md](mcp.md).
+`encore mcp` is a client like the others. See [mcp.md](mcp.md).
 
 ## Testing
 
@@ -197,5 +197,5 @@ server to play first and then attaching.
 - Remote control from another machine; the socket is local only.
 - Gapless playback and crossfade.
 - Persisting the queue and position across server restarts. A restarted server starts stopped.
-- More than one user or more than one library per server. `TAPEDECK_LIBRARY` is read by the server at
+- More than one user or more than one library per server. `ENCORE_LIBRARY` is read by the server at
   start; a client with a different value is told so in `hello` and refused.

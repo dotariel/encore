@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"tapedeck/internal/analysis"
-	"tapedeck/internal/library"
+	"encore/internal/analysis"
+	"encore/internal/library"
 )
 
 func TestLocalPathReadsWhatATerminalPastesForADroppedFile(t *testing.T) {

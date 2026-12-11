@@ -15,7 +15,7 @@ import (
 	"syscall"
 	"time"
 
-	"tapedeck/internal/protocol"
+	"encore/internal/protocol"
 )
 
 const (
@@ -24,7 +24,7 @@ const (
 	startPoll    = 50 * time.Millisecond
 )
 
-var ErrNoServer = errors.New("no tapedeck server is running")
+var ErrNoServer = errors.New("no encore server is running")
 
 type Client struct {
 	path    string
@@ -133,7 +133,7 @@ func (c *Client) send(req protocol.Request) (protocol.Reply, error) {
 	var netErr net.Error
 	switch {
 	case errors.As(err, &netErr) && netErr.Timeout():
-		return reply, errors.New("the tapedeck server did not answer")
+		return reply, errors.New("the encore server did not answer")
 	case err != nil:
 		return reply, ErrNoServer
 	}
@@ -158,16 +158,16 @@ func StartServer() error {
 	return cmd.Process.Release()
 }
 
-// LogPath is where the server logs: ~/Library/Logs/tapedeck on macOS, else the XDG state
+// LogPath is where the server logs: ~/Library/Logs/encore on macOS, else the XDG state
 // directory.
 func LogPath() string {
 	home, _ := os.UserHomeDir()
 	if runtime.GOOS == "darwin" {
-		return filepath.Join(home, "Library", "Logs", "tapedeck", "server.log")
+		return filepath.Join(home, "Library", "Logs", "encore", "server.log")
 	}
 	state := os.Getenv("XDG_STATE_HOME")
 	if state == "" {
 		state = filepath.Join(home, ".local", "state")
 	}
-	return filepath.Join(state, "tapedeck", "server.log")
+	return filepath.Join(state, "encore", "server.log")
 }

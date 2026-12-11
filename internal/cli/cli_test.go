@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"tapedeck/internal/client"
-	"tapedeck/internal/library"
-	"tapedeck/internal/protocol"
+	"encore/internal/client"
+	"encore/internal/library"
+	"encore/internal/protocol"
 )
 
 type result struct {
@@ -35,9 +35,9 @@ func writeTrack(t *testing.T, dir, id, artist, title string) {
 // beforeEach points both directories at temp folders and holds two songs in the library.
 func beforeEach(t *testing.T) (lib, leaf string) {
 	lib, leaf = t.TempDir(), t.TempDir()
-	t.Setenv("TAPEDECK_LIBRARY", lib)
+	t.Setenv("ENCORE_LIBRARY", lib)
 	t.Setenv("LEAF_AUDIO_DIR", leaf)
-	t.Setenv("TAPEDECK_SOCKET", sockPath(t))
+	t.Setenv("ENCORE_SOCKET", sockPath(t))
 	original := newClient
 	newClient = func(l *library.Library) *client.Client {
 		c := client.New(protocol.SocketPath(), l.Dir)
@@ -187,42 +187,46 @@ func TestUsageErrorsExitTwo(t *testing.T) {
 func TestHelpPrintsUsage(t *testing.T) {
 	r := runCLI("", "--help")
 
-	if r.code != 0 || !strings.Contains(r.out, "tapedeck import") {
+	if r.code != 0 || !strings.Contains(r.out, "encore import") {
 		t.Errorf("code %d out %q", r.code, r.out)
 	}
 }
 
 func TestDirectoriesFollowTheEnvironment(t *testing.T) {
-	t.Setenv("TAPEDECK_LIBRARY", "/lib")
+	t.Setenv("ENCORE_LIBRARY", "/lib")
 	t.Setenv("LEAF_AUDIO_DIR", "/cache")
 
 	if LibraryDir() != "/lib" || LeafCacheDir() != "/cache" {
 		t.Errorf("LibraryDir %q LeafCacheDir %q", LibraryDir(), LeafCacheDir())
 	}
-	t.Setenv("TAPEDECK_LIBRARY", "")
-	if !strings.HasSuffix(LibraryDir(), filepath.Join("Music", "tapedeck")) {
+	t.Setenv("ENCORE_LIBRARY", "")
+	if !strings.HasSuffix(LibraryDir(), filepath.Join("Music", "encore")) {
 		t.Errorf("default LibraryDir %q", LibraryDir())
 	}
 }
 
-func TestDefaultLibraryMovesTheOldLeafAudioFolderOnce(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("TAPEDECK_LIBRARY", "")
-	writeTrack(t, filepath.Join(home, "Music", "leaf-audio"), "aaaaaaaaaaa", "Kenny Loggins", "Danger Zone")
+func TestDefaultLibraryMovesAnOldFolderOverOnce(t *testing.T) {
+	testCases := []string{"tapedeck", "leaf-audio"}
 
-	dir := LibraryDir()
-	writeTrack(t, filepath.Join(home, "Music", "leaf-audio"), "bbbbbbbbbbb", "Shakira", "Dai Dai")
-	LibraryDir()
+	for _, old := range testCases {
+		home := t.TempDir()
+		t.Setenv("HOME", home)
+		t.Setenv("ENCORE_LIBRARY", "")
+		writeTrack(t, filepath.Join(home, "Music", old), "aaaaaaaaaaa", "Kenny Loggins", "Danger Zone")
 
-	if dir != filepath.Join(home, "Music", "tapedeck") {
-		t.Errorf("LibraryDir = %q", dir)
-	}
-	if _, err := os.Stat(filepath.Join(dir, "aaaaaaaaaaa.m4a")); err != nil {
-		t.Errorf("old song not moved: %v", err)
-	}
-	if _, err := os.Stat(filepath.Join(dir, "bbbbbbbbbbb.m4a")); err == nil {
-		t.Error("second run moved the old folder over the new library")
+		dir := LibraryDir()
+		writeTrack(t, filepath.Join(home, "Music", old), "bbbbbbbbbbb", "Shakira", "Dai Dai")
+		LibraryDir()
+
+		if dir != filepath.Join(home, "Music", "encore") {
+			t.Errorf("%s: LibraryDir = %q", old, dir)
+		}
+		if _, err := os.Stat(filepath.Join(dir, "aaaaaaaaaaa.m4a")); err != nil {
+			t.Errorf("%s: old song not moved: %v", old, err)
+		}
+		if _, err := os.Stat(filepath.Join(dir, "bbbbbbbbbbb.m4a")); err == nil {
+			t.Errorf("%s: a second run moved the old folder over the new library", old)
+		}
 	}
 }
 

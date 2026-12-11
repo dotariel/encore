@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"tapedeck/internal/library"
+	"encore/internal/library"
 )
 
 func runPlaylist(lib, leaf *library.Library, args []string, stdio IO) int {
@@ -68,7 +68,7 @@ func listPlaylists(lib *library.Library, stdio IO) error {
 		return err
 	}
 	if len(playlists) == 0 {
-		fmt.Fprintln(stdio.Out, `No playlists. Make one with: tapedeck playlist new "Name"`)
+		fmt.Fprintln(stdio.Out, `No playlists. Make one with: encore playlist new "Name"`)
 		return nil
 	}
 	tracks, err := lib.Load()

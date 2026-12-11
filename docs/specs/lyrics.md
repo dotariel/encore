@@ -17,7 +17,7 @@ The stage shows the line being sung, under the visualizer, timed to the music. L
   - `ft.`/`feat.` and what follows, in the title;
   - in the artist, ` - Topic` (YouTube's auto channels) and everything from the first `,`, `&`, `x` or
     `feat.`, so `Shakira, Burna Boy` asks for `Shakira`.
-- **Client:** a 10-second timeout and the User-Agent `tapedeck`, with nothing about the person.
+- **Client:** a 10-second timeout and the User-Agent `encore`, with nothing about the person.
 
 ## Cache
 

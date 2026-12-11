@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"tapedeck/internal/library"
+	"encore/internal/library"
 )
 
 func TestPlaylistCommandsBuildAndShowAPlaylist(t *testing.T) {

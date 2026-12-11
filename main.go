@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	"tapedeck/internal/cli"
+	"encore/internal/cli"
 )
 
 func main() {

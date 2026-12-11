@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"tapedeck/internal/protocol"
+	"encore/internal/protocol"
 )
 
 // fakeServer answers each request with HandleFunc, and hello with version "v1".
@@ -154,7 +154,7 @@ func TestASlowServerTimesOutAndTheNextCallRedials(t *testing.T) {
 	_, timedOut := c.Do(protocol.Request{Cmd: protocol.GetState}, false)
 	_, err := c.Do(protocol.Request{Cmd: protocol.GetState}, false)
 
-	if timedOut == nil || timedOut.Error() != "the tapedeck server did not answer" || err != nil {
+	if timedOut == nil || timedOut.Error() != "the encore server did not answer" || err != nil {
 		t.Errorf("first %v second %v", timedOut, err)
 	}
 	if f.commands() != "hello,state,hello,state" {

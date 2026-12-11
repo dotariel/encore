@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"tapedeck/internal/client"
-	"tapedeck/internal/fetch"
-	"tapedeck/internal/library"
-	"tapedeck/internal/protocol"
+	"encore/internal/client"
+	"encore/internal/fetch"
+	"encore/internal/library"
+	"encore/internal/protocol"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
