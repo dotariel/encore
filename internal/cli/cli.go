@@ -214,6 +214,9 @@ func Run(args []string, stdio IO) int {
 		return afterChange(lib, runPlaylist(lib, leaf, rest, stdio))
 	case "import":
 		return afterChange(lib, fail(stdio, importLeaf(lib, leaf, stdio.Out)))
+	case "version", "--version", "-v":
+		fmt.Fprintln(stdio.Out, "encore", Version())
+		return 0
 	case "help", "-h", "--help":
 		fmt.Fprintln(stdio.Out, usage)
 		return 0

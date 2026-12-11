@@ -37,9 +37,15 @@ var newClient = func(lib *library.Library) *client.Client {
 	return client.New(protocol.SocketPath(), lib.Dir)
 }
 
-// Version is this build's VCS revision, marked when built from uncommitted changes, so a
+// version is set at link time for a release build (-X encore/internal/cli.version=v1.2.3).
+var version string
+
+// Version is the release a build was cut from, else this build's VCS revision, marked when built from uncommitted changes, so a
 // client can tell a server from an older build.
 func Version() string {
+	if version != "" {
+		return version
+	}
 	info, ok := debug.ReadBuildInfo()
 	if !ok {
 		return "dev"

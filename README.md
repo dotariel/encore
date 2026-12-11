@@ -93,14 +93,22 @@ Agents that aren't on MCP can use the same controls from a shell, such as `encor
 
 ## Install
 
-encore needs Go 1.27 or later, plus yt-dlp and ffmpeg.
+encore needs yt-dlp and ffmpeg on your `PATH` (`brew install yt-dlp ffmpeg` on a Mac; your package
+manager elsewhere). On Linux it also needs ALSA's `libasound2`, which most desktops have.
+
+**From a release.** Each [release](../../releases) has an archive for macOS, Linux and Windows on
+amd64 and arm64, and `checksums.txt`. Unpack it and put `encore` (`encore.exe`) on your `PATH`. The
+binaries aren't signed: on macOS run `xattr -d com.apple.quarantine encore` once, and on Windows allow it
+past SmartScreen.
+
+**From source,** with Go 1.27 or later:
 
 ```
-brew install yt-dlp ffmpeg
 make install        # runs the tests, then builds ~/bin/encore
 ```
 
 `make install BINDIR=/usr/local/bin` puts it somewhere else. Make sure that folder is on your `PATH`.
+`encore version` says which build you have.
 
 ## Getting songs in
 
@@ -229,7 +237,11 @@ The mark, wordmark, colors and type are in [`brand/`](brand/), with the rules in
 ```
 make test           # go test -race ./...
 make build
+make dist           # every released platform into dist/, with checksums
 ```
+
+CI runs vet and the tests on Linux and macOS, and builds every platform, on each push to `master` and each
+pull request. Pushing a tag like `v0.1.0` tests, builds and publishes a GitHub release with the archives.
 
 The tests never open an audio device, never start a real server and never touch the network. A few use
 the real ffmpeg and skip themselves when it isn't installed. How each part works is in `docs/specs/`,
