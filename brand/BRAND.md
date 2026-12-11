@@ -1,6 +1,6 @@
 # encore: brand and identity
 
-> **Your music, played again.**
+> **Your agents' DJ.**
 > This file, [`tokens.json`](./tokens.json) and [`assets/`](./assets) are the source of truth for the encore
 > identity. Open [`preview.html`](./preview.html) to see it all in one place.
 
@@ -9,7 +9,8 @@
 | | |
 |---|---|
 | Name | `encore`, always lowercase, one word |
-| Tagline | Your music, played again. |
+| Tagline | Your agents' DJ. |
+| Positioning | A music player your agents run while they work |
 | Mark | *Spectrum*: five bars, the middle one lit, with the reflection the player draws |
 | Brand pair | `ink` (the bars, the stage) + `amber` (the light on them) |
 | Type | IBM Plex Sans + IBM Plex Mono (OFL-1.1), the same faces as deepspan and forge |
@@ -22,14 +23,35 @@
 - The wordmark splits in two colors at the seam between **n** and **c**: `en` in ink, `core` in amber. Same face
   and weight for both, color alone carries the split. "core" is the part that comes back, the way the lit bar is
   the one that stands out.
-- Tagline: *Your music, played again.* Use it whole.
+- Tagline: *Your agents' DJ.* Use it whole, with the apostrophe after the s: it is the agents' DJ, plural.
 
-## 2. Logo
+## 2. Positioning
+
+encore is a music player built for agents to drive. An agent such as Claude Code gets the controls through
+MCP and plays, queues, skips and turns the music down while it works on something else; the person listens and
+watches the player. Everything about encore follows from that:
+
+- **It plays in the background.** The music outlives the window and the agent's session, so an agent can start
+  it and move on.
+- **It answers in facts.** Every tool returns JSON: what is playing, where, what is queued next.
+- **The person stays in charge.** Their agent client asks before each call unless they allow it, and the player
+  shows everything the agent did.
+
+How to talk about it:
+
+- Lead with what the agent does with the music, in a sentence a person would say to their agent: "put on
+  something to focus to", "turn it down, I'm on a call", "queue Danger Zone for when the deploy finishes".
+- Name the agent plainly ("your agent", "Claude Code"). No robot or AI imagery, no "smart", "intelligent" or
+  "AI-powered".
+- Music words are fine where they are literal (queue, track, set, encore). Don't stretch the DJ metaphor past
+  the tagline.
+
+## 3. Logo
 
 ### The mark: *Spectrum*
 
 Five bars at rest heights 26, 44, 62, 40 and 52 in a 100-unit box. The middle and tallest bar is amber; the others
-are ink. Each bar is mirrored below the baseline at 28% height and 28% opacity, exactly as the player's spectrum
+are ink. The lit bar is the track the agent picked: one choice, made for you, standing out from the rest. Each bar is mirrored below the baseline at 28% height and 28% opacity, exactly as the player's spectrum
 draws its reflection, so the mark and the app look like each other.
 
 | File | Use |
@@ -54,7 +76,7 @@ Clear space is one bar width (11 units) on every side. Below 32 px always use th
 - App icon: [`icon-dark.svg`](./assets/icon-dark.svg) (primary) and [`icon-light.svg`](./assets/icon-light.svg),
   with rasterized `favicon-16.png`, `favicon-32.png` and `icon-512.png`.
 
-## 3. Color: *Stage*
+## 4. Color: *Stage*
 
 Ink is the dark stage, amber the light on it. Warm where deepspan is cool blue, so the family sits together without
 looking alike. All values live in [`tokens.json`](./tokens.json).
@@ -82,7 +104,7 @@ looking alike. All values live in [`tokens.json`](./tokens.json).
 - On dark, `#F59E0B` on `#0F0C09` is about 9.1:1, and `#B45309` on the light ground about 4.7:1, still AA.
 - The mark never depends on color alone: the lit bar is also the tallest.
 
-## 4. Typography
+## 5. Typography
 
 | Role | Face | Weights | Stack |
 |---|---|---|---|
@@ -93,7 +115,7 @@ Both are OFL-1.1 and bundled in [`fonts/`](./fonts). In the terminal encore uses
 only color; the player's themes are its terminal palette, and `tokens.json` → `ansi` maps the brand onto ANSI
 colors for anything plain-text.
 
-## 5. Package
+## 6. Package
 
 ```
 brand/
@@ -112,7 +134,7 @@ pip install fonttools brotli
 python3 brand/tools/build.py      # PNGs need rsvg-convert: brew install librsvg
 ```
 
-## 6. Do and don't
+## 7. Do and don't
 
 Do:
 - Use the outlined SVGs for anything shipped.
@@ -126,10 +148,15 @@ Don't:
 - Re-space or re-weight the wordmark by hand; change `tools/build.py` and rebuild.
 - Add a second accent hue.
 
-## 7. Decision record
+## 8. Decision record
 
 - **Name, `encore`.** After leaf-audio and tapedeck. Chosen from musical nouns for being a real word, short to
-  type and about what the player does: it keeps your songs and plays them again, including after you close it.
+  type and about what the player does: the music comes back, including after you close the window, and an agent
+  can call for one more.
+- **Positioning, an agents' DJ.** encore started as a terminal player. Once the background server and the MCP
+  tools existed, the player that agents can drive while they work was the part no other player had, so the
+  brand leads with it. Chosen over "Music your agents can play" (literal but flat), "A soundtrack for agents at
+  work" and "Let your agents pick the music" (both longer).
 - **Mark, *Spectrum*.** Chosen over *Replay disc* (a record with a returning arrow), *Curtain call* (a spotlight on
   a note) and *Waveform loop* (the song's outline as a ring). The bars are what you see in the player, and the
   reflection makes them encore's rather than any equalizer's.

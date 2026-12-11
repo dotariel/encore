@@ -287,3 +287,13 @@ func TestImportFilesReportsEachFileAndTellsTheServer(t *testing.T) {
 		t.Errorf("missing: %v %q", missingErr, missing)
 	}
 }
+
+func TestTheServerTellsAgentsHowToDJ(t *testing.T) {
+	s, _, _, _ := beforeEach(t)
+
+	got := s.InitializeResult().Instructions
+
+	if !strings.Contains(got, "you are their DJ") || !strings.Contains(got, "now_playing") {
+		t.Errorf("instructions = %q", got)
+	}
+}

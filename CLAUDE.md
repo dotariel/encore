@@ -1,6 +1,6 @@
 # encore
 
-A terminal music player with its own library. It finds songs the way `leaf play` does (yt-dlp, YouTube Music search first), keeps them in `~/Music/encore` with no size limit (moved there from `~/Music/tapedeck` or `~/Music/leaf-audio`, its earlier names), and adds what leaf's library lacks: delete, rename, filter, shuffle, playlists and import from leaf's cache.
+Your agents' DJ: a music player that agents such as Claude Code drive through MCP while they work, with a terminal player for the person and its own library. It finds songs the way `leaf play` does (yt-dlp, YouTube Music search first), keeps them in `~/Music/encore` with no size limit (moved there from `~/Music/tapedeck` or `~/Music/leaf-audio`, its earlier names), and adds what leaf's library lacks: delete, rename, filter, shuffle, playlists and import from leaf's cache.
 
 ## Layout
 

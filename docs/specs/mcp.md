@@ -31,6 +31,13 @@ Claude Code ──stdio (MCP)──► encore mcp ──files──► ~/Music/e
 
 It builds on `internal/client` and `internal/protocol` from the server spec.
 
+## Instructions
+
+The server sends `mcp.Instructions` with its initialize result: how to play music for a person while working
+on something else. Check `now_playing` first, prefer the library over `add_song`, keep changes small and name
+them, use `enqueue` for "after this one", never stop the music unasked, and pick or ask when a name matches
+several songs.
+
 ## Tools
 
 Songs are named the way the CLI names them: a list number, a YouTube ID, or text matched against
@@ -96,7 +103,7 @@ with the same file, which is harmless.
 
 ## Testing
 
-- `internal/mcp/server_test.go`: an SDK client over in-memory transports, against a temp library, a fake
+- `internal/mcp/server_test.go`: the initialize result carries the instructions; an SDK client over in-memory transports, against a temp library, a fake
   fetcher and a fake player that records requests: the tool list and annotations, filtering, ambiguous
   references, `add_song` telling the server, playlist order, `play` resolving songs and playlists and
   starting the server, seek, volume and shuffle requests, `now_playing` with no server, and a rename

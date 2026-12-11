@@ -2,11 +2,24 @@
   <img src="brand/assets/banner.svg" alt="encore" width="420">
 </p>
 
-<p align="center"><em>Your music, played again.</em></p>
+<p align="center"><em>Your agents' DJ.</em></p>
 
-A music player for the terminal that keeps its own library. You give it a few words or a link, it finds
-the song on YouTube Music with yt-dlp and saves it, and then it plays it with a spectrum or waveform,
-synced lyrics and a seek bar shaped like the song. The music keeps playing after you close the window.
+encore is a music player your agents can run while they work. It plays in the background, keeps its
+own library, and gives an agent such as Claude Code the controls through MCP: it can find a song, queue
+the next one, build a playlist, turn it down, skip, or tell you what's on, without stopping what it's
+doing. You get a terminal player to watch it all, with a spectrum, synced lyrics and a seek bar shaped
+like the song.
+
+```
+you      Put on something to focus to while you work through these failing tests.
+claude   ● encore - play (playlist: "Deep Work")
+         Playing Deep Work from the top: Tycho - Awake. I'll keep it low.
+         ● encore - set_volume (percent: 30)
+         ...
+         All 14 tests pass now.
+         ● encore - enqueue (song: "victory lap")
+         Queued Victory Lap to play next.
+```
 
 ```
                                         │
@@ -23,6 +36,37 @@ synced lyrics and a seek bar shaped like the song. The music keeps playing after
                                         │        vol 80%   «   ❚❚   »   level
   enter play   / filter                 │  space play   ←/→ seek   c captions
 ```
+
+## Giving your agents the controls
+
+`encore mcp` is an MCP server. Register it once for every project:
+
+```
+claude mcp add --scope user encore -- encore mcp
+```
+
+From then on an agent has 25 tools over your music. It can read and change the library (`list_songs`,
+`add_song`, `import_files`, `rename_song`, `delete_song`), build playlists (`create_playlist`,
+`add_to_playlist` and the rest), and drive playback (`play`, `pause`, `next`, `enqueue`, `seek`,
+`set_volume`, `set_shuffle`, `now_playing`). Every result is JSON, so the agent works from facts rather
+than screen text.
+
+Things to ask for:
+
+- "Put on something to focus to while you refactor this."
+- "Turn it down, I'm on a call," then later "back up."
+- "Queue Danger Zone for when the deploy finishes."
+- "Make a playlist of everything I added this week."
+- "What's this song?"
+- "Import ~/Downloads/new-album."
+
+The agent can start the music from nothing: playback tools start the server when it isn't running.
+Claude Code asks before each tool call unless you allow it, so you decide how much it can do on its own;
+`delete_song` and `delete_playlist` are marked destructive for clients that treat those differently. Music
+an agent starts keeps playing after the session ends.
+
+Agents that aren't on MCP can use the same controls from a shell, such as `encore next`,
+`encore volume 30` or `encore status --json` (see below).
 
 ## Install
 
@@ -86,10 +130,10 @@ to the song, and show one line at a time under the visualizer.
 There are ten themes, including deck-dark (the default), deepspan, synthwave, tape-amber,
 catppuccin-mocha and tokyo-night. `T` previews each one as you move through the list.
 
-## Controlling it from anywhere
+## Controlling it from the shell
 
 Playback runs in a small background server that the first command starts. That's why `q` doesn't stop
-the music. It also means a hotkey, a status bar or a script can drive it:
+the music, and why an agent, a hotkey, a status bar or a script can all drive the same player:
 
 ```
 encore toggle                 # play/pause; starts the library from the top if nothing is queued
@@ -105,18 +149,6 @@ encore server status | stop
 The server exits on its own after 30 minutes with nothing playing and nobody connected. It logs to
 `~/Library/Logs/encore/server.log`. After `make install`, run `encore server stop` so the next start
 uses the new build.
-
-## Using it from Claude Code
-
-`encore mcp` is an MCP server, so an agent can list and change the library and control what plays.
-
-```
-claude mcp add --scope user encore -- encore mcp
-```
-
-Then ask for things like "play something by Daft Punk", "what's playing?", "make a playlist of
-everything by Abba" or "import ~/Downloads/new-album". Playback tools start the server when it isn't
-running, and Claude Code asks before each tool call unless you allow it.
 
 ## Playlists
 
