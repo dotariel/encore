@@ -217,12 +217,16 @@ func (m *Model) songLines() []string {
 }
 
 func (m *Model) visualizer(width, rows int) []string {
+	st := m.st
+	if m.state.Muted {
+		st = st.greyed()
+	}
 	if m.viz == vizSpectrum {
-		return spectrumBars(m.levels, m.peaks, rows, m.st)
+		return spectrumBars(m.levels, m.peaks, rows, st)
 	}
 	lines := waveform(m.samples, width, rows)
 	for i, line := range lines {
-		lines[i] = m.st.accent.Render(line)
+		lines[i] = st.accent.Render(line)
 	}
 	return lines
 }
@@ -231,6 +235,9 @@ func (m *Model) visualizer(width, rows int) []string {
 func (m *Model) caption() string {
 	if m.finding[m.songFor] && m.songFor != "" {
 		return m.st.faint.Render("finding lyrics…")
+	}
+	if m.state.Muted {
+		return m.st.dim.Render(m.lines.At(m.state.Position))
 	}
 	return m.st.bright.Render(m.lines.At(m.state.Position))
 }

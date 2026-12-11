@@ -128,7 +128,7 @@ Run `encore` to open the player. Press `?` to see every key.
 | `←` `→` / `H` `L` | Seek 5 or 30 seconds |
 | `n` `p` | Next, previous |
 | `+` `-` | Volume (unmutes) |
-| `M` | Mute or unmute, keeping the volume |
+| `M` | Mute or unmute, keeping the volume; the visualizer keeps moving in grey while muted |
 | `s` | Shuffle |
 | `e` / `E` | Play the selected song next / clear up next |
 | `/` | Filter the list as you type, `esc` clears it |

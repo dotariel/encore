@@ -67,3 +67,18 @@ func TestBlendMixesHexColors(t *testing.T) {
 		}
 	}
 }
+
+func TestGreyedStylesColorEveryBarAlikeInTheMutedGrey(t *testing.T) {
+	s := newStyles(themeNamed("deck-dark"))
+	g := s.greyed()
+
+	if g.bar(0, 5).GetForeground() != g.bar(4, 5).GetForeground() || g.bar(0, 5).GetForeground() != s.dim.GetForeground() {
+		t.Errorf("greyed bars %v and %v, want both %v", g.bar(0, 5).GetForeground(), g.bar(4, 5).GetForeground(), s.dim.GetForeground())
+	}
+	if s.bar(0, 5).GetForeground() == s.bar(4, 5).GetForeground() {
+		t.Error("the normal bars lost their gradient")
+	}
+	if g.accent.GetForeground() != s.dim.GetForeground() || g.peak.GetForeground() != s.faint.GetForeground() {
+		t.Error("the waveform and peak caps keep their color while muted")
+	}
+}

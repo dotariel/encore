@@ -64,6 +64,8 @@ type styles struct {
 	bright, text, dim, faint, line, key, accent, status, peak lipgloss.Style
 	reflection                                                [reflectionRows]lipgloss.Style
 	from, to                                                  string
+	// flat, when set, colors every bar alike instead of along the gradient.
+	flat *lipgloss.Style
 	// paint starts the background and dialog a modal's; empty when the theme keeps the
 	// terminal's.
 	paint, dialog string
@@ -96,8 +98,20 @@ func background(c string) string {
 	return r[:strings.Index(r, "x")]
 }
 
+// greyed is these styles for a muted player: the visualizer keeps moving, in the theme's
+// muted grey, like a picture with the sound off.
+func (s styles) greyed() styles {
+	g := s
+	flat := s.dim
+	g.flat, g.peak, g.accent = &flat, s.faint, s.dim
+	return g
+}
+
 // bar is the gradient's color for bar i of n.
 func (s styles) bar(i, n int) lipgloss.Style {
+	if s.flat != nil {
+		return *s.flat
+	}
 	t := 0.0
 	if n > 1 {
 		t = float64(i) / float64(n-1)
