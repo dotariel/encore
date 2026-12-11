@@ -36,19 +36,17 @@ func FormatDuration(seconds float64) string {
 func (m *Model) View() string {
 	var b strings.Builder
 	b.WriteString(m.header())
-	b.WriteString("\n\n")
+	b.WriteString("\n")
+	left := m.list()
 	if m.picker.open {
-		b.WriteString(m.pickerView())
-	} else {
-		b.WriteString(m.list())
+		left = m.pickerView()
 	}
-	b.WriteString("\n")
-	if m.viz != vizOff {
-		b.WriteString(waveStyle.Render(strings.Join(m.visualizer(), "\n")))
-		b.WriteString("\n")
+	lw := m.listWidth()
+	stage := m.stage()
+	sep := dimStyle.Render("│")
+	for i, line := range strings.Split(left, "\n") {
+		b.WriteString(line + strings.Repeat(" ", max(lw-lipgloss.Width(line), 0)) + sep + " " + stage[i] + "\n")
 	}
-	b.WriteString(m.nowPlaying())
-	b.WriteString("\n")
 	b.WriteString(m.statusLine())
 	if m.showHelp {
 		for _, line := range helpLines {
@@ -58,11 +56,53 @@ func (m *Model) View() string {
 	return b.String()
 }
 
-func (m *Model) visualizer() []string {
-	if m.viz == vizSpectrum {
-		return spectrum(m.player.Samples(spectrumSamples), m.width, vizRows)
+// listWidth is the left panel's share of the screen; the rest, after the divider, is
+// the stage.
+func (m *Model) listWidth() int {
+	return max(m.width*2/5, 20)
+}
+
+func (m *Model) stageWidth() int {
+	return max(m.width-m.listWidth()-2, 10)
+}
+
+// stage draws the visualizer with the song's details under it, centered in the panel.
+func (m *Model) stage() []string {
+	w, h := m.stageWidth(), m.listHeight()
+	info := m.nowPlaying(w)
+	var block []string
+	if m.viz != vizOff {
+		vizH := min(max(h-len(info)-3, 2), maxVizRows)
+		block = append(block, m.visualizer(w-4, vizH)...)
+		block = append(block, "")
 	}
-	return waveform(m.player.Samples(waveSamples), m.width, vizRows)
+	block = append(block, info...)
+	lines := make([]string, h)
+	top := max((h-len(block))/2, 0)
+	for i, line := range block {
+		if top+i < h {
+			lines[top+i] = center(line, w)
+		}
+	}
+	return lines
+}
+
+func center(line string, width int) string {
+	line = ansi.Truncate(line, width, "…")
+	return strings.Repeat(" ", max((width-lipgloss.Width(line))/2, 0)) + line
+}
+
+func (m *Model) visualizer(width, rows int) []string {
+	var lines []string
+	if m.viz == vizSpectrum {
+		lines = spectrum(m.player.Samples(spectrumSamples), width, rows)
+	} else {
+		lines = waveform(m.player.Samples(waveSamples), width, rows)
+	}
+	for i, line := range lines {
+		lines[i] = waveStyle.Render(line)
+	}
+	return lines
 }
 
 func (m *Model) header() string {
@@ -85,7 +125,7 @@ func (m *Model) list() string {
 		case m.playlist != nil:
 			empty = "This playlist is empty. In All songs (tab), o adds a song to it."
 		}
-		lines = append(lines, dimStyle.Render(empty))
+		lines = append(lines, dimStyle.Render(ansi.Truncate(empty, m.listWidth(), "…")))
 	}
 	end := min(m.offset+h, len(m.visible))
 	for i := m.offset; i < end; i++ {
@@ -102,9 +142,9 @@ func (m *Model) row(i int, t library.Track) string {
 	if t.ID == m.playing.ID {
 		marker = "♪ "
 	}
-	right := fmt.Sprintf("%6s  %5.1f MB", FormatDuration(t.Duration), float64(t.Size)/1e6)
+	right := FormatDuration(t.Duration) + " "
 	left := fmt.Sprintf("%s%3d. %s", marker, t.N, t.Name())
-	room := m.width - lipgloss.Width(right) - 1
+	room := m.listWidth() - lipgloss.Width(right) - 1
 	left = ansi.Truncate(left, max(room, 10), "…")
 	line := left + strings.Repeat(" ", max(room-lipgloss.Width(left), 1)) + right
 	switch {
@@ -116,22 +156,27 @@ func (m *Model) row(i int, t library.Track) string {
 	return line
 }
 
-func (m *Model) nowPlaying() string {
+// nowPlaying is the song's name, its progress and the player's settings, one per line.
+func (m *Model) nowPlaying(width int) []string {
 	state := m.player.State()
 	if m.playing.ID == "" || state == player.Stopped {
-		line := dimStyle.Render("■ nothing playing")
-		return line + m.extras()
+		return []string{dimStyle.Render("■ nothing playing"), "", m.extras()}
 	}
 	icon := "▶"
 	if state == player.Paused {
 		icon = "⏸"
 	}
+	name := m.playing.Title
+	if m.playing.Artist != "" {
+		name = m.playing.Artist + " — " + m.playing.Title
+	}
 	pos, dur := m.player.Position(), m.playing.Duration
-	times := FormatDuration(pos) + " / " + FormatDuration(dur)
-	bar := progressBar(pos, dur, 20)
-	tail := "  " + progressStyle.Render(bar) + " " + times + m.extras()
-	name := ansi.Truncate(icon+" "+m.playing.Name(), max(m.width-lipgloss.Width(tail), 10), "…")
-	return nowStyle.Render(name) + tail
+	bar := progressBar(pos, dur, min(max(width-14, 10), 40))
+	return []string{
+		nowStyle.Render(icon + "  " + name),
+		FormatDuration(pos) + " " + progressStyle.Render(bar) + " " + FormatDuration(dur),
+		m.extras(),
+	}
 }
 
 func (m *Model) extras() string {
@@ -142,7 +187,7 @@ func (m *Model) extras() string {
 	if len(m.fetching) > 0 {
 		parts = append(parts, fmt.Sprintf("finding %d…", len(m.fetching)))
 	}
-	return "  " + dimStyle.Render(strings.Join(parts, "  "))
+	return dimStyle.Render(strings.Join(parts, "   "))
 }
 
 func progressBar(pos, dur float64, width int) string {
@@ -164,7 +209,7 @@ func (m *Model) pickerView() string {
 	h := m.listHeight()
 	lines := []string{dimStyle.Render("Show which songs?")}
 	if m.picker.purpose == pickAddTo {
-		lines[0] = dimStyle.Render("Add " + m.selected().Name() + " to:")
+		lines[0] = dimStyle.Render(ansi.Truncate("Add "+m.selected().Name()+" to:", m.listWidth(), "…"))
 	}
 	var rows []string
 	if m.picker.purpose == pickSource {
@@ -189,9 +234,9 @@ func (m *Model) pickerView() string {
 	}
 	start := max(m.picker.cursor-(h-2), 0)
 	for i := start; i < len(rows) && len(lines) < h; i++ {
-		row := ansi.Truncate(rows[i], max(m.width, 10), "…")
+		row := ansi.Truncate(rows[i], m.listWidth(), "…")
 		if i == m.picker.cursor {
-			row = cursorStyle.Render(row + strings.Repeat(" ", max(m.width-lipgloss.Width(row), 0)))
+			row = cursorStyle.Render(row + strings.Repeat(" ", max(m.listWidth()-lipgloss.Width(row), 0)))
 		}
 		lines = append(lines, row)
 	}

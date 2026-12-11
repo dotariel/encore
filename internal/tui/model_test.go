@@ -156,7 +156,7 @@ func TestEnterPlaysTheSelectedSongAndShowsIt(t *testing.T) {
 		t.Errorf("played %v, want b.m4a", p.played)
 	}
 	view := m.View()
-	for _, want := range []string{"▶ Blondie - Call Me", "0:30 / 3:20", "vol 50%"} {
+	for _, want := range []string{"▶  Blondie — Call Me", "0:30 ", " 3:20", "vol 50%"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("view lacks %q:\n%s", want, view)
 		}
@@ -462,15 +462,20 @@ func TestKeysArrivingTogetherEachTakeEffect(t *testing.T) {
 	}
 }
 
-func TestNowPlayingFitsTheWidth(t *testing.T) {
+func TestEveryLineFitsANarrowWindow(t *testing.T) {
 	m, _, _ := beforeEach(t)
 	m.Update(tea.WindowSizeMsg{Width: 70, Height: 20})
 
 	press(m, "enter")
 
-	line := m.nowPlaying()
-	if w := lipgloss.Width(line); w > 70 || !strings.Contains(line, "Abba - Waterloo") {
-		t.Errorf("now playing is %d wide: %q", w, line)
+	view := m.View()
+	for _, line := range strings.Split(view, "\n") {
+		if w := lipgloss.Width(line); w > 70 {
+			t.Errorf("line is %d wide: %q", w, line)
+		}
+	}
+	if !strings.Contains(view, "Abba — Waterloo") {
+		t.Errorf("view lacks the playing song:\n%s", view)
 	}
 }
 
@@ -491,13 +496,13 @@ func TestVCyclesWaveformSpectrumAndOff(t *testing.T) {
 	press(m, "v")
 	off := m.View()
 
-	if !strings.Contains(wave, strings.Repeat("⣿", 100)) {
+	if !strings.Contains(wave, strings.Repeat("⣿", 54)) {
 		t.Errorf("first style is not a full waveform:\n%s", wave)
 	}
 	if !strings.Contains(bars, "Visualizer: spectrum") || !strings.Contains(bars, "▁ ▁") {
 		t.Errorf("second style is not the spectrum:\n%s", bars)
 	}
-	if strings.Count(wave, "\n") != strings.Count(off, "\n") || strings.Contains(off, "▁ ▁") || m.listHeight() != 14 {
-		t.Errorf("off still draws, changes height, or list height %d is not 14:\n%s", m.listHeight(), off)
+	if strings.Count(wave, "\n") != strings.Count(off, "\n") || strings.Contains(off, "▁ ▁") || strings.Contains(off, "⣿") {
+		t.Errorf("off still draws or changes height:\n%s", off)
 	}
 }

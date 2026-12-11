@@ -3,7 +3,7 @@ package tui
 import "strings"
 
 const (
-	vizRows = 4
+	maxVizRows = 16
 	// waveSamples is about 50ms of audio, a few cycles of a low note.
 	waveSamples = 2205
 )

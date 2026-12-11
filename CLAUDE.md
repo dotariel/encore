@@ -9,7 +9,7 @@ A terminal music player with its own library. It finds songs the way `leaf play`
 - `internal/library`: the on-disk library (load, find, delete, rename, import, `found.json`) and playlists (`playlist.go`).
 - `internal/fetch`: words or links to a saved song through yt-dlp; Spotify song links become a search.
 - `internal/player`: ffmpeg decodes to raw PCM and `ebitengine/oto` plays it. Seeking restarts ffmpeg at the new offset.
-- `internal/tui`: the bubbletea player screen; `playlists.go` holds the playlist picker and edits, `wave.go` and `spectrum.go` the visualizers (braille waveform, FFT bars) of what is playing, from the PCM the player keeps.
+- `internal/tui`: the bubbletea player screen, the song list on the left and the visualizer over the playing song on the right; `playlists.go` holds the playlist picker and edits, `wave.go` and `spectrum.go` the visualizers (braille waveform, FFT bars) of what is playing, from the PCM the player keeps.
 
 ## Build and test
 

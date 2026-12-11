@@ -173,12 +173,9 @@ func (m *Model) selected() library.Track {
 }
 
 func (m *Model) listHeight() int {
-	h := m.height - 6
+	h := m.height - 2
 	if m.showHelp {
 		h -= len(helpLines)
-	}
-	if m.viz != vizOff {
-		h -= vizRows
 	}
 	return max(h, 1)
 }
