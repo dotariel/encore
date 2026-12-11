@@ -63,6 +63,7 @@ const (
 	tagging
 	songInfo
 	queueOpen
+	agentsOpen
 )
 
 type (
@@ -142,6 +143,8 @@ type Model struct {
 	listHidden bool
 	// queueCursor picks an up-next song in the queue modal.
 	queueCursor int
+	// agentOffset is how far into the agent log the player has read.
+	agentOffset int64
 }
 
 // New builds the model. leaf is leaf's own cache, the source for import.
@@ -156,6 +159,9 @@ func New(lib, leaf *library.Library, srv Server, f Fetcher, lf LyricsFetcher) *M
 	m.captions = settings.CaptionsOn()
 	m.viz = vizNamed(settings.Visualizer)
 	m.listHidden = settings.HideList
+	if info, err := os.Stat(lib.AgentLogPath()); err == nil {
+		m.agentOffset = info.Size()
+	}
 	m.reload()
 	m.request(protocol.Request{Cmd: protocol.GetState}, true)
 	m.reattach()
@@ -321,6 +327,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tickMsg:
 		m.frame()
 		m.listen()
+		m.watchAgents()
 		return m, tea.Batch(tick(), m.windowTitle(), m.followSong())
 	case lyricsMsg:
 		m.gotLyrics(msg)
@@ -498,6 +505,8 @@ func (m *Model) key(msg tea.KeyMsg) tea.Cmd {
 		return m.infoKey(msg)
 	case queueOpen:
 		return m.queueKey(msg)
+	case agentsOpen:
+		return m.agentsKey(msg)
 	}
 	// Keys typed faster than a frame arrive as one message; each is its own command.
 	if msg.Type == tea.KeyRunes && len(msg.Runes) > 1 && !msg.Paste {
@@ -640,6 +649,8 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 		m.setListHidden(!m.listHidden)
 	case "u":
 		m.mode, m.queueCursor = queueOpen, 0
+	case "A":
+		m.mode = agentsOpen
 	case "o":
 		if m.selected().ID != "" {
 			m.openPicker(pickAddTo)

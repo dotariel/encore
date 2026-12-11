@@ -13,6 +13,7 @@ import (
 	"encore/internal/enrich"
 	"encore/internal/library"
 	"encore/internal/lyrics"
+	"encore/internal/tui"
 )
 
 // listQuery reads list's arguments: words are the text to match, flags are filters.
@@ -351,6 +352,43 @@ func lyricsCommand(lib *library.Library, args []string, out io.Writer) error {
 		fmt.Fprintln(out, song.Text())
 	default:
 		return fmt.Errorf("no lyrics found for %s", t.Name())
+	}
+	return nil
+}
+
+// agentsCommand lists agent sessions, newest first, or with log every call, oldest first.
+func agentsCommand(lib *library.Library, log bool, out io.Writer) error {
+	events, _ := lib.AgentEvents(0)
+	if len(events) == 0 {
+		fmt.Fprintln(out, "No agent has connected yet. Connect Claude Code with: claude mcp add --scope user encore -- encore mcp")
+		return nil
+	}
+	now := timeNow()
+	if log {
+		for _, e := range events {
+			what := e.Summary
+			switch {
+			case e.Kind == library.AgentConnect:
+				what = "connected from " + e.Folder
+			case e.Kind == library.AgentDisconnect:
+				what = "left"
+			case e.Error != "":
+				what = e.Tool + " failed: " + e.Error
+			}
+			fmt.Fprintf(out, "%s  %-12s %s\n", e.At.Local().Format("Jan 2 15:04:05"), e.Client, what)
+		}
+		return nil
+	}
+	for _, s := range library.AgentSessions(events) {
+		fmt.Fprintln(out, tui.AgentLine(s, now))
+		calls := s.Calls
+		for _, c := range calls[max(len(calls)-3, 0):] {
+			what := c.Summary
+			if c.Error != "" {
+				what = c.Tool + " failed: " + c.Error
+			}
+			fmt.Fprintf(out, "    %s\n", what)
+		}
 	}
 	return nil
 }

@@ -89,7 +89,8 @@ func beforeEach(t *testing.T) (*sdk.ClientSession, *fakePlayer, *fakeFetcher, *l
 	}}
 	ctx := context.Background()
 	serverEnd, clientEnd := sdk.NewInMemoryTransports()
-	if _, err := NewServer(lib, leaf, f, p, fakeLyrics{}, "test").Connect(ctx, serverEnd, nil); err != nil {
+	srv, _ := NewServer(lib, leaf, f, p, fakeLyrics{}, "test")
+	if _, err := srv.Connect(ctx, serverEnd, nil); err != nil {
 		t.Fatal(err)
 	}
 	session, err := sdk.NewClient(&sdk.Implementation{Name: "test"}, nil).Connect(ctx, clientEnd, nil)

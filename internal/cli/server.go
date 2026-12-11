@@ -235,7 +235,11 @@ func seekRequest(arg string) (protocol.Request, error) {
 func serveMCP(lib, leaf *library.Library) error {
 	c := newClient(lib)
 	defer c.Close()
-	s := mcp.NewServer(lib, leaf, fetch.NewFetcher(lib), c, lyricsLooker, Version())
+	if err := lib.TrimAgentLog(); err != nil {
+		fmt.Fprintln(os.Stderr, "trimming the agent log:", err)
+	}
+	s, disconnected := mcp.NewServer(lib, leaf, fetch.NewFetcher(lib), c, lyricsLooker, Version())
+	defer disconnected()
 	return s.Run(context.Background(), &sdk.StdioTransport{})
 }
 

@@ -26,7 +26,7 @@ var helpGroups = [][]keyGroup{
 	},
 	{
 		{"Playlists", [][2]string{{"tab", "pick a playlist"}, {"o", "add to playlist"}, {"x", "remove from it"}, {"J/K", "move in it"}}},
-		{"View", [][2]string{{"b", "song list"}, {"v", "visualizer"}, {"c", "captions"}, {"T", "theme"}, {",", "settings"}, {"?", "these keys"}, {"q", "quit, music plays on"}, {"Q", "stop music and quit"}}},
+		{"View", [][2]string{{"A", "agents"}, {"b", "song list"}, {"v", "visualizer"}, {"c", "captions"}, {"T", "theme"}, {",", "settings"}, {"?", "these keys"}, {"q", "quit, music plays on"}, {"Q", "stop music and quit"}}},
 	},
 }
 

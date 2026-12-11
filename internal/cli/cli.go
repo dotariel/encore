@@ -70,6 +70,7 @@ Playback (the music plays in a background server; q in the player leaves it play
 
 Agents:
   encore mcp                      an MCP server on stdio: claude mcp add encore -- encore mcp
+  encore agents [--log]           which agents connected and what they did
 
 The library is ~/Music/encore (ENCORE_LIBRARY). leaf's cache, read by import,
 is ~/Library/Caches/leaf/audio (LEAF_AUDIO_DIR).`
@@ -182,6 +183,8 @@ func Run(args []string, stdio IO) int {
 		return afterChange(lib, fail(stdio, changeSong(lib, rest[0], func(t *library.Track) error {
 			return library.SetDescription(t, strings.Join(rest[1:], " "))
 		}, stdio.Out)))
+	case "agents":
+		return fail(stdio, agentsCommand(lib, len(rest) > 0 && rest[0] == "--log", stdio.Out))
 	case "lyrics":
 		return fail(stdio, lyricsCommand(lib, rest, stdio.Out))
 	case "enrich":

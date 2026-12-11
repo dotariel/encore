@@ -83,6 +83,11 @@ Claude Code asks before each tool call unless you allow it, so you decide how mu
 `delete_song` and `delete_playlist` are marked destructive for clients that treat those differently. Music
 an agent starts keeps playing after the session ends.
 
+You can always see what they did. While the player is open, each change an agent makes shows in its status
+line ("claude-code: skipped to Da Funk"), and `A` lists every agent session: which client, from which project
+folder, whether it's still connected, and its last few actions. `encore agents` prints the same, and
+`encore agents --log` every action. The log stays in your library.
+
 Agents that aren't on MCP can use the same controls from a shell, such as `encore next`,
 `encore volume 30` or `encore status --json` (see below).
 
@@ -132,6 +137,7 @@ Run `encore` to open the player. Press `?` to see every key.
 | `s` | Shuffle |
 | `e` / `E` | Play the selected song next / clear up next |
 | `u` | The queue: what's playing, what's queued next (`x` removes one), and what follows |
+| `A` | Agents: who connected, from which folder, and what they did |
 | `/` | Filter the list as you type, `esc` clears it |
 | `tab` | Switch between All songs and your playlists |
 | `o` | Add the selected song to a playlist |

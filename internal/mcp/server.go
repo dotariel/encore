@@ -255,10 +255,14 @@ Activities: when the person ties a song to something they do ("I like this when 
 - When they start that activity later ("working on the database again"), ask list_songs for its tag first and
   fall back to the task filters when too few come back. Say which songs you picked because of the tag.`
 
-// NewServer builds the MCP server with every tool.
-func NewServer(lib, leaf *library.Library, f Fetcher, p Player, look lyrics.Looker, version string) *sdk.Server {
+// NewServer builds the MCP server with every tool. The returned function records that the
+// agent left; call it when the server stops.
+func NewServer(lib, leaf *library.Library, f Fetcher, p Player, look lyrics.Looker, version string) (*sdk.Server, func()) {
 	t := &tools{lib: lib, leaf: leaf, fetcher: f, player: p, lyrics: look}
-	s := sdk.NewServer(&sdk.Implementation{Name: "encore", Version: version}, &sdk.ServerOptions{Instructions: Instructions})
+	log := newAgentLog(lib)
+	s := sdk.NewServer(&sdk.Implementation{Name: "encore", Version: version},
+		&sdk.ServerOptions{Instructions: Instructions, InitializedHandler: log.connected})
+	s.AddReceivingMiddleware(log.middleware)
 	read := &sdk.ToolAnnotations{ReadOnlyHint: true}
 	destructive := &sdk.ToolAnnotations{DestructiveHint: protocol.Bool(true)}
 
@@ -294,7 +298,7 @@ func NewServer(lib, leaf *library.Library, f Fetcher, p Player, look lyrics.Look
 	sdk.AddTool(s, &sdk.Tool{Name: "set_volume", Description: "Set the volume in percent."}, t.setVolume)
 	sdk.AddTool(s, &sdk.Tool{Name: "set_shuffle", Description: "Turn shuffle on or off."}, t.setShuffle)
 	sdk.AddTool(s, &sdk.Tool{Name: "mute", Description: "Silence the music without losing the volume, or bring it back. Changing the volume also unmutes."}, t.mute)
-	return s
+	return s, log.Disconnected
 }
 
 func (t *tools) listSongs(_ context.Context, _ *sdk.CallToolRequest, in queryIn) (*sdk.CallToolResult, Songs, error) {

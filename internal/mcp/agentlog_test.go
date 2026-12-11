@@ -1,0 +1,57 @@
+package mcp
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"encore/internal/library"
+)
+
+func TestEverySessionAndCallIsLoggedWithWhatItDid(t *testing.T) {
+	s, _, _, lib := beforeEach(t)
+
+	call(t, s, "enqueue", map[string]any{"song": "waterloo"})
+	call(t, s, "tag_songs", map[string]any{"songs": []string{"1"}, "add": []string{"database-work"}, "remove": []string{"party"}})
+	call(t, s, "list_songs", nil)
+	call(t, s, "delete_song", map[string]any{"song": "nobody"})
+
+	var events []library.AgentEvent
+	deadline := time.Now().Add(2 * time.Second)
+	for len(events) < 5 && time.Now().Before(deadline) {
+		events, _ = lib.AgentEvents(0)
+		time.Sleep(10 * time.Millisecond)
+	}
+	if len(events) != 5 {
+		t.Fatalf("events %+v", events)
+	}
+	connect := events[0]
+	if connect.Kind != library.AgentConnect || connect.Client != "test" || connect.Folder == "" || connect.PID == 0 {
+		t.Errorf("connect %+v", connect)
+	}
+	want := []struct {
+		summary string
+		changes bool
+	}{
+		{"queued waterloo", true},
+		{"tagged 1 +database-work -party", true},
+		{"looked through the library (3 songs)", false},
+	}
+	for i, w := range want {
+		e := events[i+1]
+		if e.Summary != w.summary || e.Changes != w.changes || e.Client != "test" || e.Session != connect.Session {
+			t.Errorf("call %d %+v, want %q changes %v", i, e, w.summary, w.changes)
+		}
+	}
+	if failed := events[4]; failed.Tool != "delete_song" || !strings.Contains(failed.Error, "no song matches") {
+		t.Errorf("failed call %+v", failed)
+	}
+}
+
+func TestWorkingFolderWritesHomeAsTilde(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+
+	if got := workingFolder(); got == "" || strings.HasPrefix(got, "~") {
+		t.Errorf("folder outside home %q, want it as is", got)
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"encore/internal/library"
 	"encore/internal/lyrics"
@@ -152,5 +153,31 @@ func TestLyricsPrintsTheWordsAndCachesThem(t *testing.T) {
 	}
 	if _, ok := library.NewLibrary(lib).PlainLyrics("bbbbbbbbbbb"); !ok {
 		t.Error("plain lyrics were not kept")
+	}
+}
+
+func TestAgentsListsSessionsAndTheLog(t *testing.T) {
+	lib, _ := beforeEach(t)
+	l := library.NewLibrary(lib)
+	empty := runCLI("", "agents")
+	at := time.Date(2026, 12, 11, 9, 0, 0, 0, time.Local)
+	l.RecordAgent(library.AgentEvent{At: at, Session: "s", Kind: library.AgentConnect, Client: "claude-code", Folder: "~/git/pay"})
+	l.RecordAgent(library.AgentEvent{At: at.Add(time.Minute), Session: "s", Kind: library.AgentCall, Client: "claude-code", Summary: "playing Jump"})
+	l.RecordAgent(library.AgentEvent{At: at.Add(2 * time.Minute), Session: "s", Kind: library.AgentDisconnect})
+	original := timeNow
+	defer func() { timeNow = original }()
+	timeNow = func() time.Time { return at.Add(time.Hour) }
+
+	sessions := runCLI("", "agents")
+	log := runCLI("", "agents", "--log")
+
+	if !strings.Contains(empty.out, "No agent has connected yet") {
+		t.Errorf("empty %q", empty.out)
+	}
+	if sessions.out != "claude-code · left · active 58m ago · 1 calls · ~/git/pay\n    playing Jump\n" {
+		t.Errorf("sessions %q", sessions.out)
+	}
+	if !strings.Contains(log.out, "Dec 11 09:00:00  claude-code  connected from ~/git/pay") || !strings.Contains(log.out, "09:01:00  claude-code  playing Jump") || !strings.Contains(log.out, "left") {
+		t.Errorf("log %q", log.out)
 	}
 }
