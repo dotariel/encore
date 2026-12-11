@@ -17,15 +17,16 @@ import (
 )
 
 type fakePlayer struct {
-	PlayFunc func(path string, duration float64) error
-	SeekFunc func(delta float64) error
-	played   []string
-	seeks    []float64
-	state    player.State
-	volume   float64
-	stopped  int
-	toggles  int
-	done     chan struct{}
+	PlayFunc    func(path string, duration float64) error
+	SeekFunc    func(delta float64) error
+	SamplesFunc func(count int) []float64
+	played      []string
+	seeks       []float64
+	state       player.State
+	volume      float64
+	stopped     int
+	toggles     int
+	done        chan struct{}
 }
 
 func (f *fakePlayer) Play(path string, duration float64) error {
@@ -64,6 +65,13 @@ func (f *fakePlayer) Stop() {
 func (f *fakePlayer) State() player.State { return f.state }
 
 func (f *fakePlayer) Position() float64 { return 30 }
+
+func (f *fakePlayer) Samples(count int) []float64 {
+	if f.SamplesFunc != nil {
+		return f.SamplesFunc(count)
+	}
+	return nil
+}
 
 func (f *fakePlayer) Done() <-chan struct{} { return f.done }
 
@@ -463,5 +471,29 @@ func TestNowPlayingFitsTheWidth(t *testing.T) {
 	line := m.nowPlaying()
 	if w := lipgloss.Width(line); w > 70 || !strings.Contains(line, "Abba - Waterloo") {
 		t.Errorf("now playing is %d wide: %q", w, line)
+	}
+}
+
+func TestWaveformShowsAboveNowPlayingAndVHidesIt(t *testing.T) {
+	m, p, _ := beforeEach(t)
+	p.SamplesFunc = func(count int) []float64 {
+		samples := make([]float64, count)
+		for i := range samples {
+			samples[i] = 1 - 2*float64(i%2)
+		}
+		return samples
+	}
+	press(m, "enter")
+	full := strings.Repeat("⣿", 100)
+
+	shown := m.View()
+	press(m, "v")
+	hidden := m.View()
+
+	if !strings.Contains(shown, full) || strings.Count(shown, "\n") != strings.Count(hidden, "\n") {
+		t.Errorf("shown view lacks a full waveform or changes height:\n%s", shown)
+	}
+	if strings.Contains(hidden, "⣿") || m.listHeight() != 14 {
+		t.Errorf("hidden view still has the waveform or list height %d is not 14:\n%s", m.listHeight(), hidden)
 	}
 }

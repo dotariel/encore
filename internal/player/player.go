@@ -17,6 +17,8 @@ const (
 	bytesPerFrame = channels * 2
 	bytesPerSec   = sampleRate * bytesPerFrame
 	pollInterval  = 100 * time.Millisecond
+	// ringBytes holds the PCM pulled ahead of the speaker plus a window to draw.
+	ringBytes = 2 * bytesPerSec
 )
 
 type State int
@@ -83,18 +85,27 @@ func (p *process) Close() error {
 	return p.cmd.Wait()
 }
 
-// counter counts the bytes the stream has pulled, to work out the position.
+// counter counts the bytes the stream has pulled, to work out the position, and keeps
+// the latest of them for the visualizer.
 type counter struct {
-	mu  sync.Mutex
-	r   io.Reader
-	n   int64
-	eof bool
+	mu   sync.Mutex
+	r    io.Reader
+	n    int64
+	eof  bool
+	ring []byte
+}
+
+func newCounter(r io.Reader) *counter {
+	return &counter{r: r, ring: make([]byte, ringBytes)}
 }
 
 func (c *counter) Read(p []byte) (int, error) {
 	n, err := c.r.Read(p)
 	c.mu.Lock()
-	c.n += int64(n)
+	for _, b := range p[:n] {
+		c.ring[c.n%ringBytes] = b
+		c.n++
+	}
 	if err != nil {
 		c.eof = true
 	}
@@ -106,6 +117,28 @@ func (c *counter) read() (int64, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.n, c.eof
+}
+
+// frames returns count mono samples in [-1, 1] ending at byte end, silent where the
+// ring has none.
+func (c *counter) frames(end int64, count int) []float64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	end -= end % bytesPerFrame
+	out := make([]float64, count)
+	for i := range out {
+		at := end - int64(count-i)*bytesPerFrame
+		if at < 0 || at < c.n-ringBytes {
+			continue
+		}
+		var sum int
+		for ch := range channels {
+			b := at + int64(ch*2)
+			sum += int(int16(uint16(c.ring[b%ringBytes]) | uint16(c.ring[(b+1)%ringBytes])<<8))
+		}
+		out[i] = float64(sum) / channels / 32768
+	}
+	return out
 }
 
 type Player struct {
@@ -160,7 +193,7 @@ func (p *Player) startAt(offset float64) error {
 		return err
 	}
 	p.src = src
-	p.count = &counter{r: src}
+	p.count = newCounter(src)
 	p.start = offset
 	p.stream = p.sink.NewStream(p.count)
 	p.stream.SetVolume(p.volume)
@@ -289,10 +322,20 @@ func (p *Player) positionLocked() float64 {
 	if p.stream == nil {
 		return 0
 	}
+	return p.start + float64(p.heardLocked())/bytesPerSec
+}
+
+func (p *Player) heardLocked() int64 {
 	n, _ := p.count.read()
-	heard := n - int64(p.stream.BufferedSize())
-	if heard < 0 {
-		heard = 0
+	return max(n-int64(p.stream.BufferedSize()), 0)
+}
+
+// Samples returns the last count mono samples heard, oldest first, or nil when stopped.
+func (p *Player) Samples(count int) []float64 {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.stream == nil {
+		return nil
 	}
-	return p.start + float64(heard)/bytesPerSec
+	return p.count.frames(p.heardLocked(), count)
 }

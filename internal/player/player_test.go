@@ -258,3 +258,31 @@ func TestFFmpegDecodesARealFileToTheExpectedLength(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestSamplesEndAtWhatIsHeardAndAreSilentBeforeTheStart(t *testing.T) {
+	pcm := make([]byte, 4*bytesPerFrame)
+	for i, v := range []int16{16384, -16384, 32767, 32767, -32768, 0, 8192, 8192} {
+		pcm[2*i], pcm[2*i+1] = byte(v), byte(uint16(v)>>8)
+	}
+	s := &fakeSink{manual: true}
+	p := newPlayer(s, func(string, float64) (io.ReadCloser, error) {
+		return io.NopCloser(bytes.NewReader(pcm)), nil
+	})
+	p.Play("/song.m4a", 1)
+	io.ReadFull(s.streams[0].r, make([]byte, len(pcm)))
+	s.streams[0].buffered = bytesPerFrame
+
+	got := p.Samples(4)
+
+	want := []float64{0, 0, 32767.0 / 32768, -0.5}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("samples = %v, want %v", got, want)
+			break
+		}
+	}
+	p.Stop()
+	if p.Samples(4) != nil {
+		t.Error("stopped player still returns samples")
+	}
+}

@@ -19,10 +19,11 @@ var (
 	nowStyle      = lipgloss.NewStyle().Bold(true)
 	statusStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("11"))
 	progressStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("10"))
+	waveStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("6"))
 )
 
 var helpLines = []string{
-	"enter play  space pause  ←/→ 5s  H/L 30s  +/- volume  n/p next/prev  s shuffle",
+	"enter play  space pause  ←/→ 5s  H/L 30s  +/- volume  n/p next/prev  s shuffle  v waveform",
 	"/ filter  esc clear  a add  r rename  d delete  i import from leaf  R reload  q quit",
 	"tab playlists  o add to playlist  x remove from playlist  J/K move in playlist",
 }
@@ -42,6 +43,10 @@ func (m *Model) View() string {
 		b.WriteString(m.list())
 	}
 	b.WriteString("\n")
+	if m.showWave {
+		b.WriteString(waveStyle.Render(strings.Join(waveform(m.player.Samples(waveSamples), m.width, waveRows), "\n")))
+		b.WriteString("\n")
+	}
 	b.WriteString(m.nowPlaying())
 	b.WriteString("\n")
 	b.WriteString(m.statusLine())

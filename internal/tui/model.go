@@ -18,7 +18,8 @@ const (
 	seekStep     = 5
 	longSeekStep = 30
 	volumeStep   = 0.1
-	tickInterval = 250 * time.Millisecond
+	// tickInterval is fast enough for the waveform to move smoothly.
+	tickInterval = 50 * time.Millisecond
 )
 
 type Player interface {
@@ -30,6 +31,7 @@ type Player interface {
 	Stop()
 	State() player.State
 	Position() float64
+	Samples(count int) []float64
 	Done() <-chan struct{}
 }
 
@@ -92,13 +94,14 @@ type Model struct {
 	fetching []string
 	status   string
 	showHelp bool
+	showWave bool
 }
 
 // New builds the model. leaf is leaf's own cache, the source for import.
 func New(lib, leaf *library.Library, p Player, f Fetcher) *Model {
 	input := textinput.New()
 	input.CharLimit = 500
-	m := &Model{lib: lib, leaf: leaf, player: p, fetcher: f, input: input, height: 24, width: 80}
+	m := &Model{lib: lib, leaf: leaf, player: p, fetcher: f, input: input, height: 24, width: 80, showWave: true}
 	m.reload()
 	return m
 }
@@ -173,6 +176,9 @@ func (m *Model) listHeight() int {
 	h := m.height - 6
 	if m.showHelp {
 		h -= len(helpLines)
+	}
+	if m.showWave {
+		h -= waveRows
 	}
 	return max(h, 1)
 }
@@ -295,6 +301,9 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 		m.advance(-1)
 	case "s":
 		m.shuffle = !m.shuffle
+	case "v":
+		m.showWave = !m.showWave
+		m.clamp()
 	case "/":
 		m.mode = filtering
 		m.input.Prompt = "/"
