@@ -90,7 +90,7 @@ func TestTInSongInfoEditsTagsAndComesBack(t *testing.T) {
 	}
 }
 
-func TestTheLogoTopsTheSongListAndMovesToTheStageWhenItIsHidden(t *testing.T) {
+func TestTheNameAndTaglineTopTheSongListAndMoveToTheStageWhenItIsHidden(t *testing.T) {
 	m, _, _ := beforeEach(t)
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
 
@@ -98,10 +98,11 @@ func TestTheLogoTopsTheSongListAndMovesToTheStageWhenItIsHidden(t *testing.T) {
 	press(m, "b")
 	hidden := strings.Split(ansi.Strip(m.View()), "\n")
 
-	if !strings.HasPrefix(shown[0], "  ███ █▀▄ █▀▀ █▀█ █▀▀ ███") || !strings.HasPrefix(shown[1], "  █▄▄ █ █ █▄▄ █▄█ █   █▄▄") || !strings.Contains(shown[2], "All songs") {
-		t.Errorf("first rows with the list:\n%s\n%s\n%s", shown[0], shown[1], shown[2])
+	if !strings.HasPrefix(shown[0], "  encore ") || !strings.HasPrefix(shown[1], "  Turn your agents into your DJ.") ||
+		strings.TrimSpace(strings.Split(shown[2], "│")[0]) != "" || !strings.Contains(shown[3], "All songs") {
+		t.Errorf("first rows with the list:\n%s", strings.Join(shown[:4], "\n"))
 	}
-	if !strings.HasPrefix(hidden[0], " ███ █▀▄") || !strings.HasPrefix(hidden[1], " █▄▄ █ █") {
-		t.Errorf("first rows with the list hidden:\n%s\n%s", hidden[0], hidden[1])
+	if !strings.HasPrefix(hidden[0], " encore") || !strings.HasPrefix(hidden[1], " Turn your agents into your DJ.") {
+		t.Errorf("first rows with the list hidden:\n%s", strings.Join(hidden[:2], "\n"))
 	}
 }

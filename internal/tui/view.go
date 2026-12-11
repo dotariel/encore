@@ -85,7 +85,7 @@ func (m *Model) leftPanel() []string {
 		keys = m.keyHints([][2]string{{"enter", "choose"}, {"esc", "close"}})
 	}
 	var lines []string
-	for _, row := range m.logo() {
+	for _, row := range m.logo(m.listWidth() - 4) {
 		lines = append(lines, "  "+row)
 	}
 	lines = append(lines, strings.Split(body, "\n")...)
@@ -103,30 +103,17 @@ func (m *Model) keyHints(pairs [][2]string) string {
 	return strings.Join(parts, "   ")
 }
 
-// logoGlyphs draw "encore" two rows tall in half blocks, lowercase like the brand.
-var logoGlyphs = map[rune][2]string{
-	'e': {"███", "█▄▄"}, 'n': {"█▀▄", "█ █"}, 'c': {"█▀▀", "█▄▄"}, 'o': {"█▀█", "█▄█"}, 'r': {"█▀▀", "█  "},
-}
+// tagline is the brand's, shown under the name.
+const tagline = "Turn your agents into your DJ."
 
-// logoRows is how many rows the logo takes.
-const logoRows = 2
+// logoRows is how many rows the name, the tagline and the space after them take.
+const logoRows = 3
 
-// logo is the wordmark in block letters, "en" in the text color and "core" in the theme's
-// accent, as the brand splits it.
-func (m *Model) logo() []string {
-	rows := make([]string, logoRows)
-	for row := range rows {
-		var parts []string
-		for i, ch := range "encore" {
-			style := m.st.bright
-			if i >= 2 {
-				style = m.st.key
-			}
-			parts = append(parts, style.Render(logoGlyphs[ch][row]))
-		}
-		rows[row] = strings.Join(parts, " ")
-	}
-	return rows
+// logo is the name, two-tone as the brand splits it, then the tagline in the theme's accent,
+// then a blank row before what follows, cut to width.
+func (m *Model) logo(width int) []string {
+	name := m.st.bright.Bold(true).Render("en") + m.st.key.Bold(true).Render("core")
+	return []string{name, m.st.key.Render(ansi.Truncate(tagline, max(width, 1), "…")), ""}
 }
 
 // heading names the songs shown, with the filter if any, and counts them on the right.
@@ -217,7 +204,7 @@ func (m *Model) stage() []string {
 	// stage starts a row lower.
 	first := 0
 	if m.listHidden {
-		first = logoRows + 1
+		first = logoRows
 	}
 	top := max((h-1-len(block))/2, first)
 	for i, line := range block {
@@ -226,7 +213,7 @@ func (m *Model) stage() []string {
 		}
 	}
 	if m.listHidden {
-		for i, row := range m.logo() {
+		for i, row := range m.logo(w - 2) {
 			if i < h-1 {
 				lines[i] = " " + row
 			}

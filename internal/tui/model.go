@@ -285,8 +285,8 @@ func (m *Model) selected() library.Track {
 	return m.visible[m.cursor]
 }
 
-// listHeight is the rows the list or the picker gets: the window less the logo and the
-// key hints.
+// listHeight is the rows the list or the picker gets: the window less the name, tagline and
+// space above it and the key hints below.
 func (m *Model) listHeight() int {
 	return max(m.height-logoRows-1, 1)
 }
