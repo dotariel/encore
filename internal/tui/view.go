@@ -39,6 +39,8 @@ func (m *Model) View() string {
 		overlay(lines, m.helpBox(), m.width)
 	case choosingTheme:
 		overlay(lines, m.themeBox(), m.width)
+	case settingsOpen, editingSetting:
+		overlay(lines, m.settingsBox(), m.width)
 	}
 	for i, line := range lines {
 		lines[i] = m.st.fill(line, m.width)
@@ -124,8 +126,14 @@ func (m *Model) entry(i int, t library.Track) []string {
 	length := FormatDuration(t.Duration)
 	artist := ansi.Truncate(t.Artist, max(w-len(length)-2, 4), "…")
 	gap := strings.Repeat(" ", max(w-lipgloss.Width(artist)-len(length), 1))
+	heart := ""
+	if t.Liked != nil && *t.Liked {
+		heart = "♥"
+	}
+	title := ansi.Truncate(t.Title, w-lipgloss.Width(note)-lipgloss.Width(heart)-1, "…")
+	pad := strings.Repeat(" ", max(w-lipgloss.Width(note)-lipgloss.Width(title)-lipgloss.Width(heart), 1))
 	return []string{
-		m.edge(i == m.cursor) + note + m.st.bright.Render(ansi.Truncate(t.Title, w-lipgloss.Width(note), "…")),
+		m.edge(i == m.cursor) + note + m.st.bright.Render(title) + pad + m.st.status.Render(heart),
 		m.edge(i == m.cursor) + m.st.dim.Render(artist+gap+length),
 	}
 }
@@ -184,7 +192,11 @@ func (m *Model) songLines() []string {
 	case m.playingID() == "":
 		return []string{m.st.dim.Render("Nothing playing"), m.st.faint.Render("enter plays the selected song")}
 	}
-	return []string{m.st.bright.Render(m.state.Song.Title), m.st.dim.Render(m.state.Song.Artist)}
+	lines := []string{m.st.bright.Render(m.state.Song.Title), m.st.dim.Render(m.state.Song.Artist)}
+	if t, err := m.lib.Get(m.state.Song.ID); err == nil && len(t.Tags) > 0 {
+		lines = append(lines, m.st.faint.Render(shortTags(t.Tags, 60)))
+	}
+	return lines
 }
 
 func (m *Model) visualizer(width, rows int) []string {
@@ -290,7 +302,7 @@ func (m *Model) transport() string {
 
 // bottomLine is the prompt while typing, else the latest message, else the keys.
 func (m *Model) bottomLine() string {
-	if m.mode == filtering || m.mode == adding || m.mode == renaming || m.mode == naming || m.mode == renamingPlaylist {
+	if m.mode == filtering || m.mode == adding || m.mode == renaming || m.mode == naming || m.mode == renamingPlaylist || m.mode == tagging {
 		return m.input.View()
 	}
 	if m.status != "" {

@@ -13,6 +13,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 
 	"encore/internal/analysis"
@@ -23,7 +25,7 @@ import (
 // YouTube throttles one long download to playback pace while many small ranges are fast.
 const (
 	format   = "bestaudio[ext=m4a]/bestaudio"
-	printTpl = "%(.{id,title,uploader,artist,track,duration})j"
+	printTpl = "%(.{id,title,uploader,artist,track,duration,album,release_year,upload_date,genre})j"
 )
 
 var (
@@ -235,7 +237,7 @@ func (f *Fetcher) download(ctx context.Context, target string) (library.Track, e
 	if t, err = f.Library.Add(t, audio); err != nil {
 		return t, err
 	}
-	if res, err := f.Analyze(ctx, f.Library.AudioPath(t.ID)); err == nil && f.Library.SaveAnalysis(t.ID, res.Gain, res.Outline) == nil {
+	if res, err := f.Analyze(ctx, f.Library.AudioPath(t.ID)); err == nil && f.Library.SaveAnalysis(t.ID, res.Gain, res.Outline, res.Features) == nil {
 		t.Gain = &res.Gain
 	}
 	return t, nil
@@ -279,12 +281,16 @@ func lastLine(text []byte) string {
 func parsePrinted(stdout []byte) (library.Track, bool) {
 	line, _, _ := bytes.Cut(bytes.TrimSpace(stdout), []byte("\n"))
 	var printed struct {
-		ID       string  `json:"id"`
-		Title    string  `json:"title"`
-		Track    string  `json:"track"`
-		Artist   string  `json:"artist"`
-		Uploader string  `json:"uploader"`
-		Duration float64 `json:"duration"`
+		ID          string  `json:"id"`
+		Title       string  `json:"title"`
+		Track       string  `json:"track"`
+		Artist      string  `json:"artist"`
+		Uploader    string  `json:"uploader"`
+		Duration    float64 `json:"duration"`
+		Album       string  `json:"album"`
+		ReleaseYear int     `json:"release_year"`
+		UploadDate  string  `json:"upload_date"`
+		Genre       string  `json:"genre"`
 	}
 	if json.Unmarshal(line, &printed) != nil || printed.ID == "" {
 		return library.Track{}, false
@@ -298,7 +304,16 @@ func parsePrinted(stdout []byte) (library.Track, bool) {
 	if rest, ok := cutPrefixFold(title, artist+" - "); ok && artist != "" && rest != "" {
 		title = rest
 	}
-	return library.Track{ID: printed.ID, Title: title, Artist: artist, Duration: printed.Duration}, true
+	t := library.Track{ID: printed.ID, Title: title, Artist: artist, Duration: printed.Duration, Album: printed.Album, Year: printed.ReleaseYear}
+	if t.Year == 0 && len(printed.UploadDate) >= 4 {
+		t.Year, _ = strconv.Atoi(printed.UploadDate[:4])
+	}
+	for _, g := range strings.Split(printed.Genre, ",") {
+		if g = strings.ToLower(strings.TrimSpace(g)); g != "" && !slices.Contains(t.Genres, g) {
+			t.Genres = append(t.Genres, g)
+		}
+	}
+	return t, true
 }
 
 func cutPrefixFold(s, prefix string) (string, bool) {

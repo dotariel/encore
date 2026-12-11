@@ -51,7 +51,7 @@ encore mcp ────┘                       │
   closes every connection, removes the socket and exits 0. `SIGTERM`, `SIGINT` and `SIGHUP` do the same.
   `Serve` returns only after that cleanup, so the process never exits with the socket left behind.
 - **Idle exit:** a server that has been stopped (nothing playing or paused) with no client connected
-  for 30 minutes exits, so a forgotten server does not hold the audio device forever, while reopening
+  for `idle_minutes` from [settings](settings.md) (30 by default, never when 0, read at each check) exits, so a forgotten server does not hold the audio device forever, while reopening
   the TUI soon after needs no new start. A paused song keeps it alive.
 - **Log:** `~/Library/Logs/encore/server.log` on macOS, `$XDG_STATE_HOME/encore/server.log`
   elsewhere. One line per start, stop, error and failed song. Trimmed to its last 1 MB at start.
@@ -136,6 +136,15 @@ adds shows up in an open TUI.
 | No such playlist | `{"ok": false, "error": "\"x\": no playlist by that name"}` |
 | `hello` from a client with another library | `{"ok": false, "error": "the server plays from <dir>, not <dir>; stop it with encore server stop"}` |
 | Audio device fails to open at start | The server logs it and exits 1; the client reports `could not start the server: see <log path>`. |
+
+## History and background passes
+
+- Every song started is a listen; when it ends, is left for another song, or the music stops, the server
+  appends it to `history.jsonl` and counts it in `stats.json` (see [song-metadata.md](song-metadata.md)). Requests
+  carry `from` (`person` or `agent`); a song started by the one before it ending is `queue`. A song that ends
+  by itself within a second is a broken file and is not recorded.
+- While stopped, the server runs two passes, one song at a time: [analysis](analysis.md) for songs with no gain or
+  an older analysis, and, only when the person has turned it on, the enrich lookup. Each bumps `library`.
 
 ## Clients
 

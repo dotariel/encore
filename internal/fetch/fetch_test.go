@@ -305,3 +305,22 @@ func TestANewSongIsAnalyzedBeforeFetchReturns(t *testing.T) {
 		t.Errorf("err %v gain %v saved %v outline %v", err, got.Gain, saved.Gain, f.Library.Outline(got.ID))
 	}
 }
+
+func TestParsePrintedKeepsAlbumYearAndGenres(t *testing.T) {
+	testCases := []struct {
+		printed string
+		album   string
+		year    int
+		genres  string
+	}{
+		{`{"id":"x","title":"Jump","artist":"Van Halen","album":"1984","release_year":1984,"genre":"Rock, Hard Rock, rock"}`, "1984", 1984, "rock,hard rock"},
+		{`{"id":"y","title":"Song","uploader":"Someone","upload_date":"20190301"}`, "", 2019, ""},
+	}
+
+	for _, tc := range testCases {
+		got, ok := parsePrinted([]byte(tc.printed))
+		if !ok || got.Album != tc.album || got.Year != tc.year || strings.Join(got.Genres, ",") != tc.genres {
+			t.Errorf("parsePrinted(%s) = %+v", tc.printed, got)
+		}
+	}
+}

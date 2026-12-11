@@ -496,7 +496,7 @@ func TestAStoppedServerAnalyzesSongsWithoutAGainAndPlaysThemLeveled(t *testing.T
 		mu.Lock()
 		defer mu.Unlock()
 		analyzed = append(analyzed, filepath.Base(path))
-		return analysis.Result{Gain: -2.5, Outline: []byte{1}}, nil
+		return analysis.Result{Gain: -2.5, Outline: []byte{1}, Features: &library.Features{V: analysis.Version}}, nil
 	}
 	ln, _ := Listen(sockPath(t))
 	go s.Serve(ln)
@@ -519,7 +519,7 @@ func TestAStoppedServerAnalyzesSongsWithoutAGainAndPlaysThemLeveled(t *testing.T
 
 func TestLevelingOffPlaysAtTheSongsOwnLoudness(t *testing.T) {
 	s, p, lib := beforeEach(t)
-	lib.SaveAnalysis("a", 4, nil)
+	lib.SaveAnalysis("a", 4, nil, nil)
 	lib.UpdateSettings(func(st *library.Settings) { st.Level = protocol.Bool(false) })
 
 	do(t, s, protocol.Request{Cmd: protocol.Play, ID: "a"})
@@ -543,5 +543,77 @@ func TestUpNextIsInTheStateAndPlaysBeforeTheQueue(t *testing.T) {
 	}
 	if p.playedIDs() != "a,d,b" {
 		t.Errorf("played %s, want a, then d from up next, then b", p.playedIDs())
+	}
+}
+
+func TestListensAreRecordedWithWhoStartedThem(t *testing.T) {
+	s, p, lib := beforeEach(t)
+	ln, _ := Listen(sockPath(t))
+	go s.Serve(ln)
+
+	do(t, s, protocol.Request{Cmd: protocol.Play, ID: "a", From: library.ByAgent})
+	p.Seek(5)
+	do(t, s, protocol.Request{Cmd: protocol.Next})
+	s.mu.Lock()
+	s.startedAt = time.Now().Add(-time.Minute)
+	s.mu.Unlock()
+	p.done <- struct{}{}
+	waitFor(t, func() bool { return len(lib.History()) == 2 })
+	do(t, s, protocol.Request{Cmd: protocol.Stop})
+
+	h := lib.History()
+	if len(h) != 3 {
+		t.Fatalf("history %+v", h)
+	}
+	if h[0].ID != "a" || h[0].Outcome != library.OutcomeSkip || h[0].By != library.ByAgent {
+		t.Errorf("first %+v, want a skipped, started by the agent", h[0])
+	}
+	if h[1].ID != "b" || h[1].Outcome != library.OutcomeFull || h[1].By != library.ByPerson {
+		t.Errorf("second %+v, want b heard in full, started by the person", h[1])
+	}
+	if h[2].ID != "c" || h[2].By != library.ByQueue {
+		t.Errorf("third %+v, want c started by the queue", h[2])
+	}
+	if st := lib.Stats()["a"]; st.Skips != 1 || st.ByAgent != 1 {
+		t.Errorf("stats for a %+v", st)
+	}
+}
+
+type fakeEnricher struct {
+	SaveFunc func(t library.Track) (library.Track, error)
+}
+
+func (f fakeEnricher) Save(_ context.Context, _ *library.Library, t library.Track) (library.Track, error) {
+	return f.SaveFunc(t)
+}
+
+func TestEnrichRunsOnlyWhenTurnedOnAndNothingPlays(t *testing.T) {
+	s, _, lib := beforeEach(t)
+	s.enrichEvery = 5 * time.Millisecond
+	var mu sync.Mutex
+	var looked []string
+	s.NewEnricher = func(library.Settings) Enricher {
+		return fakeEnricher{SaveFunc: func(tr library.Track) (library.Track, error) {
+			mu.Lock()
+			looked = append(looked, tr.ID)
+			mu.Unlock()
+			return lib.UpdateTrack(tr.ID, func(t *library.Track) error { t.Enriched = time.Now().Format("2006-01-02"); return nil })
+		}}
+	}
+	count := func() int { mu.Lock(); defer mu.Unlock(); return len(looked) }
+	ln, _ := Listen(sockPath(t))
+	go s.Serve(ln)
+
+	time.Sleep(60 * time.Millisecond)
+	off := count()
+	do(t, s, protocol.Request{Cmd: protocol.Play, ID: "a"})
+	lib.UpdateSettings(func(st *library.Settings) { st.Enrich = protocol.Bool(true) })
+	time.Sleep(60 * time.Millisecond)
+	playing := count()
+	do(t, s, protocol.Request{Cmd: protocol.Stop})
+	waitFor(t, func() bool { return count() == 4 })
+
+	if off != 0 || playing != 0 {
+		t.Errorf("looked up %d songs while off and %d while playing", off, playing)
 	}
 }

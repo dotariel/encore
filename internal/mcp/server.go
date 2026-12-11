@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -40,15 +41,52 @@ type tools struct {
 }
 
 type Song struct {
-	N        int     `json:"n"`
-	ID       string  `json:"id"`
-	Artist   string  `json:"artist"`
-	Title    string  `json:"title"`
-	Duration float64 `json:"duration"`
+	N           int               `json:"n"`
+	ID          string            `json:"id"`
+	Artist      string            `json:"artist"`
+	Title       string            `json:"title"`
+	Duration    float64           `json:"duration"`
+	Album       string            `json:"album,omitempty"`
+	Year        int               `json:"year,omitempty"`
+	Genres      []string          `json:"genres,omitempty"`
+	Moods       []string          `json:"moods,omitempty"`
+	Tags        []string          `json:"tags,omitempty"`
+	Description string            `json:"description,omitempty"`
+	Liked       *bool             `json:"liked,omitempty"`
+	Sound       *library.Features `json:"sound,omitempty"`
+	Listens     *library.Stat     `json:"listens,omitempty"`
 }
 
 type Songs struct {
 	Songs []Song `json:"songs"`
+}
+
+type TagCount struct {
+	Tag   string `json:"tag"`
+	Songs int    `json:"songs"`
+}
+
+type Tags struct {
+	Tags []TagCount `json:"tags"`
+}
+
+// NowPlaying is the server's state with what the library knows of the song. The state's
+// fields are spelled out: the SDK's output schema does not flatten an embedded struct.
+type NowPlaying struct {
+	State    string         `json:"state"`
+	Song     *protocol.Song `json:"song,omitempty"`
+	Position float64        `json:"position"`
+	Volume   float64        `json:"volume"`
+	Shuffle  bool           `json:"shuffle"`
+	Queue    protocol.Queue `json:"queue"`
+	Library  int            `json:"library"`
+	Error    string         `json:"error,omitempty"`
+	Info     *Song          `json:"info,omitempty"`
+}
+
+func nowPlaying(st protocol.State) NowPlaying {
+	return NowPlaying{State: st.State, Song: st.Song, Position: st.Position, Volume: st.Volume, Shuffle: st.Shuffle,
+		Queue: st.Queue, Library: st.Library, Error: st.Error}
 }
 
 type PlaylistSummary struct {
@@ -87,7 +125,43 @@ type FileFailed struct {
 
 type (
 	queryIn struct {
-		Query string `json:"query,omitempty" jsonschema:"text to match against Artist - Title; all songs when empty"`
+		Query               string   `json:"query,omitempty" jsonschema:"text to match against Artist - Title"`
+		Tags                []string `json:"tags,omitempty" jsonschema:"songs with all of these tags"`
+		AnyTags             []string `json:"any_tags,omitempty" jsonschema:"songs with at least one of these tags"`
+		NotTags             []string `json:"not_tags,omitempty" jsonschema:"songs with none of these tags"`
+		Genres              []string `json:"genres,omitempty" jsonschema:"songs in one of these genres"`
+		Moods               []string `json:"moods,omitempty" jsonschema:"songs with one of these moods"`
+		Instrumental        *bool    `json:"instrumental,omitempty" jsonschema:"true for songs without words, false for songs with them"`
+		BPMMin              *float64 `json:"bpm_min,omitempty"`
+		BPMMax              *float64 `json:"bpm_max,omitempty"`
+		EnergyMin           *float64 `json:"energy_min,omitempty" jsonschema:"0 to 1: brightness, tempo and loudness together"`
+		EnergyMax           *float64 `json:"energy_max,omitempty"`
+		BrightnessMin       *float64 `json:"brightness_min,omitempty" jsonschema:"0 dark and mellow to 1 bright and airy"`
+		BrightnessMax       *float64 `json:"brightness_max,omitempty"`
+		LRAMax              *float64 `json:"lra_max,omitempty" jsonschema:"loudness range in LU: under 6 is even, over 12 has big builds and drops"`
+		Mode                string   `json:"mode,omitempty" jsonschema:"major or minor"`
+		Key                 string   `json:"key,omitempty" jsonschema:"a key name such as C or F#"`
+		YearMin             int      `json:"year_min,omitempty"`
+		YearMax             int      `json:"year_max,omitempty"`
+		Liked               *bool    `json:"liked,omitempty" jsonschema:"true for liked songs, false for disliked ones; disliked songs are left out unless asked for"`
+		SkippedWithinDays   int      `json:"skipped_within_days,omitempty" jsonschema:"leave out songs skipped in the last N days"`
+		PlayedWithinDays    int      `json:"played_within_days,omitempty" jsonschema:"only songs played in the last N days"`
+		NotPlayedWithinDays int      `json:"not_played_within_days,omitempty" jsonschema:"leave out songs played in the last N days"`
+		Sort                string   `json:"sort,omitempty" jsonschema:"name (default), plays, last_played, energy, bpm or random"`
+		Limit               int      `json:"limit,omitempty" jsonschema:"at most this many songs, 50 when unset"`
+	}
+	likeIn struct {
+		Song  string `json:"song"`
+		Liked *bool  `json:"liked" jsonschema:"true likes the song, false dislikes it (agents leave it out), null clears either"`
+	}
+	tagIn struct {
+		Songs  []string `json:"songs" jsonschema:"songs, each a list number, an ID or text matching one song"`
+		Add    []string `json:"add,omitempty" jsonschema:"tags to add, such as deep-work or deploy-celebration"`
+		Remove []string `json:"remove,omitempty"`
+	}
+	describeIn struct {
+		Song        string `json:"song"`
+		Description string `json:"description" jsonschema:"one line, at most 200 characters, for what the name can't say; empty clears it"`
 	}
 	requestIn struct {
 		Request string `json:"request" jsonschema:"search words, a YouTube, YouTube Music, SoundCloud, Bandcamp or Spotify song link, or the path of an audio file on this machine"`
@@ -143,7 +217,18 @@ const Instructions = `encore plays music for the person while you work: you are 
 - To play something after the current song, use enqueue rather than play.
 - The music keeps playing after your session ends. Use stop or pause only when asked.
 - Songs are named by list number, ID or text. A name matching several songs comes back as an error listing
-  them: pick one or ask, never guess.`
+  them: pick one or ask, never guess.
+
+Picking for a task: start from these list_songs filters and loosen them when too few songs come back.
+- focus, deep work, reading, writing: instrumental true, lra_max 8, bpm 60 to 115, skipped_within_days 7.
+  Try tags ["deep-work"] first.
+- debugging, a long grind: energy 0.4 to 0.7, lra_max 8, liked songs first.
+- celebrating, it worked: mode major, energy_min 0.7, liked or tagged for it.
+- winding down: energy_max 0.4, bpm_max 100.
+Prefer songs tagged for the task over guessing from how they sound.
+
+Learn from the person: when they react ("love this", "not now", "too much"), or now_playing shows they skipped
+what you picked, record it with like_song or tag_songs, so the next pick for that kind of work is better.`
 
 // NewServer builds the MCP server with every tool.
 func NewServer(lib, leaf *library.Library, f Fetcher, p Player, version string) *sdk.Server {
@@ -152,7 +237,11 @@ func NewServer(lib, leaf *library.Library, f Fetcher, p Player, version string) 
 	read := &sdk.ToolAnnotations{ReadOnlyHint: true}
 	destructive := &sdk.ToolAnnotations{DestructiveHint: protocol.Bool(true)}
 
-	sdk.AddTool(s, &sdk.Tool{Name: "list_songs", Description: "List the songs in the library, numbered, optionally only those matching text.", Annotations: read}, t.listSongs)
+	sdk.AddTool(s, &sdk.Tool{Name: "list_songs", Description: "Find songs by text, tags, genres, moods, how they sound (instrumental, tempo, energy, brightness, loudness range, key) and how the person has reacted (liked, skipped or played lately). Each song comes with everything known about it. Disliked songs are left out unless asked for.", Annotations: read}, t.listSongs)
+	sdk.AddTool(s, &sdk.Tool{Name: "like_song", Description: "Record that the person likes a song, dislikes it (agents then leave it out), or neither."}, t.likeSong)
+	sdk.AddTool(s, &sdk.Tool{Name: "tag_songs", Description: "Add or remove tags on songs, such as deep-work, debugging or deploy-celebration, so the next pick for that kind of work is better."}, t.tagSongs)
+	sdk.AddTool(s, &sdk.Tool{Name: "list_tags", Description: "Every tag in use, with how many songs carry it.", Annotations: read}, t.listTags)
+	sdk.AddTool(s, &sdk.Tool{Name: "describe_song", Description: "Set a song's one-line description, for what its name can't say."}, t.describeSong)
 	sdk.AddTool(s, &sdk.Tool{Name: "add_song", Description: "Find a song with yt-dlp and save it to the library. Returns once the file is saved; can take a minute.", Annotations: &sdk.ToolAnnotations{OpenWorldHint: protocol.Bool(true)}}, t.addSong)
 	sdk.AddTool(s, &sdk.Tool{Name: "import_files", Description: "Import an audio file, or every audio file in a folder and its subfolders, from this machine into the library. Files already in it are not added twice."}, t.importFiles)
 	sdk.AddTool(s, &sdk.Tool{Name: "rename_song", Description: "Set a song's artist and title."}, t.renameSong)
@@ -166,7 +255,7 @@ func NewServer(lib, leaf *library.Library, f Fetcher, p Player, version string) 
 	sdk.AddTool(s, &sdk.Tool{Name: "delete_playlist", Description: "Delete a playlist. Its songs stay in the library.", Annotations: destructive}, t.deletePlaylist)
 	sdk.AddTool(s, &sdk.Tool{Name: "import_from_leaf", Description: "Copy the songs leaf play saved into this library."}, t.importFromLeaf)
 
-	sdk.AddTool(s, &sdk.Tool{Name: "now_playing", Description: "What is playing: the song, position, volume, shuffle, the queue it plays from and the songs up next.", Annotations: read}, t.nowPlaying)
+	sdk.AddTool(s, &sdk.Tool{Name: "now_playing", Description: "What is playing: the song and everything known about it, position, volume, shuffle, the queue it plays from and the songs up next.", Annotations: read}, t.nowPlaying)
 	sdk.AddTool(s, &sdk.Tool{Name: "play", Description: "Play a song (in All songs, or in the playlist given), or a playlist from its first song. With neither, resume."}, t.play)
 	sdk.AddTool(s, &sdk.Tool{Name: "pause", Description: "Pause the music."}, t.command(protocol.Pause))
 	sdk.AddTool(s, &sdk.Tool{Name: "resume", Description: "Resume the music, or start the library from the top when nothing was queued."}, t.command(protocol.Resume))
@@ -186,10 +275,100 @@ func (t *tools) listSongs(_ context.Context, _ *sdk.CallToolRequest, in queryIn)
 	if err != nil {
 		return nil, Songs{}, err
 	}
-	if in.Query != "" {
-		tracks = library.Find(tracks, in.Query)
+	if in.Sort != "" && !slices.Contains(library.SortOrders, in.Sort) {
+		return nil, Songs{}, fmt.Errorf("sort is one of %s", strings.Join(library.SortOrders, ", "))
 	}
-	return nil, Songs{Songs: songs(tracks)}, nil
+	stats := t.lib.Stats()
+	found := library.Filter(tracks, stats, library.Query{
+		Text: in.Query, Tags: in.Tags, AnyTags: in.AnyTags, NotTags: in.NotTags, Genres: in.Genres, Moods: in.Moods,
+		Instrumental: in.Instrumental, BPMMin: in.BPMMin, BPMMax: in.BPMMax, EnergyMin: in.EnergyMin, EnergyMax: in.EnergyMax,
+		BrightnessMin: in.BrightnessMin, BrightnessMax: in.BrightnessMax, LRAMax: in.LRAMax, Mode: in.Mode, Key: in.Key,
+		YearMin: in.YearMin, YearMax: in.YearMax, Liked: in.Liked, SkippedWithinDays: in.SkippedWithinDays,
+		PlayedWithinDays: in.PlayedWithinDays, NotPlayedWithinDays: in.NotPlayedWithinDays, Sort: in.Sort, Limit: in.Limit,
+	})
+	out := Songs{Songs: []Song{}}
+	for _, tr := range found {
+		out.Songs = append(out.Songs, detailed(tr, stats))
+	}
+	return nil, out, nil
+}
+
+func (t *tools) likeSong(_ context.Context, _ *sdk.CallToolRequest, in likeIn) (*sdk.CallToolResult, Song, error) {
+	return t.change(in.Song, func(tr *library.Track) error {
+		tr.Liked = in.Liked
+		return nil
+	})
+}
+
+func (t *tools) describeSong(_ context.Context, _ *sdk.CallToolRequest, in describeIn) (*sdk.CallToolResult, Song, error) {
+	return t.change(in.Song, func(tr *library.Track) error { return library.SetDescription(tr, in.Description) })
+}
+
+// tagSongs resolves every song first, so a bad name changes nothing.
+func (t *tools) tagSongs(_ context.Context, _ *sdk.CallToolRequest, in tagIn) (*sdk.CallToolResult, Songs, error) {
+	if len(in.Songs) == 0 || len(in.Add)+len(in.Remove) == 0 {
+		return nil, Songs{}, errors.New("tag_songs needs songs and tags to add or remove")
+	}
+	var ids []string
+	for _, ref := range in.Songs {
+		tr, err := t.find(ref)
+		if err != nil {
+			return nil, Songs{}, err
+		}
+		ids = append(ids, tr.ID)
+	}
+	out := Songs{Songs: []Song{}}
+	stats := t.lib.Stats()
+	for _, id := range ids {
+		tr, err := t.lib.UpdateTrack(id, func(tr *library.Track) error {
+			var err error
+			tr.Tags, err = library.Retag(tr.Tags, in.Add, in.Remove)
+			return err
+		})
+		if err != nil {
+			return nil, Songs{}, err
+		}
+		out.Songs = append(out.Songs, detailed(t.withNumber(tr), stats))
+	}
+	t.changed()
+	return nil, out, nil
+}
+
+func (t *tools) listTags(_ context.Context, _ *sdk.CallToolRequest, _ noIn) (*sdk.CallToolResult, Tags, error) {
+	tracks, err := t.lib.Load()
+	if err != nil {
+		return nil, Tags{}, err
+	}
+	counts := map[string]int{}
+	for _, tr := range tracks {
+		for _, tag := range tr.Tags {
+			counts[tag]++
+		}
+	}
+	out := Tags{Tags: []TagCount{}}
+	for tag, n := range counts {
+		out.Tags = append(out.Tags, TagCount{Tag: tag, Songs: n})
+	}
+	slices.SortFunc(out.Tags, func(a, b TagCount) int {
+		if a.Songs != b.Songs {
+			return b.Songs - a.Songs
+		}
+		return strings.Compare(a.Tag, b.Tag)
+	})
+	return nil, out, nil
+}
+
+// change applies a change to one song and returns it with its details.
+func (t *tools) change(ref string, fn func(*library.Track) error) (*sdk.CallToolResult, Song, error) {
+	tr, err := t.find(ref)
+	if err != nil {
+		return nil, Song{}, err
+	}
+	if tr, err = t.lib.UpdateTrack(tr.ID, fn); err != nil {
+		return nil, Song{}, err
+	}
+	t.changed()
+	return nil, detailed(t.withNumber(tr), t.lib.Stats()), nil
 }
 
 // addSong blocks until the file is saved, telling the agent every few seconds that yt-dlp
@@ -358,7 +537,7 @@ func (t *tools) renamePlaylist(_ context.Context, _ *sdk.CallToolRequest, in ren
 		return nil, Playlist{}, err
 	}
 	reload := protocol.Request{Cmd: protocol.Reload}
-	if st, err := t.player.Do(protocol.Request{Cmd: protocol.GetState}, false); err == nil && strings.EqualFold(st.State.Queue.Source, p.Name) {
+	if st, err := t.player.Do(protocol.Request{Cmd: protocol.GetState, From: library.ByAgent}, false); err == nil && strings.EqualFold(st.State.Queue.Source, p.Name) {
 		reload.Source = renamed.Name
 	}
 	t.player.Do(reload, false)
@@ -387,15 +566,22 @@ func (t *tools) importFromLeaf(_ context.Context, _ *sdk.CallToolRequest, _ noIn
 }
 
 // nowPlaying never starts a server: with none, nothing is playing.
-func (t *tools) nowPlaying(_ context.Context, _ *sdk.CallToolRequest, _ noIn) (*sdk.CallToolResult, protocol.State, error) {
-	reply, err := t.player.Do(protocol.Request{Cmd: protocol.GetState}, false)
+func (t *tools) nowPlaying(_ context.Context, _ *sdk.CallToolRequest, _ noIn) (*sdk.CallToolResult, NowPlaying, error) {
+	reply, err := t.player.Do(protocol.Request{Cmd: protocol.GetState, From: library.ByAgent}, false)
 	if errors.Is(err, client.ErrNoServer) {
-		return nil, protocol.State{State: protocol.Stopped}, nil
+		return nil, NowPlaying{State: protocol.Stopped}, nil
 	}
 	if err != nil {
-		return nil, protocol.State{}, err
+		return nil, NowPlaying{}, err
 	}
-	return nil, *reply.State, nil
+	out := nowPlaying(*reply.State)
+	if out.Song != nil {
+		if tr, err := t.lib.Get(out.Song.ID); err == nil {
+			info := detailed(t.withNumber(tr), t.lib.Stats())
+			out.Info = &info
+		}
+	}
+	return nil, out, nil
 }
 
 func (t *tools) play(_ context.Context, _ *sdk.CallToolRequest, in playIn) (*sdk.CallToolResult, protocol.State, error) {
@@ -456,6 +642,7 @@ func (t *tools) setShuffle(_ context.Context, _ *sdk.CallToolRequest, in shuffle
 
 // send asks the server, starting it when none is running, so an agent can start music.
 func (t *tools) send(req protocol.Request) (*sdk.CallToolResult, protocol.State, error) {
+	req.From = library.ByAgent
 	reply, err := t.player.Do(req, true)
 	if err != nil {
 		return nil, protocol.State{}, err
@@ -465,7 +652,7 @@ func (t *tools) send(req protocol.Request) (*sdk.CallToolResult, protocol.State,
 
 // changed tells a running server the library changed; with none running there is nobody to tell.
 func (t *tools) changed() {
-	t.player.Do(protocol.Request{Cmd: protocol.Reload}, false)
+	t.player.Do(protocol.Request{Cmd: protocol.Reload, From: library.ByAgent}, false)
 }
 
 // find resolves a song reference the way the CLI does. A reference matching several songs
@@ -514,7 +701,9 @@ func (t *tools) playlistOrEmpty(p library.Playlist) Playlist {
 }
 
 // numbered gives a song its list number, which only the whole library knows.
-func (t *tools) numbered(track library.Track) Song {
+func (t *tools) numbered(track library.Track) Song { return song(t.withNumber(track)) }
+
+func (t *tools) withNumber(track library.Track) library.Track {
 	if tracks, err := t.lib.Load(); err == nil {
 		for _, other := range tracks {
 			if other.ID == track.ID {
@@ -522,7 +711,18 @@ func (t *tools) numbered(track library.Track) Song {
 			}
 		}
 	}
-	return song(track)
+	return track
+}
+
+// detailed is a song with everything known about it, for an agent choosing what to play.
+func detailed(t library.Track, stats map[string]library.Stat) Song {
+	s := song(t)
+	s.Album, s.Year, s.Genres, s.Moods, s.Tags, s.Description, s.Liked, s.Sound =
+		t.Album, t.Year, t.Genres, t.Moods, t.Tags, t.Description, t.Liked, t.Analysis
+	if st, ok := stats[t.ID]; ok {
+		s.Listens = &st
+	}
+	return s
 }
 
 func songs(tracks []library.Track) []Song {

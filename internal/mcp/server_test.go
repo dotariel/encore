@@ -122,7 +122,7 @@ func TestEveryToolIsListedAndDeletesAreMarkedDestructive(t *testing.T) {
 	}
 	slices.Sort(names)
 	slices.Sort(destructive)
-	want := "add_song,add_to_playlist,clear_up_next,create_playlist,delete_playlist,delete_song,enqueue,import_files,import_from_leaf,list_playlists,list_songs,next,now_playing,pause,play,previous,remove_from_playlist,rename_playlist,rename_song,resume,seek,set_shuffle,set_volume,show_playlist,stop"
+	want := "add_song,add_to_playlist,clear_up_next,create_playlist,delete_playlist,delete_song,describe_song,enqueue,import_files,import_from_leaf,like_song,list_playlists,list_songs,list_tags,next,now_playing,pause,play,previous,remove_from_playlist,rename_playlist,rename_song,resume,seek,set_shuffle,set_volume,show_playlist,stop,tag_songs"
 	if strings.Join(names, ",") != want || strings.Join(destructive, ",") != "delete_playlist,delete_song" {
 		t.Errorf("tools %v\ndestructive %v", names, destructive)
 	}
@@ -295,5 +295,74 @@ func TestTheServerTellsAgentsHowToDJ(t *testing.T) {
 
 	if !strings.Contains(got, "you are their DJ") || !strings.Contains(got, "now_playing") {
 		t.Errorf("instructions = %q", got)
+	}
+}
+
+func TestListSongsFiltersOnMetadataAndHidesDislikes(t *testing.T) {
+	s, _, _, lib := beforeEach(t)
+	yes := true
+	lib.UpdateTrack("aaaaaaaaaaa", func(tr *library.Track) error {
+		tr.Tags = []string{"deep-work"}
+		tr.Analysis = &library.Features{V: 2, BPM: 100, BPMConfidence: 0.8, Energy: 0.3, Instrumental: &yes}
+		return nil
+	})
+	no := false
+	lib.UpdateTrack("bbbbbbbbbbb", func(tr *library.Track) error { tr.Liked = &no; return nil })
+
+	focus, _ := call(t, s, "list_songs", map[string]any{"instrumental": true, "bpm_min": 60, "bpm_max": 115, "tags": []string{"Deep Work"}})
+	all, _ := call(t, s, "list_songs", nil)
+	badSort, isErr := call(t, s, "list_songs", map[string]any{"sort": "loudest"})
+
+	var got, every Songs
+	json.Unmarshal([]byte(focus), &got)
+	json.Unmarshal([]byte(all), &every)
+	if len(got.Songs) != 1 || got.Songs[0].Sound == nil || got.Songs[0].Sound.BPM != 100 || got.Songs[0].Tags[0] != "deep-work" {
+		t.Errorf("focus songs %+v", got.Songs)
+	}
+	if len(every.Songs) != 2 {
+		t.Errorf("unfiltered list has %d songs, want the disliked one left out", len(every.Songs))
+	}
+	if !isErr || !strings.Contains(badSort, "sort is one of") {
+		t.Errorf("bad sort: %v %q", isErr, badSort)
+	}
+}
+
+func TestLikeTagAndDescribeChangeTheSongAndTellTheServer(t *testing.T) {
+	s, p, _, lib := beforeEach(t)
+
+	call(t, s, "like_song", map[string]any{"song": "waterloo", "liked": true})
+	call(t, s, "tag_songs", map[string]any{"songs": []string{"1", "blondie"}, "add": []string{"Deploy Celebration"}})
+	call(t, s, "describe_song", map[string]any{"song": "1", "description": "  starts quiet,   huge chorus "})
+	tags, _ := call(t, s, "list_tags", nil)
+	_, badTag := call(t, s, "tag_songs", map[string]any{"songs": []string{"1", "nobody"}, "add": []string{"x"}})
+
+	a, _ := lib.Get("aaaaaaaaaaa")
+	if a.Liked == nil || !*a.Liked || !a.HasTag("deploy-celebration") || a.Description != "starts quiet, huge chorus" {
+		t.Errorf("song a %+v", a)
+	}
+	if !strings.Contains(tags, `"songs":2,"tag":"deploy-celebration"`) || !badTag {
+		t.Errorf("tags %s; a bad song name was not refused", tags)
+	}
+	if c, _ := lib.Get("ccccccccccc"); c.HasTag("x") {
+		t.Error("a refused tag_songs changed a song")
+	}
+	for _, r := range p.requests {
+		if r.From != library.ByAgent {
+			t.Errorf("request %s from %q, want agent", r.Cmd, r.From)
+		}
+	}
+}
+
+func TestNowPlayingCarriesTheSongsDetails(t *testing.T) {
+	s, p, _, lib := beforeEach(t)
+	lib.UpdateTrack("bbbbbbbbbbb", func(tr *library.Track) error { tr.Tags = []string{"focus"}; return nil })
+	p.DoFunc = func(protocol.Request, bool) (protocol.Reply, error) {
+		return protocol.Reply{OK: true, State: &protocol.State{State: protocol.Playing, Song: &protocol.Song{ID: "bbbbbbbbbbb", Title: "Call Me"}}}, nil
+	}
+
+	text, isErr := call(t, s, "now_playing", nil)
+
+	if isErr || !strings.Contains(text, `"info":{`) || !strings.Contains(text, `"tags":["focus"]`) || !strings.Contains(text, `"state":"playing"`) {
+		t.Errorf("now_playing %s", text)
 	}
 }

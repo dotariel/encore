@@ -36,7 +36,10 @@ It builds on `internal/client` and `internal/protocol` from the server spec.
 The server sends `mcp.Instructions` with its initialize result: how to play music for a person while working
 on something else. Check `now_playing` first, prefer the library over `add_song`, keep changes small and name
 them, use `enqueue` for "after this one", never stop the music unasked, and pick or ask when a name matches
-several songs.
+several songs. Then starting filters for common tasks (focus, debugging, celebrating, winding down), to prefer
+songs tagged for the task, and to record the person's reactions with `like_song` and `tag_songs`. Every request
+the MCP server sends the playback server carries `from: agent`, so the history knows the agent picked it. No
+tool changes [settings](settings.md): they are the person's.
 
 ## Tools
 
@@ -50,7 +53,11 @@ tool's structured content and as text. Tools that only read are annotated `readO
 
 | Tool | Input | Result | Notes |
 |---|---|---|---|
-| `list_songs` | `query?` | `{songs: [{n, id, artist, title, duration}]}` | `query` filters like `encore list text`. |
+| `list_songs` | `query?` and the filters in [song-metadata.md](song-metadata.md) | `{songs: [...]}`, each with `album`, `year`, `genres`, `moods`, `tags`, `description`, `liked`, `sound` (its features) and `listens` (its counters) | Disliked songs are left out unless `liked: false`; an unknown sort is an error. |
+| `like_song` | `song`, `liked` (true, false or null) | the song | |
+| `tag_songs` | `songs`, `add?`, `remove?` | the songs | Every song is resolved before any change, so a bad name changes nothing. |
+| `list_tags` | | `{tags: [{tag, songs}]}` | Most used first. |
+| `describe_song` | `song`, `description` | the song | One line, at most 200 characters; empty clears it. |
 | `add_song` | `request` (words or a link) | the saved song | Runs yt-dlp and returns once the file is saved, so `play` can follow straight away and a failure is this tool's error. Can take a minute; when the call carries a progress token it sends a progress notification every 5 seconds, and it honors cancellation through the request context. |
 | `rename_song` | `song`, `artist`, `title` | the renamed song | |
 | `delete_song` | `song` | `{deleted}` | Annotated `destructiveHint`. Also removes it from every playlist, as `library.Delete` does. |
@@ -67,7 +74,7 @@ tool's structured content and as text. Tools that only read are annotated `readO
 
 | Tool | Input | Result |
 |---|---|---|
-| `now_playing` | | The server's state: `{state, song, position, duration, volume, shuffle, queue}`, with `queue.up_next`. Does not start a server; with none, `{state: "stopped"}`. |
+| `now_playing` | | The server's state: `{state, song, position, volume, shuffle, queue, ...}`, with `queue.up_next`, and `info`: everything the library knows of the song. Does not start a server; with none, `{state: "stopped"}`. |
 | `play` | `song?`, `playlist?` | The state after it starts. A playlist plays from its first song in its own order (server `play_list`); a song plays in All songs, or in `playlist` when both are given (server `play` with that source). Neither argument resumes. |
 | `pause` / `resume` | | The state |
 | `next` / `previous` | | The state |

@@ -39,6 +39,19 @@ type Track struct {
 	// Gain levels the song's loudness, in dB; nil until the song has been analyzed.
 	Gain *float64 `json:"gain,omitempty"`
 
+	Album  string   `json:"album,omitempty"`
+	Year   int      `json:"year,omitempty"`
+	Genres []string `json:"genres,omitempty"`
+	Moods  []string `json:"moods,omitempty"`
+	// Tags and Description are what the person or an agent says a song is for.
+	Tags        []string `json:"tags,omitempty"`
+	Description string   `json:"description,omitempty"`
+	// Liked is nil until the person says; false means "don't pick this for me".
+	Liked    *bool     `json:"liked,omitempty"`
+	Analysis *Features `json:"analysis,omitempty"`
+	// Enriched is when genres and moods were last looked up, as YYYY-MM-DD.
+	Enriched string `json:"enriched,omitempty"`
+
 	N    int    `json:"-"`
 	Path string `json:"-"`
 	Size int64  `json:"-"`

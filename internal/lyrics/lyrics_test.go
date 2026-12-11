@@ -118,3 +118,28 @@ func TestFetchAsksWithCleanNamesAndTheRoundedDuration(t *testing.T) {
 		t.Errorf("asked %v", *seen)
 	}
 }
+
+func TestLookupSaysWhetherASongHasWords(t *testing.T) {
+	testCases := []struct {
+		name    string
+		answers map[string]string
+		want    string
+	}{
+		{"instrumental", map[string]string{"/api/get": `{"instrumental":true}`}, "true"},
+		{"plain lyrics only", map[string]string{"/api/get": `{"plainLyrics":"la la"}`}, "false"},
+		{"synced", map[string]string{"/api/get": `{"syncedLyrics":"[00:01.00]hi"}`}, "false"},
+		{"unknown", map[string]string{"/api/search": `[]`}, "unknown"},
+	}
+
+	for _, tc := range testCases {
+		f, _ := beforeEach(t, tc.answers)
+		a, err := f.Lookup(context.Background(), "Tycho", "Awake", 200)
+		got := "unknown"
+		if a.Instrumental != nil {
+			got = map[bool]string{true: "true", false: "false"}[*a.Instrumental]
+		}
+		if err != nil || got != tc.want {
+			t.Errorf("%s: instrumental %s, err %v", tc.name, got, err)
+		}
+	}
+}

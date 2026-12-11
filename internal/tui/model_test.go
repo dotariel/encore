@@ -617,7 +617,7 @@ func TestTheProgressBarIsTheSongsOutlineOnceAnalyzed(t *testing.T) {
 	press(m, "enter")
 	m.followSong()
 	before := ansi.Strip(m.View())
-	m.lib.SaveAnalysis("a", 0, []byte{0, 255, 128, 255})
+	m.lib.SaveAnalysis("a", 0, []byte{0, 255, 128, 255}, nil)
 	m.songFor = ""
 	m.followSong()
 

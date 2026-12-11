@@ -148,11 +148,15 @@ func (f *Fetcher) importFile(ctx context.Context, path string) (library.Track, b
 	if title == "" {
 		artist, title = nameFromFile(path)
 	}
-	t, err := f.Library.Add(library.Track{ID: id, Artist: artist, Title: title, Duration: probe.duration}, audio)
+	track := library.Track{ID: id, Artist: artist, Title: title, Duration: probe.duration, Album: probe.album, Year: probe.year}
+	if probe.genre != "" {
+		track.Genres = []string{probe.genre}
+	}
+	t, err := f.Library.Add(track, audio)
 	if err != nil {
 		return t, false, err
 	}
-	if res, err := f.Analyze(ctx, f.Library.AudioPath(id)); err == nil && f.Library.SaveAnalysis(id, res.Gain, res.Outline) == nil {
+	if res, err := f.Analyze(ctx, f.Library.AudioPath(id)); err == nil && f.Library.SaveAnalysis(id, res.Gain, res.Outline, res.Features) == nil {
 		t.Gain = &res.Gain
 	}
 	return t, true, nil
@@ -174,13 +178,14 @@ func fileID(path string) (string, error) {
 }
 
 type probed struct {
-	codec, artist, title string
-	duration             float64
+	codec, artist, title, album, genre string
+	year                               int
+	duration                           float64
 }
 
 func probeFile(ctx context.Context, path string) (probed, error) {
 	stdout, stderr, err := runCommand(ctx, "ffprobe", "-v", "error", "-select_streams", "a:0",
-		"-show_entries", "stream=codec_name:format=duration:format_tags=artist,album_artist,title",
+		"-show_entries", "stream=codec_name:format=duration:format_tags=artist,album_artist,title,album,date,genre",
 		"-of", "json", path)
 	if err != nil {
 		return probed{}, fmt.Errorf("ffprobe could not read %s: %s", filepath.Base(path), lastLine(stderr))
@@ -207,6 +212,10 @@ func probeFile(ctx context.Context, path string) (probed, error) {
 		tags[strings.ToLower(k)] = strings.TrimSpace(v)
 	}
 	p.title, p.artist = tags["title"], firstNonEmpty(tags["artist"], tags["album_artist"])
+	p.album, p.genre = tags["album"], strings.ToLower(tags["genre"])
+	if d := tags["date"]; len(d) >= 4 {
+		p.year, _ = strconv.Atoi(d[:4])
+	}
 	return p, nil
 }
 

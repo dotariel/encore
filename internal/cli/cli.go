@@ -35,6 +35,18 @@ Usage:
   encore import                   copy the songs leaf play saved into this library
   encore analyze [--all]          measure loudness and outline of songs not yet analyzed
 
+Song info (what agents pick by):
+  encore list [text] --tag focus --instrumental --bpm 70-110 --energy 0.4-0.7 --not-skipped 7 --long
+                                    filters: --tag --any-tag --not-tag --genre --mood --instrumental
+                                    --vocals --bpm --energy --brightness --lra-max --mode --key --year
+                                    --liked --disliked --not-skipped --played --not-played --sort --limit
+  encore tag <n|id|text> +focus -party
+  encore like|dislike [--off] <n|id|text>
+  encore describe <n|id|text> "starts quiet, huge chorus at 1:10"
+  encore enrich [--all|--on|--off]  look up genres and moods online (off in the background until --on)
+  encore config [name [value]]      every setting: level captions visualizer theme enrich contact
+                                    lastfm_key idle_minutes
+
 Playlists (quote a name with spaces when more follows it):
   encore playlist                 list playlists
   encore playlist new <name>
@@ -141,7 +153,36 @@ func Run(args []string, stdio IO) int {
 	case "play":
 		return fail(stdio, runTUI(lib, leaf, startAt{song: strings.Join(rest, " ")}))
 	case "list", "ls", "l":
-		return fail(stdio, list(lib, strings.Join(rest, " "), stdio.Out))
+		return fail(stdio, listFiltered(lib, rest, stdio.Out))
+	case "tag":
+		return afterChange(lib, fail(stdio, tagCommand(lib, rest, stdio.Out)))
+	case "like", "dislike":
+		off := len(rest) > 0 && rest[0] == "--off"
+		if off {
+			rest = rest[1:]
+		}
+		if len(rest) == 0 {
+			return usageError(stdio, cmd+" needs a song")
+		}
+		var liked *bool
+		if !off {
+			liked = boolPtr(cmd == "like")
+		}
+		return afterChange(lib, fail(stdio, changeSong(lib, strings.Join(rest, " "), func(t *library.Track) error {
+			t.Liked = liked
+			return nil
+		}, stdio.Out)))
+	case "describe":
+		if len(rest) < 2 {
+			return usageError(stdio, `describe needs a song and "a description"`)
+		}
+		return afterChange(lib, fail(stdio, changeSong(lib, rest[0], func(t *library.Track) error {
+			return library.SetDescription(t, strings.Join(rest[1:], " "))
+		}, stdio.Out)))
+	case "enrich":
+		return afterChange(lib, fail(stdio, enrichCommand(lib, rest, stdio)))
+	case "config":
+		return fail(stdio, config(lib, rest, stdio.Out))
 	case "add", "a":
 		if len(rest) == 0 {
 			return usageError(stdio, "add needs words or a link")
@@ -243,28 +284,6 @@ func printTracks(w io.Writer, tracks []library.Track) {
 	for _, t := range tracks {
 		fmt.Fprintf(w, "%3d. %s  [%s, %.1f MB, %s]\n", t.N, t.Name(), tui.FormatDuration(t.Duration), float64(t.Size)/1e6, t.ID)
 	}
-}
-
-func list(lib *library.Library, filter string, out io.Writer) error {
-	tracks, err := lib.Load()
-	if err != nil {
-		return err
-	}
-	shown := tracks
-	if filter != "" {
-		shown = library.Find(tracks, filter)
-	}
-	if len(shown) == 0 {
-		fmt.Fprintln(out, "No songs.")
-		return nil
-	}
-	printTracks(out, shown)
-	var total int64
-	for _, t := range shown {
-		total += t.Size
-	}
-	fmt.Fprintf(out, "\n%d songs, %.1f MB\n", len(shown), float64(total)/1e6)
-	return nil
 }
 
 func add(lib *library.Library, input string, stdio IO) error {

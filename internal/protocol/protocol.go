@@ -55,6 +55,9 @@ type Request struct {
 	Samples int      `json:"samples,omitempty"`
 	// Library is the client's library directory, checked by hello against the server's.
 	Library string `json:"library,omitempty"`
+	// From says who is asking: "person" (the default) or "agent", so the history knows
+	// who started each song.
+	From string `json:"from,omitempty"`
 }
 
 type Reply struct {

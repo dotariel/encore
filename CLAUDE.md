@@ -13,11 +13,12 @@ Your agents' DJ: a music player that agents such as Claude Code drive through MC
 - `internal/mcp`: `encore mcp`, the MCP tools over the library and the server.
 - `internal/analysis`: one ffmpeg pass per song for its loudness (the leveling gain) and its outline (the seek bar's shape).
 - `internal/lyrics`: synced lyrics from LRCLIB, LRC parsing, and cleaning YouTube names before the lookup.
+- `internal/enrich`: genres, moods, year and the instrumental flag from MusicBrainz, Last.fm and LRCLIB. Off in the background until the person turns it on.
 - `internal/tui`: the bubbletea player screen: a 40-column song list (title, then artist and length) beside a stage that centers the song, the visualizer, progress and transport, with the keys on the bottom row; `playlists.go` holds the playlist picker and edits, `wave.go` and `spectrum.go` the visualizers (braille waveform, FFT bars) of what is playing, from the PCM the player keeps.
 
 ## Specs
 
-`docs/specs/<topic>.md`, one per subsystem or feature: `server.md` (the playback server, its protocol, its queue and up next, and its clients), `mcp.md` (the MCP tools), `analysis.md` (leveling and the song outline), `lyrics.md` (captions) and `import-files.md` (adding songs from disk). A change to specified behavior updates its spec in the same commit.
+`docs/specs/<topic>.md`, one per subsystem or feature: `server.md` (the playback server, its protocol, its queue and up next, and its clients), `mcp.md` (the MCP tools), `analysis.md` (leveling and the song outline), `lyrics.md` (captions), `import-files.md` (adding songs from disk), `song-metadata.md` (what agents pick by: features, history, tags, filters) and `settings.md` (the settings modal and `encore config`). A change to specified behavior updates its spec in the same commit.
 
 ## Build and test
 
@@ -49,7 +50,13 @@ encore status [--json]            # never starts a server; for a status bar
 encore volume <30|+10|-10>
 encore seek <+15|-15|1:30>
 encore enqueue <n|id|text>        # play next, before the queue goes on
-encore analyze [--all]            # loudness and outline; the server also does this while stopped
+encore analyze [--all]            # loudness, outline, tempo, energy, key; the server also does this while stopped
+encore list --tag focus --instrumental --bpm 70-110 --long
+encore tag <n|id|text> +focus -party
+encore like|dislike [--off] <n|id|text>
+encore describe <n|id|text> "..."
+encore enrich [--all|--on|--off]    # genres and moods from MusicBrainz/Last.fm; background off until --on
+encore config [name [value]]
 encore server stop|status
 encore mcp                        # claude mcp add encore -- encore mcp
 ```
@@ -58,7 +65,7 @@ Music plays in a background server that the first client starts (`encore server`
 
 Quote a playlist name with spaces when more arguments follow it.
 
-Player keys: `enter` play, `space` pause, `←/→` 5s, `H/L` 30s, `+/-` volume, `n/p` next/previous, `s` shuffle, `e` play next, `E` clear up next, `N` leveling, `c` captions, `v` visualizer (waveform, spectrum, off), `T` theme picker (`enter` keeps, `esc` cancels), `/` filter, `esc` clear, `a` add, `r` rename, `d` delete, `i` import, `R` reload, `?` keys (`esc` closes), `q` quit (the music plays on), `Q` stop the music and the server.
+Player keys: `enter` play, `space` pause, `←/→` 5s, `H/L` 30s, `+/-` volume, `n/p` next/previous, `s` shuffle, `e` play next, `E` clear up next, `N` leveling, `c` captions, `f` like, `F` dislike, `t` tags, `,` settings, `v` visualizer (waveform, spectrum, off), `T` theme picker (`enter` keeps, `esc` cancels), `/` filter, `esc` clear, `a` add, `r` rename, `d` delete, `i` import, `R` reload, `?` keys (`esc` closes), `q` quit (the music plays on), `Q` stop the music and the server.
 
 Playlists: `tab` picks All songs or a playlist (`n` new, `r` rename, `d` delete in the picker), `o` adds the selected song to a playlist or a new one, and inside a playlist `x` removes a song and `J`/`K` move it.
 
@@ -71,9 +78,9 @@ A song ending plays the next one in the list that was shown when it started (the
 
 Both use leaf's layout: `<id>.m4a`, `<id>.json` (`{"id","title","artist","duration"}`, plus `"gain"` here once analyzed) and `found.json`, which maps a request to an ID so a repeat skips yt-dlp. Search words are keyed lower-cased with spacing collapsed, links as written, matching leaf.
 
-Settings are `settings.json` in the library: `{"theme", "volume", "level", "captions"}`: the last theme chosen in the `T` picker, the server's volume, and leveling and captions (both on unless set false). Each writer changes only its own key (`UpdateSettings`). The themes are copied from the skins of deck, a terminal tool with k9s-style themes, into `internal/tui/theme.go`: deck-dark (the default), deck-light, the two color-blind ones, deepspan and terminal, plus synthwave, tape-amber, catppuccin-mocha and tokyo-night.
+Settings are `settings.json` in the library (mode 0600): theme, volume, visualizer, level, captions, enrich (off unless true), contact, lastfm_key, idle_minutes. `,` in the player and `encore config` change them. Each writer changes only its own key (`UpdateSettings`). The themes are copied from the skins of deck, a terminal tool with k9s-style themes, into `internal/tui/theme.go`: deck-dark (the default), deck-light, the two color-blind ones, deepspan and terminal, plus synthwave, tape-amber, catppuccin-mocha and tokyo-night.
 
-Beside each song encore may keep `<id>.outline` (512 bytes of loudness over time), `<id>.lrc` (synced lyrics) or `<id>.nolyrics` (looked up, none found). Delete removes them; rename forgets the lyrics.
+Listens go to `history.jsonl` and `stats.json` in the library (server-written). Beside each song encore may keep `<id>.outline` (512 bytes of loudness over time), `<id>.lrc` (synced lyrics) or `<id>.nolyrics` (looked up, none found). Delete removes them; rename forgets the lyrics.
 
 Playlists are `playlists/<slug>.json` in the library: `{"name", "ids"}`, IDs in play order. Names are unique ignoring case. Deleting a song from the library removes it from every playlist; an ID whose song is gone is skipped when shown.
 

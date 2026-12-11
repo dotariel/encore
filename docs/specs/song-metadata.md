@@ -1,8 +1,5 @@
 # Song metadata: what an agent picks by
 
-Status: design, not built. When it lands, this becomes a durable spec, and [analysis.md](analysis.md) and
-[mcp.md](mcp.md) take in the parts that change them.
-
 An agent asked for "something to focus to" today sees a title, an artist and a duration, so it guesses from
 names. This spec gives every song three more kinds of facts and one way to query them:
 
@@ -52,9 +49,9 @@ the pass computes the rest from the same samples and the same ffmpeg run, in Go,
 | Field | How | Range |
 |---|---|---|
 | `lra` | ebur128's loudness range, already in its summary (`LRA: 5.0 LU`) | LU; under 6 is even, over 12 has big builds and drops |
-| `bpm`, `bpm_confidence` | Onset strength (positive spectral flux over 32 ms frames), autocorrelated over lags for 60 to 190 BPM; the peak wins, halved or doubled into 70 to 160 when that peak is near as strong | whole BPM; confidence 0 to 1 is the peak over the mean |
-| `energy` | Onsets per second mapped onto 0 to 1 (0.5/s is 0, 4/s is 1), averaged with `brightness` | 0 to 1 |
-| `brightness` | Mean spectral centroid, scaled so 300 Hz is 0 and 2.5 kHz is 1 | 0 to 1 |
+| `bpm`, `bpm_confidence` | Onset strength (positive log-magnitude spectral flux, 64 ms windows every 8 ms), autocorrelated over lags for 60 to 190 BPM; the peak wins, refined between lags, halved or doubled into 70 to 160 when that is near as strong | whole BPM; confidence maps the beat's share of the signal's power (0.2 to 0.7) onto 0 to 1 |
+| `energy` | The mean of brightness, tempo (60 BPM is 0, 160 is 1) and the master's loudness before leveling (-20 LUFS is 0, -6 is 1) | 0 to 1 |
+| `brightness` | Spectral centroid weighted by magnitude, so bass doesn't swamp it, scaled so 600 Hz is 0 and 1.6 kHz is 1 | 0 to 1 |
 | `key`, `mode`, `key_confidence` | A chromagram (FFT bins from 65 Hz to 2 kHz folded into 12 pitch classes) summed over the song and correlated with the Krumhansl-Schmuckler major and minor profiles in all 12 keys | `C` to `B`, `major` or `minor`; key and mode are left out when the best correlation is under 0.5 |
 | `intro` | Seconds until the outline first reaches half its peak | seconds |
 
@@ -64,6 +61,11 @@ command. `encore analyze` does the same in the foreground; `--all` redoes every 
 
 Each measure is a rough guide, and that is fine for the job: telling 90 BPM from 140, a whisper from a wall of
 sound. The spec does not promise musicologist-grade keys; `key_confidence` lets the agent ignore a weak one.
+Tempo can land an octave off (a 157 BPM song read as 79), the usual failure of beat tracking.
+
+Energy was first specified as onsets a second; measured on a real library it came out near 4 a second for every
+song, ballads included, so it was replaced by three parts an agent can reason about. On that library a ballad
+reads 0.12 and dance tracks 0.6 to 0.7.
 
 ### Instrumental
 
@@ -74,13 +76,14 @@ lookup, which already sees the same answer, records it too. A person or agent wh
 
 ## 2. Fetched metadata
 
-### At download
+### At download and import
 
 yt-dlp already knows the album, the release year and YouTube's genre for a YouTube Music song, and `add`
-throws them away. Its print template grows to `%(.{id,title,uploader,artist,track,duration,album,release_year,
+threw them away. Its print template grows to `%(.{id,title,uploader,artist,track,duration,album,release_year,
 upload_date,genre,categories,tags})j`, and `add` stores `album`, `year` (`release_year`, else the year of
 `upload_date`) and `genres` (`genre` split on commas, lowercased; YouTube's `categories` such as "Music" are
-dropped as noise).
+dropped as noise). [Imported files](import-files.md) take `album`, `year` (from the `date` tag) and `genre` from
+their own tags.
 
 ### The enrich pass
 
@@ -92,10 +95,15 @@ because it sends each song's artist, title and length to outside services. The [
 
 1. **LRCLIB** for the instrumental flag (and caches the lyrics it gets, as the TUI does).
 2. **MusicBrainz** (free, no key): a recording search on the cleaned artist and title
-   ([lyrics.md](lyrics.md) has the cleaning), taking the first result whose length is within 5 seconds and
-   score is 90 or more. From it: the first release's year and album when the song has none, and the
-   recording's and artist's top genres and tags, lowercased. MusicBrainz allows one request a second; the
-   pass waits that long between calls.
+   ([lyrics.md](lyrics.md) has the cleaning), first limited to official releases that are not live or
+   compilations, then without those limits when that finds nothing. A recording matches when its score is 90 or
+   more, it has no disambiguation ("2002 5.1 mix", "live, 1981" mark versions, not the song), and its length is
+   known and within 5 seconds; of the matches the earliest released wins, since later ones are remasters and
+   reissues. From it: the year and album when the song has none, and the recording's genres and tags, then its
+   artist's when the recording has fewer than three. With no match, the artist is found by name (score 95 or
+   more) and its genres are used, with no year: a well-known song's search is crowded with versions, and no
+   year is better than a remaster's. MusicBrainz allows one request a second; the pass waits that long between
+   calls and retries once, a second later, on a 503.
 3. **Last.fm**, only when a key is set, in the settings modal or `ENCORE_LASTFM_KEY`: `track.getTopTags`, keeping tags used at least 10
    times. These carry moods ("chill", "melancholic", "upbeat") that MusicBrainz rarely has.
 
@@ -123,8 +131,8 @@ The server knows every start and end, so it writes them.
   0 to 23. Trimmed to its last 50,000 lines when the server starts.
 - **`stats.json`**, counters per song, rebuilt from `history.jsonl` when missing:
   `{"<id>": {"plays", "full", "skips", "last_played", "last_skipped", "by_agent"}}`.
-- The protocol's `play`, `play_list`, `next`, `previous` and `enqueue` requests gain `by`; clients set it, and
-  the server takes `person` when it is missing. The MCP server always sends `agent`.
+- Every protocol request gains `from` (`by` was taken, by the relative seek and volume amount); clients set it,
+  and the server takes `person` when it is missing. The MCP server always sends `agent`.
 
 ## 4. Likes, tags and descriptions
 
@@ -188,27 +196,30 @@ library gets better at each kind of work.
 |---|---|
 | `internal/analysis/features.go` | Onsets, tempo, centroid, chroma and key from the outline's PCM |
 | `internal/analysis/analysis.go` | `Result` gains `Features`; `Version = 2`; LRA from the ebur128 summary |
-| `internal/enrich/` | `musicbrainz.go`, `lastfm.go`, `moods.go`, `enrich.go` (one song's pass) |
-| `internal/library/library.go` | `Track` gains the fields above; `UpdateTrack`; `Filter` and its options |
+| `internal/enrich/` | `musicbrainz.go`, `lastfm.go`, `moods.go`, `client.go` (pacing, retry), `enrich.go` (`Lookup`, `Change.Apply`, `Save`, `Due`) |
+| `internal/lyrics/lrclib.go` | `Lookup` and `Answer`: synced lyrics and whether the song has words |
+| `internal/library/library.go`, `features.go`, `filter.go` | `Track` and `Features`; `UpdateTrack` under a file lock (`.lock` in the library); `Retag`, `SetDescription`, `IsInstrumental`; `Filter` and `Query` |
 | `internal/library/history.go` | `stats.json` and `history.jsonl`: append, counters, trimming, rebuilding |
-| `internal/server/server.go` | Recording outcomes as songs end or change; the enrich pass beside the analysis pass; `by` on requests |
+| `internal/server/server.go` | Recording outcomes as songs end or change; the enrich pass beside the analysis pass; `from` on requests |
 | `internal/fetch/fetch.go` | The longer print template and storing album, year and genres |
 | `internal/mcp/server.go` | Filters on `list_songs`, metadata in results, `like_song`, `tag_songs`, `list_tags`, `describe_song`, the instructions |
-| `internal/cli/` | `list` filters, `tag`, `like`, `dislike`, `describe`, `enrich` |
-| `internal/tui/` | `f`/`F`, `t`, `♥` in the list, the playing song's tags on the stage |
+| `internal/cli/meta.go`, `config.go` | `list` filters and `--long`, `tag`, `like`, `dislike`, `describe`, `enrich`, `config` |
+| `internal/tui/settings.go` | `f`/`F`, `t`, `♥` in the list, the playing song's tags on the stage, the [settings](settings.md) modal |
 
 ## Testing
 
-- `analysis`: tempo from a generated click track at 90 and 128 BPM (within 2); brightness of a low sine below a
-  high one; key from a generated C major and A minor triad sequence; energy rising with onset rate.
-- `enrich`: MusicBrainz and Last.fm against `httptest` servers: a good match, a match too far off in length,
-  no match, a 503 retried once after a second, mood words sorted from genres; the User-Agent carries no more
-  than `ENCORE_CONTACT`.
-- `library`: `UpdateTrack` racing two writers; each filter against a small library; history trimming and
-  counters rebuilt from history.
+- `analysis`: tempo from generated click tracks at 75, 90 and 128 BPM (within 2); brightness of a low sine below a
+  high one; energy of a quiet slow track below a loud busy one; key from generated C major and A minor
+  progressions; intro and LRA.
+- `enrich`: MusicBrainz and Last.fm against `httptest` servers: the earliest close match over a longer one, a
+  later remaster and a disambiguated version; the artist's genres when no recording matches; a 503 retried once;
+  failing only when nothing answered; mood words sorted from genres; the User-Agent carries no more than the
+  contact.
+- `library`: `UpdateTrack` racing 20 writers; each filter against a small library; the skip line; counters
+  counted once as listens happen and rebuilt from history when missing; settings defaults, environment and mode.
 - `server`: outcomes recorded as `full`, `skip` and `partial` with the right `by`; enrich only while stopped,
   with fakes for the fetchers.
-- `mcp`: the new tools, filters passed through, `by: agent` on every playback request.
+- `mcp`: the new tools, filters passed through, `from: agent` on every playback request.
 
 ## Out of scope
 

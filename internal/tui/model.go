@@ -58,6 +58,9 @@ const (
 	confirmDeletePlaylist
 	helping
 	choosingTheme
+	settingsOpen
+	editingSetting
+	tagging
 )
 
 type (
@@ -129,6 +132,9 @@ type Model struct {
 	themeCursor int
 	st          styles
 	viz         visualizer
+	// settingCursor and settingSet belong to the settings modal and its text prompt.
+	settingCursor int
+	settingSet    func(*library.Settings, string)
 }
 
 // New builds the model. leaf is leaf's own cache, the source for import.
@@ -141,6 +147,7 @@ func New(lib, leaf *library.Library, srv Server, f Fetcher, lf LyricsFetcher) *M
 	settings := lib.Settings()
 	m.useTheme(themeNamed(settings.Theme))
 	m.captions = settings.CaptionsOn()
+	m.viz = vizNamed(settings.Visualizer)
 	m.reload()
 	m.request(protocol.Request{Cmd: protocol.GetState}, true)
 	m.reattach()
@@ -375,6 +382,8 @@ func (m *Model) gotLyrics(msg lyricsMsg) {
 		return
 	case msg.found:
 		m.lib.SaveLyrics(msg.id, msg.lrc)
+		// Synced lyrics settle whether the song has words.
+		m.lib.SetInstrumental(msg.id, false)
 	default:
 		m.lib.SaveNoLyrics(msg.id)
 	}
@@ -391,6 +400,23 @@ func (m *Model) frame() {
 	}
 	samples := map[visualizer]int{vizWave: waveSamples, vizSpectrum: spectrumSamples}[m.viz]
 	m.request(protocol.Request{Cmd: protocol.Frame, Samples: samples}, false)
+}
+
+func (m *Model) toggleCaptions() {
+	m.captions = !m.captions
+	on := m.captions
+	m.lib.UpdateSettings(func(s *library.Settings) { s.Captions = &on })
+	m.status = "Captions " + onOff(on)
+	m.songFor = ""
+}
+
+func (m *Model) stepVisualizer() {
+	m.viz = (m.viz + 1) % visualizer(len(vizNames))
+	name := vizNames[m.viz]
+	m.lib.UpdateSettings(func(s *library.Settings) { s.Visualizer = name })
+	m.status = "Visualizer: " + name
+	m.listen()
+	m.clamp()
 }
 
 // listen measures the spectrum of the latest samples for the next frame.
@@ -443,6 +469,12 @@ func (m *Model) key(msg tea.KeyMsg) tea.Cmd {
 		return m.helpKey(msg)
 	case choosingTheme:
 		return m.themeKey(msg)
+	case settingsOpen:
+		return m.settingsKey(msg)
+	case editingSetting:
+		return m.settingPromptKey(msg)
+	case tagging:
+		return m.tagPromptKey(msg)
 	}
 	// Keys typed faster than a frame arrive as one message; each is its own command.
 	if msg.Type == tea.KeyRunes && len(msg.Runes) > 1 && !msg.Paste {
@@ -502,11 +534,7 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 	case "T":
 		m.openThemes()
 	case "c":
-		m.captions = !m.captions
-		on := m.captions
-		m.lib.UpdateSettings(func(s *library.Settings) { s.Captions = &on })
-		m.status = map[bool]string{true: "Captions on", false: "Captions off"}[on]
-		m.songFor = ""
+		m.toggleCaptions()
 	case "N":
 		on := !m.lib.Settings().LevelOn()
 		m.lib.UpdateSettings(func(s *library.Settings) { s.Level = &on })
@@ -520,10 +548,21 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 			m.status = "Cleared up next"
 		}
 	case "v":
-		m.viz = (m.viz + 1) % visualizer(len(vizNames))
-		m.status = "Visualizer: " + vizNames[m.viz]
-		m.listen()
-		m.clamp()
+		m.stepVisualizer()
+	case ",":
+		m.mode = settingsOpen
+	case "f":
+		m.like(true)
+	case "F":
+		m.like(false)
+	case "t":
+		if t := m.selected(); t.ID != "" {
+			m.pending = t
+			m.mode = tagging
+			m.input.Prompt = "Tags for " + t.Title + " (+add -remove): "
+			m.input.SetValue("")
+			return m.input.Focus()
+		}
 	case "/":
 		m.mode = filtering
 		m.input.Prompt = "/"

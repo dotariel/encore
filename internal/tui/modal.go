@@ -19,13 +19,14 @@ type keyGroup struct {
 var helpGroups = [][]keyGroup{
 	{
 		{"Playback", [][2]string{{"enter", "play"}, {"space", "pause"}, {"←/→", "seek 5s"}, {"H/L", "seek 30s"}, {"n/p", "next, previous"}, {"s", "shuffle"}, {"+/-", "volume"}, {"e", "play next"}, {"E", "clear up next"}, {"N", "leveling"}}},
+		{"Song info", [][2]string{{"f", "like"}, {"F", "dislike"}, {"t", "tags"}}},
 	},
 	{
 		{"Library", [][2]string{{"/", "filter"}, {"esc", "clear filter"}, {"a", "add a song"}, {"r", "rename"}, {"d", "delete"}, {"i", "import from leaf"}, {"R", "reload"}}},
 	},
 	{
 		{"Playlists", [][2]string{{"tab", "pick a playlist"}, {"o", "add to playlist"}, {"x", "remove from it"}, {"J/K", "move in it"}}},
-		{"View", [][2]string{{"v", "visualizer"}, {"c", "captions"}, {"T", "theme"}, {"?", "these keys"}, {"q", "quit, music plays on"}, {"Q", "stop music and quit"}}},
+		{"View", [][2]string{{"v", "visualizer"}, {"c", "captions"}, {"T", "theme"}, {",", "settings"}, {"?", "these keys"}, {"q", "quit, music plays on"}, {"Q", "stop music and quit"}}},
 	},
 }
 

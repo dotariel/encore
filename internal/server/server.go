@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"encore/internal/analysis"
+	"encore/internal/enrich"
 	"encore/internal/library"
 	"encore/internal/player"
 	"encore/internal/protocol"
@@ -44,11 +45,21 @@ type Player interface {
 	Done() <-chan struct{}
 }
 
+// Enricher looks a song up online and saves what it finds; enrich.Enricher does.
+type Enricher interface {
+	Save(ctx context.Context, lib *library.Library, t library.Track) (library.Track, error)
+}
+
 type Server struct {
-	// IdleTimeout is how long the server waits, stopped and with no client, before it exits.
+	// IdleTimeout, when set, is how long the server waits, stopped and with no client,
+	// before it exits; otherwise the idle_minutes setting says, read at each check.
 	IdleTimeout time.Duration
 	idleCheck   time.Duration
-	Logf        func(format string, args ...any)
+	// NewEnricher builds the enrich pass from the current settings; nil leaves it off.
+	NewEnricher  func(library.Settings) Enricher
+	enrichEvery  time.Duration
+	unenrichable map[string]bool
+	Logf         func(format string, args ...any)
 	// Analyze measures a song; analyzeEvery is how often a stopped server looks for one
 	// that has not been measured.
 	Analyze      func(ctx context.Context, path string) (analysis.Result, error)
@@ -61,6 +72,11 @@ type Server struct {
 	queue     *queue
 	song      library.Track
 	startedAt time.Time
+	// listening is true while the song playing has a listen not yet recorded; listenBy is
+	// who started it, and startBy who is asking for the song about to start.
+	listening bool
+	listenBy  string
+	startBy   string
 	failures  int
 	err       string
 	reloads   int
@@ -79,8 +95,9 @@ type Server struct {
 // New starts the player at the saved volume.
 func New(lib *library.Library, p Player, version string) *Server {
 	s := &Server{
-		IdleTimeout:  30 * time.Minute,
 		idleCheck:    time.Minute,
+		enrichEvery:  3 * time.Second,
+		unenrichable: map[string]bool{},
 		Logf:         log.Printf,
 		Analyze:      analysis.Analyze,
 		analyzeEvery: 2 * time.Second,
@@ -126,9 +143,13 @@ func (s *Server) Serve(ln net.Listener) error {
 	s.mu.Lock()
 	s.ln, s.path, s.idleSince = ln, ln.Addr().String(), time.Now()
 	s.mu.Unlock()
+	if err := s.lib.TrimHistory(); err != nil {
+		s.Logf("trimming the history: %v", err)
+	}
 	go s.followPlayer()
 	go s.watchIdle()
 	go s.analyzeWhileStopped()
+	go s.enrichWhileStopped()
 	s.Logf("serving %s on %s", s.lib.Dir, s.path)
 	for {
 		conn, err := ln.Accept()
@@ -152,6 +173,7 @@ func (s *Server) Close() {
 		close(s.quit)
 		s.mu.Lock()
 		defer s.mu.Unlock()
+		s.endListenLocked(s.player.Position())
 		s.player.Stop()
 		for conn := range s.conns {
 			conn.Close()
@@ -219,6 +241,10 @@ func (s *Server) do(req protocol.Request) (protocol.Reply, error) {
 	default:
 		// A person or agent asking for something starts the count of failed songs over.
 		s.failures = 0
+		s.startBy = library.ByPerson
+		if req.From == library.ByAgent {
+			s.startBy = library.ByAgent
+		}
 	}
 	switch req.Cmd {
 	case protocol.Hello:
@@ -297,6 +323,7 @@ func (s *Server) do(req protocol.Request) (protocol.Reply, error) {
 			s.queue.shuffle = *req.On
 		}
 	case protocol.Stop:
+		s.endListenLocked(s.player.Position())
 		s.player.Stop()
 	case protocol.Enqueue:
 		if _, err := s.lib.Get(req.ID); err != nil {
@@ -388,14 +415,32 @@ func (s *Server) playLocked(id string) error {
 	if t.Gain != nil && s.lib.Settings().LevelOn() {
 		gain = *t.Gain
 	}
+	if s.player.State() != player.Stopped {
+		s.endListenLocked(s.player.Position())
+	}
 	if err := s.player.Play(s.lib.AudioPath(id), t.Duration, gain); err != nil {
 		return fmt.Errorf("playing %s: %w", t.Name(), err)
 	}
 	s.song, s.startedAt = t, time.Now()
+	s.listening, s.listenBy = true, s.startBy
 	return nil
 }
 
+// endListenLocked records how much of the playing song was heard. A song that ends by
+// itself at once is a broken file, and followPlayer drops its listen before this runs.
+func (s *Server) endListenLocked(seconds float64) {
+	if !s.listening || s.song.ID == "" {
+		return
+	}
+	s.listening = false
+	err := s.lib.RecordListen(library.Listen{ID: s.song.ID, At: s.startedAt, Seconds: seconds, Of: s.song.Duration, By: s.listenBy})
+	if err != nil {
+		s.Logf("recording a listen: %v", err)
+	}
+}
+
 func (s *Server) giveUpLocked() error {
+	s.endListenLocked(s.player.Position())
 	s.player.Stop()
 	s.err = fmt.Sprintf("stopped after %d songs failed in a row; last: %s", s.failures, s.err)
 	s.failures = 0
@@ -411,6 +456,12 @@ func (s *Server) followPlayer() {
 		case <-s.player.Done():
 		}
 		s.mu.Lock()
+		if time.Since(s.startedAt) >= quickEnd {
+			s.endListenLocked(s.song.Duration)
+		} else {
+			s.listening = false
+		}
+		s.startBy = library.ByQueue
 		if time.Since(s.startedAt) < quickEnd {
 			s.failures++
 			s.err = "skipped " + s.song.Name() + ": it ended as soon as it started"
@@ -441,6 +492,10 @@ func (s *Server) reloadLocked() {
 	if err != nil {
 		s.Logf("reload: %v", err)
 	}
+	if !s.lib.Has(s.song.ID) {
+		// The song playing was deleted: nothing about it is left to record.
+		s.listening = false
+	}
 	if !s.queue.replace(ids, s.lib.Has) {
 		if t, err := s.lib.Get(s.queue.current()); err == nil {
 			s.song = t
@@ -459,7 +514,8 @@ func (s *Server) reloadLocked() {
 	s.player.Stop()
 }
 
-// analyzeWhileStopped measures, one at a time, songs that have no gain yet, only while
+// analyzeWhileStopped measures, one at a time, songs with no gain or measured by an older
+// analysis, only while
 // nothing is playing or paused. Each one bumps the library count, so an open TUI picks up
 // the outline.
 func (s *Server) analyzeWhileStopped() {
@@ -489,7 +545,7 @@ func (s *Server) analyzeWhileStopped() {
 			s.unanalyzable[id] = true
 			s.Logf("%v", err)
 		default:
-			if err := s.lib.SaveAnalysis(id, res.Gain, res.Outline); err != nil {
+			if err := s.lib.SaveAnalysis(id, res.Gain, res.Outline, res.Features); err != nil {
 				s.Logf("saving the analysis of %s: %v", id, err)
 				s.unanalyzable[id] = true
 			}
@@ -510,11 +566,71 @@ func (s *Server) nextToAnalyze() string {
 		return ""
 	}
 	for _, t := range tracks {
-		if t.Gain == nil && !s.unanalyzable[t.ID] {
+		stale := t.Gain == nil || t.Analysis == nil || t.Analysis.V < analysis.Version
+		if stale && !s.unanalyzable[t.ID] {
 			return t.ID
 		}
 	}
 	return ""
+}
+
+// enrichWhileStopped looks songs up online, one at a time, while nothing plays, when the
+// person has turned enrich on. A song whose lookup fails is not tried again until the
+// server restarts.
+func (s *Server) enrichWhileStopped() {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		<-s.quit
+		cancel()
+	}()
+	t := time.NewTicker(s.enrichEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-s.quit:
+			return
+		case <-t.C:
+		}
+		settings := s.lib.Settings()
+		if s.NewEnricher == nil || !settings.EnrichOn() {
+			continue
+		}
+		track, ok := s.nextToEnrich()
+		if !ok {
+			continue
+		}
+		_, err := s.NewEnricher(settings).Save(ctx, s.lib, track)
+		s.mu.Lock()
+		switch {
+		case ctx.Err() != nil:
+		case err != nil:
+			s.unenrichable[track.ID] = true
+			s.Logf("enriching %s: %v", track.Name(), err)
+		default:
+			s.reloads++
+		}
+		s.mu.Unlock()
+	}
+}
+
+func (s *Server) nextToEnrich() (library.Track, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.player.State() != player.Stopped {
+		return library.Track{}, false
+	}
+	tracks, err := s.lib.Load()
+	if err != nil {
+		return library.Track{}, false
+	}
+	now := time.Now()
+	for _, t := range tracks {
+		if enrich.Due(t, now) && !s.unenrichable[t.ID] {
+			return t, true
+		}
+	}
+	return library.Track{}, false
 }
 
 func (s *Server) watchIdle() {
@@ -531,10 +647,14 @@ func (s *Server) watchIdle() {
 		if busy {
 			s.idleSince = time.Now()
 		}
-		idle := !busy && time.Since(s.idleSince) >= s.IdleTimeout
+		timeout := s.IdleTimeout
+		if timeout == 0 {
+			timeout = time.Duration(s.lib.Settings().Idle()) * time.Minute
+		}
+		idle := !busy && timeout > 0 && time.Since(s.idleSince) >= timeout
 		s.mu.Unlock()
 		if idle {
-			s.Logf("idle for %v; exiting", s.IdleTimeout)
+			s.Logf("idle for %v; exiting", timeout)
 			s.Close()
 			return
 		}

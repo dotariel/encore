@@ -1,0 +1,107 @@
+package tui
+
+import (
+	"strings"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
+)
+
+func TestCommaOpensSettingsAndEnterChangesTheRow(t *testing.T) {
+	m, _, _ := beforeEach(t)
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+
+	press(m, ",")
+	open := ansi.Strip(m.View())
+	press(m, "j", "j", "j", "j", "enter")
+	enrichOn := m.lib.Settings().EnrichOn()
+	press(m, "j", "j", "j", "enter")
+	idle := m.lib.Settings().Idle()
+	press(m, "esc")
+
+	for _, want := range []string{"Settings", "Loudness leveling", "Look up genres and moods", "Exit when idle after", "30 min"} {
+		if !strings.Contains(open, want) {
+			t.Errorf("settings modal lacks %q:\n%s", want, open)
+		}
+	}
+	if !enrichOn || idle != 60 || m.mode != normal {
+		t.Errorf("enrich %v idle %d mode %v", enrichOn, idle, m.mode)
+	}
+}
+
+func TestATextSettingSavesCancelsAndMasksAKey(t *testing.T) {
+	m, _, _ := beforeEach(t)
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	press(m, ",", "j", "j", "j", "j", "j", "j", "enter")
+	typeText(m, "abcdef9876")
+	press(m, "enter")
+	masked := ansi.Strip(m.View())
+	press(m, "k", "enter")
+	typeText(m, "me@example.com")
+	press(m, "esc")
+
+	if m.lib.Settings().LastfmKey != "abcdef9876" || !strings.Contains(masked, "••••9876") || strings.Contains(masked, "abcdef") {
+		t.Errorf("key %q; view:\n%s", m.lib.Settings().LastfmKey, masked)
+	}
+	if m.lib.Settings().Contact != "" || m.mode != settingsOpen {
+		t.Errorf("cancelled contact saved as %q, mode %v", m.lib.Settings().Contact, m.mode)
+	}
+}
+
+func TestARowSetByTheEnvironmentIsNotEdited(t *testing.T) {
+	t.Setenv("ENCORE_CONTACT", "env@example.com")
+	m, _, _ := beforeEach(t)
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+
+	press(m, ",", "j", "j", "j", "j", "j", "enter")
+
+	if m.mode != settingsOpen || !strings.Contains(m.status, "ENCORE_CONTACT") || !strings.Contains(ansi.Strip(m.View()), "(from ENCORE_CONTACT)") {
+		t.Errorf("mode %v status %q", m.mode, m.status)
+	}
+}
+
+func TestLikeDislikeAndTagTheSelectedSong(t *testing.T) {
+	m, _, _ := beforeEach(t)
+
+	press(m, "f")
+	liked := ansi.Strip(m.View())
+	press(m, "f", "j", "F", "t")
+	typeText(m, "focus +deep-work")
+	press(m, "enter", "t")
+	typeText(m, "-focus")
+	press(m, "enter")
+
+	a, _ := m.lib.Get("a")
+	b, _ := m.lib.Get("b")
+	if !strings.Contains(liked, "Waterloo") || !strings.Contains(liked, "♥") || a.Liked != nil {
+		t.Errorf("liked view or toggle off: a.Liked %v", a.Liked)
+	}
+	if b.Liked == nil || *b.Liked || strings.Join(b.Tags, ",") != "deep-work" {
+		t.Errorf("b %+v", b)
+	}
+}
+
+func TestTheVisualizerChoiceIsRemembered(t *testing.T) {
+	m, p, f := beforeEach(t)
+
+	press(m, "v")
+	again := New(m.lib, m.leaf, m.server, f, &fakeLyrics{})
+
+	if again.viz != vizSpectrum || m.lib.Settings().Visualizer != "spectrum" || p == nil {
+		t.Errorf("reopened on %s", vizNames[again.viz])
+	}
+}
+
+func TestFoundLyricsMarkTheSongAsHavingWords(t *testing.T) {
+	m, _, _ := beforeEach(t)
+	m.lyrics.(*fakeLyrics).FetchFunc = func(string, string) (string, bool, error) { return "[00:01.00]hi", true, nil }
+	press(m, "enter")
+
+	run(m, m.followSong())
+
+	a, _ := m.lib.Get("a")
+	if v, ok := a.IsInstrumental(); !ok || v {
+		t.Errorf("instrumental %v known %v, want known and false", v, ok)
+	}
+}

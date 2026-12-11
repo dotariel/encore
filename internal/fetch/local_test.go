@@ -80,7 +80,7 @@ func beforeEachLocal(t *testing.T) (*Fetcher, string) {
 			t.Fatalf("making %s: %v %s", name, err, out)
 		}
 	}
-	tone("tagged.mp3", "-metadata", "artist=Blur", "-metadata", "title=Song 2")
+	tone("tagged.mp3", "-metadata", "artist=Blur", "-metadata", "title=Song 2", "-metadata", "date=1997", "-metadata", "album=Blur", "-metadata", "genre=Britpop")
 	tone("Album/03 - Daft Punk - Da Funk.wav")
 	tone("Album/already.m4a", "-c:a", "aac")
 	os.WriteFile(filepath.Join(dir, "Album", "cover.jpg"), []byte("not audio"), 0o644)
@@ -110,6 +110,9 @@ func TestImportAddsEveryAudioFileInAFolderOnce(t *testing.T) {
 		if !i.Added || i.Err != nil || i.Track.Gain == nil || len(i.Track.ID) != 11 {
 			t.Errorf("first import of %s: %+v", i.Path, i)
 		}
+	}
+	if blur := tracks[1]; blur.Year != 1997 || blur.Album != "Blur" || strings.Join(blur.Genres, ",") != "britpop" {
+		t.Errorf("tags not kept: %+v", blur)
 	}
 	for _, i := range second {
 		if i.Added || i.Err != nil {

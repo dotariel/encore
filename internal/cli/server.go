@@ -116,6 +116,7 @@ func serve(lib *library.Library, stdio IO) error {
 		return err
 	}
 	s := server.New(lib, p, Version())
+	s.NewEnricher = newEnricher
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	go func() {
@@ -248,7 +249,7 @@ func analyzeLibrary(lib *library.Library, all bool, stdio IO) error {
 	defer stop()
 	done := 0
 	for _, t := range tracks {
-		if t.Gain != nil && !all {
+		if t.Gain != nil && t.Analysis != nil && t.Analysis.V >= analysis.Version && !all {
 			continue
 		}
 		res, err := analyzeSong(ctx, lib.AudioPath(t.ID))
@@ -256,7 +257,7 @@ func analyzeLibrary(lib *library.Library, all bool, stdio IO) error {
 			return ctx.Err()
 		}
 		if err == nil {
-			err = lib.SaveAnalysis(t.ID, res.Gain, res.Outline)
+			err = lib.SaveAnalysis(t.ID, res.Gain, res.Outline, res.Features)
 		}
 		if err != nil {
 			fmt.Fprintf(stdio.Out, "%3d. %s: %v\n", t.N, t.Name(), err)

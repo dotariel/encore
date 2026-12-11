@@ -12,6 +12,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"encore/internal/library"
 )
 
 const (
@@ -28,8 +30,9 @@ const (
 )
 
 type Result struct {
-	Gain    float64
-	Outline []byte
+	Gain     float64
+	Outline  []byte
+	Features *library.Features
 }
 
 // run is swapped in tests; it runs ffmpeg and returns its stdout and stderr.
@@ -53,7 +56,8 @@ func Analyze(ctx context.Context, path string) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	return Result{Gain: Gain(in, peak), Outline: Outline(stdout, OutlineBuckets)}, nil
+	outline := Outline(stdout, OutlineBuckets)
+	return Result{Gain: Gain(in, peak), Outline: outline, Features: features(stdout, in, loudnessRange(stderr), outline)}, nil
 }
 
 func args(path string) []string {
@@ -68,6 +72,7 @@ func args(path string) []string {
 }
 
 var (
+	rangeLine      = regexp.MustCompile(`LRA:\s+(-?[\d.]+) LU`)
 	integratedLine = regexp.MustCompile(`I:\s+(-?[\d.]+|-inf) LUFS`)
 	peakLine       = regexp.MustCompile(`Peak:\s+(-?[\d.]+|-inf) dBFS`)
 )
@@ -80,6 +85,16 @@ func loudness(stderr []byte) (integrated, peak float64, err error) {
 		return 0, 0, fmt.Errorf("ffmpeg printed no loudness measurement")
 	}
 	return parseDB(is[len(is)-1][1]), parseDB(ps[len(ps)-1][1]), nil
+}
+
+// loudnessRange is ebur128's LRA in LU, 0 when it printed none.
+func loudnessRange(stderr []byte) float64 {
+	m := rangeLine.FindAllSubmatch(stderr, -1)
+	if len(m) == 0 {
+		return 0
+	}
+	v, _ := strconv.ParseFloat(string(m[len(m)-1][1]), 64)
+	return v
 }
 
 func parseDB(text []byte) float64 {

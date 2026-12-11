@@ -22,17 +22,35 @@ func (l *Library) sidecars(id string) []string {
 	return paths
 }
 
-// SaveAnalysis stores a song's gain in its metadata and its outline beside it.
-func (l *Library) SaveAnalysis(id string, gain float64, outline []byte) error {
-	t, err := l.Get(id)
-	if err != nil {
-		return err
-	}
+// SaveAnalysis stores a song's gain and features in its metadata and its outline beside
+// it. An instrumental flag the song already has is kept: it comes from LRCLIB, not the audio.
+func (l *Library) SaveAnalysis(id string, gain float64, outline []byte, f *Features) error {
 	if err := writeAtomic(filepath.Join(l.Dir, id+outlineExt), outline); err != nil {
 		return err
 	}
-	t.Gain = &gain
-	return l.writeMeta(t)
+	_, err := l.UpdateTrack(id, func(t *Track) error {
+		t.Gain = &gain
+		if f != nil {
+			if t.Analysis != nil && f.Instrumental == nil {
+				f.Instrumental = t.Analysis.Instrumental
+			}
+			t.Analysis = f
+		}
+		return nil
+	})
+	return err
+}
+
+// SetInstrumental records LRCLIB's answer on whether a song has words.
+func (l *Library) SetInstrumental(id string, instrumental bool) error {
+	_, err := l.UpdateTrack(id, func(t *Track) error {
+		if t.Analysis == nil {
+			t.Analysis = &Features{}
+		}
+		t.Analysis.Instrumental = &instrumental
+		return nil
+	})
+	return err
 }
 
 // Outline is the song's loudness over time, one byte per span; nil until analyzed.

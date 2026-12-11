@@ -49,6 +49,10 @@ the background pass below.
 - **On demand:** `encore analyze [--all]` analyzes every song without a `gain`, or every song with
   `--all`, printing one line per song. It runs in the foreground and does not need the server.
 
+Version 2 of the pass also measures tempo, energy, brightness, loudness range, key and intro from the same PCM, and
+records them in `analysis` in `<id>.json`: see [song-metadata.md](song-metadata.md). The background pass takes songs
+with no gain and songs measured by an older version.
+
 ## Leveling
 
 - The player applies the gain in the same ffmpeg that decodes: `decodeArgs` adds `-af volume=<gain>dB`

@@ -1,7 +1,5 @@
 # Settings
 
-Status: design, not built. Lands with [song-metadata.md](song-metadata.md).
-
 Every option encore has lives in one place the person can see and change: a settings modal in the player, and
 `encore config` on the command line. Single keys such as `N` (leveling) and `c` (captions) stay as shortcuts;
 they change the same settings.
@@ -57,7 +55,7 @@ modals: a framed box centered on the screen, in groups.
 
 - Environment variables win over the file when set (`ENCORE_LASTFM_KEY`, `ENCORE_CONTACT`), and the modal shows
   `(from ENCORE_LASTFM_KEY)` for such a row and doesn't edit it.
-- `settings.json` holds an API key once one is set, so encore writes it with mode `0600`.
+- `settings.json` may hold an API key, so encore always writes it with mode `0600`, under the library's lock.
 - The server re-reads `settings.json` when it uses a setting (a song starting, a background pass, an idle check)
   instead of caching it, so a change in the modal or the CLI reaches it without a restart or a protocol message.
 - The library folder, the socket and the log path stay environment-only (`ENCORE_LIBRARY`, `ENCORE_SOCKET`):
@@ -86,8 +84,8 @@ that thinks one should change says so.
 
 | Path | What it holds |
 |---|---|
-| `internal/library/settings.go` | The new keys, their defaults and accessors (`EnrichOn`, `IdleMinutes`, ...), the `0600` write, environment overrides |
-| `internal/tui/settings.go` | The modal: rows, groups, the explanation line, the text prompt |
+| `internal/library/settings.go` | The keys, their defaults and accessors (`EnrichOn`, `Idle`, `ContactValue`, `LastfmKeyValue`), the `0600` write, environment overrides |
+| `internal/tui/settings.go` | The modal: rows, groups, the explanation line, the text prompt; `VisualizerNames`, `ThemeNames` for the CLI |
 | `internal/cli/config.go` | `encore config` |
 | `internal/server/server.go` | Reads `level`, `enrich`, `idle_minutes` and the lookup keys at use |
 

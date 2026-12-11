@@ -26,7 +26,7 @@ func writeAudio(t *testing.T) string {
 func TestSaveAnalysisStoresTheGainAndOutline(t *testing.T) {
 	l := beforeEachSong(t)
 
-	if err := l.SaveAnalysis("a", -3.5, []byte{1, 2, 3}); err != nil {
+	if err := l.SaveAnalysis("a", -3.5, []byte{1, 2, 3}, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -53,7 +53,7 @@ func TestLyricsCacheKnowsFoundAndNotFound(t *testing.T) {
 func TestRenameForgetsLyricsAndDeleteRemovesEverySidecar(t *testing.T) {
 	l := beforeEachSong(t)
 	l.SaveNoLyrics("a")
-	l.SaveAnalysis("a", 0, []byte{9})
+	l.SaveAnalysis("a", 0, []byte{9}, nil)
 	track, _ := l.Get("a")
 
 	renamed, err := l.Rename(track, "ABBA", "Waterloo")

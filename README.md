@@ -45,11 +45,24 @@ claude   ● encore - play (playlist: "Deep Work")
 claude mcp add --scope user encore -- encore mcp
 ```
 
-From then on an agent has 25 tools over your music. It can read and change the library (`list_songs`,
-`add_song`, `import_files`, `rename_song`, `delete_song`), build playlists (`create_playlist`,
-`add_to_playlist` and the rest), and drive playback (`play`, `pause`, `next`, `enqueue`, `seek`,
-`set_volume`, `set_shuffle`, `now_playing`). Every result is JSON, so the agent works from facts rather
-than screen text.
+From then on an agent has 29 tools over your music. It can find songs by what they sound like and what
+they're for (`list_songs`), read and change the library (`add_song`, `import_files`, `rename_song`,
+`delete_song`), learn from you (`like_song`, `tag_songs`, `describe_song`), build playlists
+(`create_playlist`, `add_to_playlist` and the rest), and drive playback (`play`, `pause`, `next`,
+`enqueue`, `seek`, `set_volume`, `set_shuffle`, `now_playing`). Every result is JSON, so the agent works
+from facts rather than screen text.
+
+### How it picks the music
+
+Every song gets measured once: whether it has words, its tempo, energy, brightness, loudness range, key and
+how it starts. encore also records what you do with each song: full listens, skips in the first 30 seconds,
+likes, and whether you or the agent started it. The agent filters on all of it, so "something to focus to" is
+one call: instrumental, 60 to 115 BPM, even dynamics, nothing you skipped this week, songs tagged
+`deep-work` first. When you react ("love this", "not now"), it records that with a like or a tag, and the
+next pick for that kind of work is better.
+
+Genres and moods can come from MusicBrainz (and Last.fm, with your API key). That sends each song's artist,
+title and length out, so it stays off until you turn it on: `,` in the player, or `encore enrich --on`.
 
 Things to ask for:
 
@@ -117,6 +130,9 @@ Run `encore` to open the player. Press `?` to see every key.
 | `o` | Add the selected song to a playlist |
 | `a` `r` `d` | Add, rename, delete |
 | `v` | Waveform, spectrum, or no visualizer |
+| `f` / `F` | Like / dislike the selected song (a disliked song is one agents won't pick) |
+| `t` | Tag the selected song: `+focus -party` |
+| `,` | Settings: leveling, captions, visualizer, theme, online lookups, server idle time |
 | `c` | Synced lyrics on or off |
 | `N` | Loudness leveling on or off |
 | `T` | Pick a theme |
@@ -144,6 +160,10 @@ encore enqueue dai dai        # play it next
 encore status                 # ▶ Shakira - Dai Dai  1:12 / 3:43
 encore status --json          # never starts the server, safe to poll
 encore server status | stop
+encore list --tag focus --instrumental --bpm 70-110 --long
+encore tag danger zone +deploy-celebration
+encore like 3                   # or dislike, or like --off
+encore config                   # every setting; encore config enrich on
 ```
 
 The server exits on its own after 30 minutes with nothing playing and nobody connected. It logs to
@@ -169,10 +189,11 @@ In the player, `tab` opens the playlist picker, `o` adds the selected song to on
 | What | Where |
 |---|---|
 | Library | `~/Music/encore`, or `ENCORE_LIBRARY` |
-| Songs | `<id>.m4a` and `<id>.json` (title, artist, duration, loudness gain) |
+| Songs | `<id>.m4a` and `<id>.json` (title, artist, duration, gain, sound, genres, moods, tags, likes) |
 | Per-song extras | `<id>.outline` (seek bar shape), `<id>.lrc` (lyrics) |
 | Playlists | `playlists/<name>.json` |
-| Settings | `settings.json` (theme, volume, captions, leveling) |
+| Settings | `settings.json` (theme, volume, visualizer, captions, leveling, lookups, idle time) |
+| Listening history | `history.jsonl` and `stats.json` |
 | Server socket | `$TMPDIR/encore-<uid>.sock`, or `ENCORE_SOCKET` |
 
 The library uses the same layout as [leaf](https://github.com/DeepanshuMishraa/leaf), which encore
