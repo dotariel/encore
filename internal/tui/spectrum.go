@@ -1,12 +1,9 @@
 package tui
 
 import (
-	"fmt"
 	"math"
 	"math/cmplx"
 	"strings"
-
-	"github.com/charmbracelet/lipgloss"
 )
 
 const (
@@ -24,18 +21,12 @@ const (
 	peakFall = 0.025
 )
 
-var (
-	barLevels = []rune(" ▁▂▃▄▅▆▇█")
-	// barFrom and barTo are the gradient's ends, light gray on the left to mauve.
-	barFrom         = [3]float64{0xd6, 0xd6, 0xd6}
-	barTo           = [3]float64{0x9c, 0x88, 0xa8}
-	reflectionGrays = []string{"238", "236", "234"}
-)
+var barLevels = []rune(" ▁▂▃▄▅▆▇█")
 
 // spectrumBars draws each level in [0, 1] as a bar one cell wide with a gap after it,
-// low notes on the left. A cap marks each peak once it is a row above its bar, and the
-// bars' feet are mirrored, dimmer, below the baseline.
-func spectrumBars(levels, peaks []float64, rows int) []string {
+// low notes on the left, colored along the theme's gradient. A cap marks each peak once
+// it is a row above its bar, and the bars' feet are mirrored, dimmer, below the baseline.
+func spectrumBars(levels, peaks []float64, rows int, st styles) []string {
 	lines := make([]string, rows+reflectionRows)
 	for r := range lines {
 		var b strings.Builder
@@ -53,18 +44,18 @@ func spectrumBars(levels, peaks []float64, rows int) []string {
 				case k == 0 && eighths > 0:
 					cell = "▔"
 				}
-				b.WriteString(lipgloss.NewStyle().Foreground(lipgloss.Color(reflectionGrays[k])).Render(cell))
+				b.WriteString(st.reflection[k].Render(cell))
 				continue
 			}
 			fill := min(max(eighths-(rows-1-r)*8, 0), 8)
 			if r == rows-1 {
 				fill = max(fill, 1)
 			}
-			cell := string(barLevels[fill])
 			if fill == 0 && i < len(peaks) && capRow(peaks[i], rows) == r {
-				cell = "▁"
+				b.WriteString(st.peak.Render("▁"))
+				continue
 			}
-			b.WriteString(barStyleAt(i, len(levels)).Render(cell))
+			b.WriteString(st.bar(i, len(levels)).Render(string(barLevels[fill])))
 		}
 		lines[r] = b.String()
 	}
@@ -75,18 +66,6 @@ func spectrumBars(levels, peaks []float64, rows int) []string {
 func capRow(peak float64, rows int) int {
 	eighths := int(math.Round(peak * float64(rows*8)))
 	return rows - 1 - eighths/8
-}
-
-func barStyleAt(i, n int) lipgloss.Style {
-	t := 0.0
-	if n > 1 {
-		t = float64(i) / float64(n-1)
-	}
-	var c [3]int
-	for j := range c {
-		c[j] = int(barFrom[j] + (barTo[j]-barFrom[j])*t)
-	}
-	return lipgloss.NewStyle().Foreground(lipgloss.Color(fmt.Sprintf("#%02x%02x%02x", c[0], c[1], c[2])))
 }
 
 // fallPeaks holds each peak until its level passes it, letting it drop by peakFall a tick.

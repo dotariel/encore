@@ -81,7 +81,7 @@ func (l *Library) Load() ([]Track, error) {
 	var tracks []Track
 	for _, e := range entries {
 		name := e.Name()
-		if e.IsDir() || name == foundFile || filepath.Ext(name) != ".json" {
+		if e.IsDir() || name == foundFile || name == settingsFile || filepath.Ext(name) != ".json" {
 			continue
 		}
 		t, ok := l.read(strings.TrimSuffix(name, ".json"))

@@ -18,20 +18,10 @@ const (
 	maxBarsWidth   = 76
 )
 
-var (
-	brightStyle = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("15"))
-	textStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("252"))
-	dimStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("244"))
-	faintStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("240"))
-	lineStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("237"))
-	statusStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("11"))
-	waveStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("250"))
-)
-
 var helpLines = []string{
 	"enter play  space pause  ←/→ 5s  H/L 30s  +/- volume  n/p next/prev  s shuffle",
 	"/ filter  esc clear  a add  r rename  d delete  i import from leaf  R reload  q quit",
-	"tab playlists  o add to playlist  x remove from playlist  J/K move in playlist  v visualizer",
+	"tab playlists  o add to playlist  x remove from playlist  J/K move  v visualizer  T theme",
 }
 
 func FormatDuration(seconds float64) string {
@@ -45,10 +35,10 @@ func (m *Model) View() string {
 	left := m.leftPanel()
 	stage := m.stage()
 	lw := m.listWidth()
-	sep := lineStyle.Render("│")
+	sep := m.st.line.Render("│")
 	lines := make([]string, m.height)
 	for i := range lines {
-		lines[i] = left[i] + strings.Repeat(" ", max(lw-lipgloss.Width(left[i]), 0)) + sep + stage[i]
+		lines[i] = m.st.fill(left[i]+strings.Repeat(" ", max(lw-lipgloss.Width(left[i]), 0))+sep+stage[i], m.width)
 	}
 	return strings.Join(lines, "\n")
 }
@@ -64,13 +54,13 @@ func (m *Model) stageWidth() int {
 // leftPanel pads the list or the picker by a row above and keeps its keys on the last row.
 func (m *Model) leftPanel() []string {
 	body := m.list()
-	keys := keyHints([][2]string{{"enter", "play"}, {"/", "filter"}})
+	keys := m.keyHints([][2]string{{"enter", "play"}, {"/", "filter"}})
 	if len(m.fetching) > 0 {
-		keys = statusStyle.Render(fmt.Sprintf("finding %d…", len(m.fetching)))
+		keys = m.st.status.Render(fmt.Sprintf("finding %d…", len(m.fetching)))
 	}
 	if m.picker.open {
 		body = m.pickerView()
-		keys = keyHints([][2]string{{"enter", "choose"}, {"esc", "close"}})
+		keys = m.keyHints([][2]string{{"enter", "choose"}, {"esc", "close"}})
 	}
 	lines := append([]string{""}, strings.Split(body, "\n")...)
 	for len(lines) < m.height-1 {
@@ -79,10 +69,10 @@ func (m *Model) leftPanel() []string {
 	return append(lines[:max(m.height-1, 0)], "  "+keys)
 }
 
-func keyHints(pairs [][2]string) string {
+func (m *Model) keyHints(pairs [][2]string) string {
 	parts := make([]string, len(pairs))
 	for i, p := range pairs {
-		parts[i] = dimStyle.Render(p[0]) + " " + faintStyle.Render(p[1])
+		parts[i] = m.st.key.Render(p[0]) + " " + m.st.dim.Render(p[1])
 	}
 	return strings.Join(parts, "   ")
 }
@@ -97,7 +87,7 @@ func (m *Model) heading() string {
 		name += "  /" + m.filter
 	}
 	name = ansi.Truncate(name, max(w-len(count)-2, 4), "…")
-	return "  " + brightStyle.Render(name) + strings.Repeat(" ", max(w-lipgloss.Width(name)-len(count), 1)) + dimStyle.Render(count)
+	return "  " + m.st.bright.Render(name) + strings.Repeat(" ", max(w-lipgloss.Width(name)-len(count), 1)) + m.st.dim.Render(count)
 }
 
 // list shows each song on two lines: the title, then the artist and the length.
@@ -112,7 +102,7 @@ func (m *Model) list() string {
 			empty = "This playlist is empty. In All songs (tab), o adds a song to it."
 		}
 		for _, line := range strings.Split(lipgloss.NewStyle().Width(m.listWidth()-4).Render(empty), "\n") {
-			lines = append(lines, "  "+dimStyle.Render(line))
+			lines = append(lines, "  "+m.st.dim.Render(line))
 		}
 	}
 	end := min(m.offset+m.pageSize(), len(m.visible))
@@ -124,23 +114,23 @@ func (m *Model) list() string {
 
 func (m *Model) entry(i int, t library.Track) []string {
 	w := m.listWidth() - 4
-	title := t.Title
+	note := ""
 	if t.ID == m.playing.ID {
-		title = "♪ " + title
+		note = m.st.key.Render("♪ ")
 	}
 	length := FormatDuration(t.Duration)
 	artist := ansi.Truncate(t.Artist, max(w-len(length)-2, 4), "…")
 	gap := strings.Repeat(" ", max(w-lipgloss.Width(artist)-len(length), 1))
 	return []string{
-		m.edge(i == m.cursor) + brightStyle.Render(ansi.Truncate(title, w, "…")),
-		m.edge(i == m.cursor) + dimStyle.Render(artist+gap+length),
+		m.edge(i == m.cursor) + note + m.st.bright.Render(ansi.Truncate(t.Title, w-lipgloss.Width(note), "…")),
+		m.edge(i == m.cursor) + m.st.dim.Render(artist+gap+length),
 	}
 }
 
 // edge is the margin before a row, a bar when the row is the cursor's.
 func (m *Model) edge(cursor bool) string {
 	if cursor {
-		return brightStyle.Render("▎") + " "
+		return m.st.key.Render("▎") + " "
 	}
 	return "  "
 }
@@ -161,7 +151,7 @@ func (m *Model) stage() []string {
 	if m.showHelp {
 		block = append(block, "")
 		for _, line := range helpLines {
-			block = append(block, dimStyle.Render(line))
+			block = append(block, m.st.dim.Render(line))
 		}
 	}
 	lines := make([]string, h)
@@ -184,18 +174,18 @@ func center(line string, width int) string {
 
 func (m *Model) songLines() []string {
 	if m.playing.ID == "" || m.player.State() == player.Stopped {
-		return []string{dimStyle.Render("Nothing playing"), faintStyle.Render("enter plays the selected song")}
+		return []string{m.st.dim.Render("Nothing playing"), m.st.faint.Render("enter plays the selected song")}
 	}
-	return []string{brightStyle.Render(m.playing.Title), dimStyle.Render(m.playing.Artist)}
+	return []string{m.st.bright.Render(m.playing.Title), m.st.dim.Render(m.playing.Artist)}
 }
 
 func (m *Model) visualizer(width, rows int) []string {
 	if m.viz == vizSpectrum {
-		return spectrumBars(m.levels, m.peaks, rows)
+		return spectrumBars(m.levels, m.peaks, rows, m.st)
 	}
 	lines := waveform(m.player.Samples(waveSamples), width, rows)
 	for i, line := range lines {
-		lines[i] = waveStyle.Render(line)
+		lines[i] = m.st.accent.Render(line)
 	}
 	return lines
 }
@@ -211,9 +201,9 @@ func (m *Model) progress(width int) []string {
 	if dur > 0 {
 		filled = min(max(int(pos/dur*float64(width)), 0), width)
 	}
-	bar := brightStyle.Render(strings.Repeat("━", filled)) + lineStyle.Render(strings.Repeat("━", width-filled))
+	bar := m.st.accent.Render(strings.Repeat("━", filled)) + m.st.line.Render(strings.Repeat("━", width-filled))
 	elapsed, left := FormatDuration(pos), "-"+FormatDuration(max(dur-pos, 0))
-	times := brightStyle.Render(elapsed) + strings.Repeat(" ", max(width-len(elapsed)-len(left), 1)) + dimStyle.Render(left)
+	times := m.st.bright.Render(elapsed) + strings.Repeat(" ", max(width-len(elapsed)-len(left), 1)) + m.st.dim.Render(left)
 	return []string{bar, times}
 }
 
@@ -229,8 +219,8 @@ func (m *Model) transport() string {
 	if m.shuffle {
 		shuffle = "shuffle"
 	}
-	return faintStyle.Render(fmt.Sprintf("%-7s", vol)) + "      " + faintStyle.Render("«") + "      " +
-		brightStyle.Render(icon) + "      " + faintStyle.Render("»") + "      " + faintStyle.Render(shuffle)
+	return m.st.faint.Render(fmt.Sprintf("%-7s", vol)) + "      " + m.st.faint.Render("«") + "      " +
+		m.st.bright.Render(icon) + "      " + m.st.faint.Render("»") + "      " + m.st.faint.Render(shuffle)
 }
 
 // bottomLine is the prompt while typing, else the latest message, else the keys.
@@ -239,16 +229,16 @@ func (m *Model) bottomLine() string {
 		return m.input.View()
 	}
 	if m.status != "" {
-		return statusStyle.Render(m.status)
+		return m.st.status.Render(m.status)
 	}
-	return keyHints([][2]string{{"space", "play"}, {"←/→", "seek"}, {"n/p", "next"}, {"+/-", "volume"}, {"v", vizNames[m.viz]}, {"?", "keys"}})
+	return m.keyHints([][2]string{{"space", "play"}, {"←/→", "seek"}, {"n/p", "next"}, {"+/-", "volume"}, {"v", vizNames[m.viz]}, {"?", "keys"}})
 }
 
 func (m *Model) pickerView() string {
 	h := m.listHeight()
-	lines := []string{"  " + brightStyle.Render("Show which songs?"), ""}
+	lines := []string{"  " + m.st.bright.Render("Show which songs?"), ""}
 	if m.picker.purpose == pickAddTo {
-		lines[0] = "  " + brightStyle.Render(ansi.Truncate("Add "+m.selected().Title+" to", m.listWidth()-4, "…"))
+		lines[0] = "  " + m.st.bright.Render(ansi.Truncate("Add "+m.selected().Title+" to", m.listWidth()-4, "…"))
 	}
 	var rows []string
 	if m.picker.purpose == pickSource {
@@ -273,7 +263,7 @@ func (m *Model) pickerView() string {
 	}
 	start := max(m.picker.cursor-(h-3), 0)
 	for i := start; i < len(rows) && len(lines) < h; i++ {
-		lines = append(lines, m.edge(i == m.picker.cursor)+textStyle.Render(ansi.Truncate(rows[i], m.listWidth()-4, "…")))
+		lines = append(lines, m.edge(i == m.picker.cursor)+m.st.text.Render(ansi.Truncate(rows[i], m.listWidth()-4, "…")))
 	}
 	for len(lines) < h {
 		lines = append(lines, "")

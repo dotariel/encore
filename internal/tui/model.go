@@ -97,6 +97,8 @@ type Model struct {
 	levels   []float64
 	peaks    []float64
 	title    string
+	theme    theme
+	st       styles
 	viz      visualizer
 }
 
@@ -105,6 +107,7 @@ func New(lib, leaf *library.Library, p Player, f Fetcher) *Model {
 	input := textinput.New()
 	input.CharLimit = 500
 	m := &Model{lib: lib, leaf: leaf, player: p, fetcher: f, input: input, height: 24, width: 80}
+	m.useTheme(themeNamed(lib.Settings().Theme))
 	m.reload()
 	return m
 }
@@ -225,6 +228,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+func (m *Model) useTheme(t theme) {
+	m.theme, m.st = t, newStyles(t)
+}
+
 // listen measures the spectrum of what is playing for the next frame.
 func (m *Model) listen() {
 	if m.viz != vizSpectrum {
@@ -326,6 +333,12 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 		m.advance(-1)
 	case "s":
 		m.shuffle = !m.shuffle
+	case "T":
+		m.useTheme(m.theme.next())
+		m.status = "Theme: " + m.theme.name
+		if err := m.lib.SaveSettings(library.Settings{Theme: m.theme.name}); err != nil {
+			m.status += " (not saved: " + err.Error() + ")"
+		}
 	case "v":
 		m.viz = (m.viz + 1) % visualizer(len(vizNames))
 		m.status = "Visualizer: " + vizNames[m.viz]
