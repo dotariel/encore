@@ -94,6 +94,9 @@ type Model struct {
 	fetching []string
 	status   string
 	showHelp bool
+	levels   []float64
+	peaks    []float64
+	title    string
 	viz      visualizer
 }
 
@@ -173,16 +176,17 @@ func (m *Model) selected() library.Track {
 }
 
 func (m *Model) listHeight() int {
-	h := m.height - 2
-	if m.showHelp {
-		h -= len(helpLines)
-	}
-	return max(h, 1)
+	return max(m.height-2, 1)
+}
+
+// pageSize is how many songs the list shows: two lines each, under a heading.
+func (m *Model) pageSize() int {
+	return max((m.listHeight()-2)/2, 1)
 }
 
 func (m *Model) clamp() {
 	m.cursor = min(max(m.cursor, 0), max(len(m.visible)-1, 0))
-	h := m.listHeight()
+	h := m.pageSize()
 	if m.cursor < m.offset {
 		m.offset = m.cursor
 	}
@@ -200,7 +204,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.clamp()
 		return m, nil
 	case tickMsg:
-		return m, tick()
+		m.listen()
+		return m, tea.Batch(tick(), m.windowTitle())
 	case doneMsg:
 		m.advance(1)
 		return m, m.waitDone()
@@ -218,6 +223,29 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.key(msg)
 	}
 	return m, nil
+}
+
+// listen measures the spectrum of what is playing for the next frame.
+func (m *Model) listen() {
+	if m.viz != vizSpectrum {
+		return
+	}
+	bars := (min(min(m.stageWidth()-8, maxStageWidth), maxBarsWidth) + 1) / 2
+	m.levels = bandLevels(m.player.Samples(spectrumSamples), bars)
+	m.peaks = fallPeaks(m.peaks, m.levels)
+}
+
+// windowTitle names the playing song in the terminal's title bar when it changes.
+func (m *Model) windowTitle() tea.Cmd {
+	title := "tapedeck"
+	if m.playing.ID != "" && m.player.State() != player.Stopped {
+		title = "♪ " + m.playing.Title
+	}
+	if title == m.title {
+		return nil
+	}
+	m.title = title
+	return tea.SetWindowTitle(title)
 }
 
 func (m *Model) key(msg tea.KeyMsg) tea.Cmd {
@@ -271,9 +299,9 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 	case "G", "end":
 		m.cursor = len(m.visible) - 1
 	case "ctrl+d", "pgdown":
-		m.cursor += m.listHeight() / 2
+		m.cursor += m.pageSize() / 2
 	case "ctrl+u", "pgup":
-		m.cursor -= m.listHeight() / 2
+		m.cursor -= m.pageSize() / 2
 	case "enter":
 		if t := m.selected(); t.ID != "" {
 			m.report(m.play(t))
@@ -301,6 +329,7 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 	case "v":
 		m.viz = (m.viz + 1) % visualizer(len(vizNames))
 		m.status = "Visualizer: " + vizNames[m.viz]
+		m.listen()
 		m.clamp()
 	case "/":
 		m.mode = filtering

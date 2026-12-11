@@ -14,6 +14,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 )
 
 type fakePlayer struct {
@@ -156,7 +157,7 @@ func TestEnterPlaysTheSelectedSongAndShowsIt(t *testing.T) {
 		t.Errorf("played %v, want b.m4a", p.played)
 	}
 	view := m.View()
-	for _, want := range []string{"▶  Blondie — Call Me", "0:30 ", " 3:20", "vol 50%"} {
+	for _, want := range []string{"Call Me", "Blondie", "0:30", "-2:50", "vol 50%", "❚❚"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("view lacks %q:\n%s", want, view)
 		}
@@ -429,7 +430,7 @@ func TestEmptyLibraryExplainsHowToStart(t *testing.T) {
 
 	press(m, "enter", "d", "r")
 
-	if !strings.Contains(m.View(), "Press a to add one") || len(p.played) != 0 || m.mode != normal {
+	if view := ansi.Strip(m.View()); !strings.Contains(view, "No songs. Press a to") || !strings.Contains(view, "import") || len(p.played) != 0 || m.mode != normal {
 		t.Errorf("played %v mode %v; view:\n%s", p.played, m.mode, m.View())
 	}
 }
@@ -474,7 +475,7 @@ func TestEveryLineFitsANarrowWindow(t *testing.T) {
 			t.Errorf("line is %d wide: %q", w, line)
 		}
 	}
-	if !strings.Contains(view, "Abba — Waterloo") {
+	if !strings.Contains(view, "Waterloo") || !strings.Contains(view, "Abba") {
 		t.Errorf("view lacks the playing song:\n%s", view)
 	}
 }

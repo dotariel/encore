@@ -45,7 +45,7 @@ func TestTabShowsAPlaylistInItsOwnOrder(t *testing.T) {
 	if visibleIDs(m) != "c,a" || m.visible[0].N != 1 {
 		t.Errorf("visible %s", visibleIDs(m))
 	}
-	if view := m.View(); !strings.Contains(view, "Mix") || !strings.Contains(view, "1. Cher - Believe") {
+	if view := m.View(); !strings.Contains(view, "Mix") || !strings.Contains(view, "Believe") {
 		t.Errorf("view:\n%s", view)
 	}
 	pressTab(m)
@@ -77,7 +77,7 @@ func TestAddToAnExistingPlaylistAndRefuseADuplicate(t *testing.T) {
 	added := m.status
 	press(m, "o", "enter")
 
-	if !strings.Contains(picker, "Add Blondie - Call Me to:") || !strings.Contains(picker, "+ New playlist…") {
+	if !strings.Contains(picker, "Add Call Me to") || !strings.Contains(picker, "+ New playlist…") {
 		t.Errorf("picker:\n%s", picker)
 	}
 	mix, _ := m.lib.Playlist("mix")

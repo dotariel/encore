@@ -2,51 +2,63 @@ package tui
 
 import (
 	"math"
+	"strings"
 	"testing"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
-func TestSpectrumRaisesTheBarHoldingATone(t *testing.T) {
+func TestBandLevelsPeakInTheBandHoldingATone(t *testing.T) {
 	tone := make([]float64, spectrumSamples)
 	for i := range tone {
 		tone[i] = math.Sin(2 * math.Pi * 1000 * float64(i) / sampleRate)
 	}
 
-	got := spectrum(tone, 20, 4)
+	levels := bandLevels(tone, 10)
 
-	// Ten bars from 40Hz to 16kHz put 1kHz in the sixth, at column 10.
-	top, bottom := []rune(got[0]), []rune(got[3])
-	if top[10] == ' ' {
-		t.Errorf("1kHz bar does not reach the top:\n%s", join(got))
-	}
-	if top[0] != ' ' || bottom[0] != '▁' || top[18] != ' ' || bottom[18] != '▁' {
-		t.Errorf("bars far from 1kHz are raised:\n%s", join(got))
-	}
-	if bottom[1] != ' ' {
-		t.Errorf("no gap between bars:\n%s", join(got))
+	// Ten bands from 40Hz to 16kHz put 1kHz in the sixth.
+	if levels[5] < 0.9 || levels[0] > 0.1 || levels[9] > 0.1 {
+		t.Errorf("levels = %.2f, want the sixth near 1 and the ends near 0", levels)
 	}
 }
 
-func TestSpectrumOfSilenceIsABaseline(t *testing.T) {
-	testCases := []struct {
-		name    string
-		samples []float64
-	}{
-		{"nothing playing", nil},
-		{"silence", make([]float64, spectrumSamples)},
-	}
+func TestBandLevelsOfTooFewSamplesAreSilent(t *testing.T) {
+	levels := bandLevels(nil, 4)
 
-	for _, tc := range testCases {
-		got := spectrum(tc.samples, 5, 2)
-		if got[0] != "     " || got[1] != "▁ ▁ ▁" {
-			t.Errorf("%s: spectrum = %q", tc.name, got)
-		}
+	if len(levels) != 4 || levels[0] != 0 || levels[3] != 0 {
+		t.Errorf("levels = %v, want four zeros", levels)
 	}
 }
 
-func join(lines []string) string {
-	s := ""
-	for _, l := range lines {
-		s += l + "\n"
+func TestSpectrumBarsDrawLevelsCapsAndReflection(t *testing.T) {
+	got := spectrumBars([]float64{0, 0.5, 1}, []float64{0.5, 0.5, 1}, 2)
+
+	want := []string{
+		"▁ ▁ █",
+		"▁ █ █",
+		"  ▀ ▀",
+		"    ▀",
+		"     ",
 	}
-	return s
+	if strings.Join(stripAll(got), "|") != strings.Join(want, "|") {
+		t.Errorf("bars =\n%s\nwant\n%s", strings.Join(stripAll(got), "\n"), strings.Join(want, "\n"))
+	}
+}
+
+func TestPeaksHoldThenFall(t *testing.T) {
+	peaks := fallPeaks(nil, []float64{0.8, 0.2})
+
+	peaks = fallPeaks(peaks, []float64{0.1, 0.5})
+
+	if math.Abs(peaks[0]-(0.8-peakFall)) > 1e-9 || peaks[1] != 0.5 {
+		t.Errorf("peaks = %v, want %v and 0.5", peaks, 0.8-peakFall)
+	}
+}
+
+func stripAll(lines []string) []string {
+	out := make([]string, len(lines))
+	for i, l := range lines {
+		out[i] = ansi.Strip(l)
+	}
+	return out
 }

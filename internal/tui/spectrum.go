@@ -1,8 +1,12 @@
 package tui
 
 import (
+	"fmt"
 	"math"
 	"math/cmplx"
+	"strings"
+
+	"github.com/charmbracelet/lipgloss"
 )
 
 const (
@@ -14,29 +18,87 @@ const (
 	floorDB         = -60
 )
 
-var barLevels = []rune(" ▁▂▃▄▅▆▇█")
+const (
+	reflectionRows = 3
+	// peakFall is how far a peak cap drops each tick, a full height in about two seconds.
+	peakFall = 0.025
+)
 
-// spectrum draws the loudness of log-spaced frequency bands, low notes on the left,
-// as bars one cell wide with a gap between them. The bottom row always shows a sliver,
-// so silence is a baseline.
-func spectrum(samples []float64, width, rows int) []string {
-	levels := bandLevels(samples, (width+1)/2)
-	lines := make([]string, rows)
-	for r := range rows {
-		line := make([]rune, width)
-		for x := range line {
-			line[x] = ' '
-		}
+var (
+	barLevels = []rune(" ▁▂▃▄▅▆▇█")
+	// barFrom and barTo are the gradient's ends, light gray on the left to mauve.
+	barFrom         = [3]float64{0xd6, 0xd6, 0xd6}
+	barTo           = [3]float64{0x9c, 0x88, 0xa8}
+	reflectionGrays = []string{"238", "236", "234"}
+)
+
+// spectrumBars draws each level in [0, 1] as a bar one cell wide with a gap after it,
+// low notes on the left. A cap marks each peak once it is a row above its bar, and the
+// bars' feet are mirrored, dimmer, below the baseline.
+func spectrumBars(levels, peaks []float64, rows int) []string {
+	lines := make([]string, rows+reflectionRows)
+	for r := range lines {
+		var b strings.Builder
 		for i, level := range levels {
-			fill := int(math.Round(level*float64(rows*8))) - (rows-1-r)*8
+			if i > 0 {
+				b.WriteByte(' ')
+			}
+			eighths := int(math.Round(level * float64(rows*8)))
+			if r >= rows {
+				k := r - rows
+				cell := " "
+				switch {
+				case eighths >= (k+1)*8 || (k == 0 && eighths >= 4):
+					cell = "▀"
+				case k == 0 && eighths > 0:
+					cell = "▔"
+				}
+				b.WriteString(lipgloss.NewStyle().Foreground(lipgloss.Color(reflectionGrays[k])).Render(cell))
+				continue
+			}
+			fill := min(max(eighths-(rows-1-r)*8, 0), 8)
 			if r == rows-1 {
 				fill = max(fill, 1)
 			}
-			line[2*i] = barLevels[min(max(fill, 0), 8)]
+			cell := string(barLevels[fill])
+			if fill == 0 && i < len(peaks) && capRow(peaks[i], rows) == r {
+				cell = "▁"
+			}
+			b.WriteString(barStyleAt(i, len(levels)).Render(cell))
 		}
-		lines[r] = string(line)
+		lines[r] = b.String()
 	}
 	return lines
+}
+
+// capRow is the row just above a peak, where its cap sits.
+func capRow(peak float64, rows int) int {
+	eighths := int(math.Round(peak * float64(rows*8)))
+	return rows - 1 - eighths/8
+}
+
+func barStyleAt(i, n int) lipgloss.Style {
+	t := 0.0
+	if n > 1 {
+		t = float64(i) / float64(n-1)
+	}
+	var c [3]int
+	for j := range c {
+		c[j] = int(barFrom[j] + (barTo[j]-barFrom[j])*t)
+	}
+	return lipgloss.NewStyle().Foreground(lipgloss.Color(fmt.Sprintf("#%02x%02x%02x", c[0], c[1], c[2])))
+}
+
+// fallPeaks holds each peak until its level passes it, letting it drop by peakFall a tick.
+func fallPeaks(peaks, levels []float64) []float64 {
+	next := make([]float64, len(levels))
+	for i, level := range levels {
+		next[i] = level
+		if i < len(peaks) {
+			next[i] = max(level, peaks[i]-peakFall)
+		}
+	}
+	return next
 }
 
 // bandLevels returns each band's loudest bin in [0, 1], from floorDB to full scale.
