@@ -1,14 +1,8 @@
-# Playback server (design spec)
+# Playback server
 
-Status: design, not built. When it lands, this content moves into a durable spec of the same name and the
-open questions and rejected options come out.
-
-## Problem
-
-Playback lives inside the TUI. Quitting it, closing the terminal or losing an SSH session stops the music,
-and nothing else (a hotkey, a status bar, an agent through [MCP](mcp.md)) can see or control what is
-playing. Moving playback into a background server, the way MOC does it, makes the TUI one client among
-several, and the music keeps going when every client is gone.
+Playback runs in a background server, the way MOC does it. The TUI, the command line and the
+[MCP server](mcp.md) are its clients, and the music keeps going when every client is gone: quitting the
+TUI, closing the terminal or losing an SSH session does not stop it.
 
 ## Shape
 
@@ -28,30 +22,23 @@ tapedeck mcp ────┘                       │
   keeps its own copy of the library for the list, as it does today.
 - **Quitting the TUI** with `q` detaches: the music keeps playing. `Q` stops the music and the server.
 
-### What moves out of `internal/tui`
-
-| Today, in the TUI | After |
-|---|---|
-| `m.player` (`player.Player`) | The server's. The TUI holds a client instead. |
-| The advance on `doneMsg` through `m.visible`, shuffle without repeats, `m.playing` | `internal/server/queue.go`. |
-| `m.player.Samples` for the visualizer | The `frame` reply's samples. The spectrum levels stay computed in the TUI. |
-| Playback keys (`enter`, `space`, `←/→`, `H/L`, `n/p`, `+/-`, `s`) | Requests to the server. |
-
-### New code
+### Code
 
 | Path | What it holds |
 |---|---|
-| `internal/server/server.go` | The listener, one goroutine per connection, the request dispatch, idle exit. |
+| `internal/server/server.go` | The listener, one goroutine per connection, the request dispatch, following the player to the next song, failure counting, idle exit. |
 | `internal/server/queue.go` | The queue: source, order, current, shuffle, advance. Pure, no I/O, unit-tested on its own. |
 | `internal/client/client.go` | `Dial` (starting the server if none answers), typed calls for each command, the socket path. Used by the TUI, the CLI and `tapedeck mcp`. |
-| `internal/protocol/protocol.go` | The request, reply and state types both sides marshal. |
-| `internal/cli/cli.go` | `server`, `server stop`, `server status`, and the playback commands below. |
+| `internal/protocol/protocol.go` | The request, reply and state types both sides marshal, the socket path, sample encoding, and `ParseTime` (`90` or `1:30`). |
+| `internal/cli/server.go` | `server`, `server stop`, `server status`, `mcp`, the playback commands below, the build `Version`, and the log file. |
+| `internal/tui/model.go` | The TUI's `Server` interface (the client), `request`, `frame`, and following the state. |
 | `internal/library/settings.go` | `Settings` gains `Volume`; `UpdateSettings(func(*Settings))` replaces whole-file saves. |
 
 ## Lifecycle
 
-- **Socket:** `$XDG_RUNTIME_DIR/tapedeck.sock`, else `os.TempDir()/tapedeck-<uid>.sock`, mode `0600`. On
-  macOS `os.TempDir()` is the per-user `$TMPDIR`, so the path is private already.
+- **Socket:** `TAPEDECK_SOCKET` when set, else `$XDG_RUNTIME_DIR/tapedeck.sock`, else
+  `os.TempDir()/tapedeck-<uid>.sock`, mode `0600`. On macOS `os.TempDir()` is the per-user `$TMPDIR`, so the
+  path is private already. macOS caps socket paths at 104 bytes, which is why tests put theirs under `/tmp`.
 - **Starting:** a client that cannot connect starts `tapedeck server` as a detached child
   (`SysProcAttr.Setsid`, stdin from `/dev/null`, stdout and stderr to the log) using `os.Executable()`,
   then retries the connection every 50ms for up to 3 seconds. Two clients starting it at once is safe:
@@ -60,7 +47,8 @@ tapedeck mcp ────┘                       │
 - **One server:** a live socket means a server is running; `tapedeck server` exits 0 with
   `already running`.
 - **Stopping:** `quit` from `Q` in the TUI or `tapedeck server stop`. The server stops the player,
-  closes every connection, removes the socket and exits 0. `SIGTERM` and `SIGINT` do the same.
+  closes every connection, removes the socket and exits 0. `SIGTERM`, `SIGINT` and `SIGHUP` do the same.
+  `Serve` returns only after that cleanup, so the process never exits with the socket left behind.
 - **Idle exit:** a server that has been stopped (nothing playing or paused) with no client connected
   for 30 minutes exits, so a forgotten server does not hold the audio device forever, while reopening
   the TUI soon after needs no new start. A paused song keeps it alive.
@@ -69,9 +57,9 @@ tapedeck mcp ────┘                       │
 - **Volume:** the server starts at the `volume` saved in `settings.json` (100% when none is), and saves it
   on every change. The TUI writes `theme` to the same file, so each writer reads the file, changes only
   its own key and writes it back (`library.UpdateSettings`); neither drops the other's.
-- **Version:** the `hello` reply carries the binary's build version. A client whose version differs
-  says so (`server is from an older tapedeck; Q restarts it`) rather than guessing at a changed
-  protocol. `make install` does not restart a running server.
+- **Version:** the `hello` reply carries the binary's build version (the VCS revision, `+dirty` when built
+  from uncommitted changes). The TUI, finding a server from another build, says so in its status line
+  (`Q stops it, and it restarts on the next key`). `make install` does not restart a running server.
 
 ## Protocol
 
@@ -107,14 +95,14 @@ adds shows up in an open TUI.
 | `state` | | Nothing. |
 | `frame` | `samples` | The state, plus the last `samples` mono samples heard (at most 4096), as base64 little-endian int16. The TUI calls it every tick for the visualizer. |
 | `play` | `id`, `source?`, `filter?` | Builds the queue from `source` (a playlist name, or All songs when absent) narrowed by `filter` (the TUI's `/` text, matched as `library.Find` does), and plays `id` from it. `id` must be in that queue. |
-| `play_list` | `source` | Plays a playlist from its first song (its first song in shuffle order when shuffle is on). |
-| `pause`, `resume`, `toggle` | | |
+| `play_list` | `source` | Plays a playlist from its first song (a random one when shuffle is on). |
+| `pause`, `resume`, `toggle` | | `resume` (and `toggle` when stopped) restarts the queue's song, or with no queue yet plays All songs from the top, so a hotkey bound to `toggle` starts music from nothing. |
 | `next`, `previous` | | Moves through the queue, wrapping at both ends, as `n`/`p` do now. |
 | `seek` | `to` or `by` (seconds) | Clamped to the song, as `Player.Seek` does now. |
 | `volume` | `to` or `by` (0 to 1) | Clamped. Kept across songs, and saved to `settings.json` so the next server starts at it. |
 | `shuffle` | `on` | |
 | `stop` | | Stops playing; the queue stays. |
-| `reload` | | Re-reads the queue's source from disk: deleted songs leave the queue (the current one stops and the next plays), renamed ones update, new ones join a filtered or playlist queue that now includes them. Bumps `library`. |
+| `reload` | `source?` | Re-reads the queue's source from disk: deleted songs leave the queue (the current one stops and the next plays), renamed ones update, new ones join a filtered or playlist queue that now includes them. A deleted playlist leaves the queue in All songs, still playing. `source` renames the queue's playlist first, sent by a client that just renamed it. Bumps `library`. |
 | `quit` | | Stops and exits. Replies before it goes. |
 
 ### The queue
@@ -125,9 +113,11 @@ adds shows up in an open TUI.
 - Shuffle picks the next song at random from the queue without repeating the current one, as now.
   `previous` with shuffle on goes back through the songs actually played (a history of up to 100).
 - A song ending plays the next one in the queue; the last one wraps to the first.
-- A song whose file cannot be decoded is logged and skipped. Three failures in a row stop playback
-  with the error in the state (`"error"` on the state object) so it does not spin through a broken
-  library.
+- A song that fails to start, or ends within a second of starting (what ffmpeg does with a file it
+  cannot decode), is logged and skipped, with the reason in the state's `error`. Three failures in a
+  row stop playback with `stopped after 3 songs failed in a row` in `error`, so a broken library does
+  not spin. A song that plays past its first second, or any client command other than `hello`,
+  `state` and `frame`, starts the count over.
 
 ### Errors
 
@@ -135,7 +125,8 @@ adds shows up in an open TUI.
 |---|---|
 | Unknown `cmd`, bad JSON | `{"ok": false, "error": "unknown command \"x\""}`; the connection stays open. |
 | `play` with an ID not in the queue it would build | `{"ok": false, "error": "<id> is not in Party"}` |
-| No such playlist | `{"ok": false, "error": "no playlist named \"x\""}` |
+| No such playlist | `{"ok": false, "error": "\"x\": no playlist by that name"}` |
+| `hello` from a client with another library | `{"ok": false, "error": "the server plays from <dir>, not <dir>; stop it with tapedeck server stop"}` |
 | Audio device fails to open at start | The server logs it and exits 1; the client reports `could not start the server: see <log path>`. |
 
 ## Clients
@@ -147,19 +138,24 @@ adds shows up in an open TUI.
   `Volume()` in the view.
 - Opening the TUI while music plays shows the queue's source and filter on the left, with the cursor
   on the playing song, so the list is what plays next. The song is on the stage.
-- When the server goes away (it was stopped elsewhere, or crashed), the stage says `server stopped` and
-  the next playback key starts a new one.
+- `frame` never starts a server. When the server goes away (it was stopped elsewhere, or crashed), the
+  stage says `Server stopped` and the next playback key starts a new one.
+- After changing the library (add, rename, delete, import, any playlist edit) it sends `reload`, and it
+  re-reads its own list whenever the state's `library` count moves, so changes made elsewhere show up.
 - `q` detaches. `Q` sends `quit`, then exits. The keys modal gains `Q  stop music and quit`.
 
 ### Command line
 
 | Command | Does |
 |---|---|
-| `tapedeck pause`, `resume`, `toggle`, `next`, `prev`, `stop` | The command, then exits 0. Starts the server only for `resume` and `toggle`; the rest print `nothing playing` when no server answers. |
+| `tapedeck pause`, `resume`, `toggle`, `next`, `prev`, `stop` | The command, printing the state after it, then exits 0. Starts the server only for `resume` and `toggle`; the rest print `Nothing playing.` when no server answers. |
 | `tapedeck status [--json]` | `▶ Artist - Title  1:12 / 3:32`, or the state JSON. Never starts the server: with none, it prints `stopped` and exits 0, which suits a status bar polling it. |
 | `tapedeck volume <+n\|-n\|n>` | Percent. |
-| `tapedeck seek <+s\|-s\|m:ss>` | |
-| `tapedeck server stop`, `tapedeck server status` | Stop it; or print its PID, version, uptime and socket path. |
+| `tapedeck seek <+s\|-s\|m:ss\|s>` | Signed moves by seconds; unsigned is a place in the song. |
+| `tapedeck server stop`, `tapedeck server status` | Stop it; or print its PID, version, start time, socket and log path. Both print `No server running.` when none answers. |
+
+`add`, `delete`, `rename`, `import` and the playlist edits send `reload` to a running server once they
+succeed.
 
 `tapedeck play <song>` and `tapedeck playlist play <name>` keep opening the TUI, now by asking the
 server to play first and then attaching.
@@ -170,18 +166,19 @@ server to play first and then attaching.
 
 ## Testing
 
-- `internal/server/queue.go`: build from a source and filter, next and previous with wrap, shuffle
-  never repeats, history for `previous`, `reload` dropping the current song.
-- `internal/server`: a real server on a socket in `t.TempDir()` with the fake sink and decoder the
-  player tests already use; each command round-trips; two connections see the same state; idle exit
-  with a short timeout; a stale socket file is replaced; a second server exits with `already running`.
-- `internal/client`: starting the server is covered by swapping the start function, as `runTUI` is
-  swapped in the CLI tests, so no test forks a real process.
-- `internal/tui`: the model against a fake client that records requests and returns scripted states,
-  replacing `fakePlayer`. The existing key tests become "this key sends that request".
-- One end-to-end test builds the binary, runs `tapedeck server` with `TAPEDECK_LIBRARY` and the socket
-  in a temp dir and a fake decoder (`TAPEDECK_FAKE_AUDIO=1`, test builds only), and drives it with
-  `tapedeck next` and `tapedeck status --json`.
+- `internal/server/queue_test.go`: next and previous with wrap, shuffle never repeats, history for
+  `previous`, `replace` keeping or moving past the current song.
+- `internal/server/server_test.go`: every command against a fake player and a temp library; songs
+  following each other; skipping and the failure limit; reload after delete, rename and playlist
+  changes; two connections over a real socket; stale and running sockets; quit; idle exit and a paused
+  server staying up.
+- `internal/client`: against a scripted fake server on a socket, with `Start` swapped so no test forks a
+  process: hello once per connection, starting and waiting, refused requests, a timeout and the redial
+  after it.
+- `internal/tui`: the model against a real `server.Server` with a fake player, called in process, so the
+  key tests check what actually plays.
+- `internal/cli`: the playback commands against a real server on a socket under `/tmp`, with no server,
+  and with `newClient` swapped so nothing starts one.
 
 ## Out of scope
 
@@ -190,16 +187,3 @@ server to play first and then attaching.
 - Persisting the queue and position across server restarts. A restarted server starts stopped.
 - More than one user or more than one library per server. `TAPEDECK_LIBRARY` is read by the server at
   start; a client with a different value is told so in `hello` and refused.
-
-## Options rejected
-
-- **Keep playback in the TUI and add a control socket to it.** The first draft of the MCP spec did
-  this. Agents and hotkeys could only reach an open TUI, and music still stopped when it closed.
-- **The server owns the library too, and clients ask it for songs.** Every client would need a
-  protocol call for what is a file read today, and the CLI's `list`, `add` and `rename` would stop
-  working without a server. Files plus `reload` keep the library usable on its own.
-- **Push updates over a subscription instead of polling `frame`.** The TUI already redraws every 50ms
-  and needs fresh samples each time, so a request per tick is the same traffic with no extra state.
-  A status bar polls `status` once a second.
-- **A launchd agent.** Starting on demand from the first client needs no install step and works the
-  same on Linux.

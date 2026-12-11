@@ -1,15 +1,8 @@
-# MCP server (design spec)
+# MCP server
 
-Status: design, not built. Depends on the [playback server](server.md), which is built first. When it lands, this content moves into a durable spec of the same name and the
-open questions and rejected options come out.
-
-## Problem
-
-tapedeck's library and player are only reachable by a person at the keyboard. An agent such as Claude Code
-can run `tapedeck list` and `tapedeck add` as shell commands, but it gets text to parse, and it cannot
-see what is playing, start a song or a playlist, or skip one. An MCP server gives an
-agent the same reach as the keyboard: "play something like Daft Punk", "make a playlist of everything I
-added this week", "what is this song".
+`tapedeck mcp` gives an agent such as Claude Code the same reach as the keyboard: list and change the
+library, and see and control what plays ("play something like Daft Punk", "make a playlist of everything
+I added this week", "what is this song"). It answers in JSON, not text to parse.
 
 ## Shape
 
@@ -33,31 +26,33 @@ Claude Code ──stdio (MCP)──► tapedeck mcp ──files──► ~/Music
 
 | Path | What it holds |
 |---|---|
-| `internal/mcp/server.go` | Tool registration and handlers, on `github.com/modelcontextprotocol/go-sdk`. |
-| `internal/cli/cli.go` | The `mcp` subcommand. |
+| `internal/mcp/server.go` | `NewServer`: tool registration and handlers, on `github.com/modelcontextprotocol/go-sdk`. |
+| `internal/cli/server.go` | The `mcp` subcommand, serving on stdio. |
 
 It builds on `internal/client` and `internal/protocol` from the server spec.
 
 ## Tools
 
 Songs are named the way the CLI names them: a list number, a YouTube ID, or text matched against
-"Artist - Title" (`library.One`). Text that matches more than one song is an error that lists the
-matches, so the agent can ask or narrow it. Every result is JSON in the tool's text content.
+"Artist - Title" (`library.One`). Text that matches more than one song is a tool error that lists up to
+10 of them as `n. Artist - Title`, so the agent can ask or narrow it. Every result is JSON, in the
+tool's structured content and as text. Tools that only read are annotated `readOnlyHint`; `add_song` is
+`openWorldHint`.
 
 ### Library (no TUI needed)
 
 | Tool | Input | Result | Notes |
 |---|---|---|---|
-| `list_songs` | `query?` | `[{n, id, artist, title, duration}]` | `query` filters like `tapedeck list text`. |
-| `add_song` | `request` (words or a link) | the saved song | Runs yt-dlp and returns once the file is saved, so `play` can follow straight away and a failure is this tool's error. Can take a minute; sends MCP progress notifications while it runs, and honors cancellation through the request context. |
+| `list_songs` | `query?` | `{songs: [{n, id, artist, title, duration}]}` | `query` filters like `tapedeck list text`. |
+| `add_song` | `request` (words or a link) | the saved song | Runs yt-dlp and returns once the file is saved, so `play` can follow straight away and a failure is this tool's error. Can take a minute; when the call carries a progress token it sends a progress notification every 5 seconds, and it honors cancellation through the request context. |
 | `rename_song` | `song`, `artist`, `title` | the renamed song | |
 | `delete_song` | `song` | `{deleted}` | Annotated `destructiveHint`. Also removes it from every playlist, as `library.Delete` does. |
-| `list_playlists` | | `[{name, songs}]` | |
+| `list_playlists` | | `{playlists: [{name, songs}]}` | |
 | `show_playlist` | `name` | `{name, songs: [...]}` in play order | Songs whose files are gone are skipped, as on screen. |
 | `create_playlist` | `name`, `songs?` | the playlist | Names are unique ignoring case. |
 | `add_to_playlist` | `name`, `song` | the playlist | A song already in it is not added twice. |
 | `remove_from_playlist` | `name`, `song` | the playlist | |
-| `rename_playlist` | `name`, `new_name` | the playlist | |
+| `rename_playlist` | `name`, `new_name` | the playlist | When it is the playlist playing, the server's queue follows the new name. |
 | `delete_playlist` | `name` | `{deleted}` | Annotated `destructiveHint`. Deletes the list, not the songs. |
 | `import_from_leaf` | | `{copied, skipped}` | Same as `tapedeck import`. |
 
@@ -86,7 +81,7 @@ agent can start music from nothing; Claude Code asks before each call unless the
 | No match | Tool error `no song matches "<text>"`. |
 | yt-dlp or ffmpeg missing | Tool error with the `brew install yt-dlp ffmpeg` hint from `fetch.CheckTools`. |
 | Server could not start (playback tools) | Tool error `could not start the server: see <log path>`. |
-| Server error (for example, no such playlist) | Tool error with the server's `error` text. |
+| A playback request the server refuses | Tool error with the server's text, for example `"x": no playlist by that name`. |
 | Server reply takes over 2 seconds | Tool error `the tapedeck server did not answer`. |
 
 ## Concurrency
@@ -99,11 +94,11 @@ with the same file, which is harmless.
 
 ## Testing
 
-- `internal/mcp`: library handlers against a temp library and a fake fetcher (the `Fetcher` interface the
-  TUI already uses); playback handlers against the fake client the TUI tests use, checking each tool
-  sends the right request and resolves song text to an ID first.
-- One end-to-end test runs `tapedeck mcp` over stdio with the SDK's client, lists the tools and calls
-  `list_songs`.
+- `internal/mcp/server_test.go`: an SDK client over in-memory transports, against a temp library, a fake
+  fetcher and a fake player that records requests: the tool list and annotations, filtering, ambiguous
+  references, `add_song` telling the server, playlist order, `play` resolving songs and playlists and
+  starting the server, seek, volume and shuffle requests, `now_playing` with no server, and a rename
+  of the playing playlist.
 
 ## Out of scope
 
@@ -112,14 +107,3 @@ with the same file, which is harmless.
 - Resources and prompts. Tools cover the use cases; `list_songs` is cheap enough that a resource adds
   nothing yet.
 - Lyrics, recommendations or search outside YouTube Music.
-
-## Options rejected
-
-- **`tapedeck mcp` plays audio itself.** It would need its own player and queue, and with the TUI also
-  open the two would play over each other. One process, the server, owns the audio device.
-- **A control socket in the TUI, with no server.** The first draft. Playback tools only worked while the
-  TUI was open, and music stopped when it closed. The server replaces it.
-- **Agents drive the CLI through a shell tool.** Works today for library changes, but gives no playback
-  control, and every call pays for parsing text output instead of getting JSON.
-- **Control through a command file in the library directory.** Slower, needs cleanup on crash, and has
-  no reply channel for `now_playing`.

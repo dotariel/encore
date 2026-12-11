@@ -9,6 +9,8 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 )
 
 const (
@@ -127,4 +129,18 @@ func DecodeSamples(encoded string) []float64 {
 		out[i] = float64(int16(binary.LittleEndian.Uint16(buf[2*i:]))) / 32767
 	}
 	return out
+}
+
+// ParseTime reads a place in a song: seconds ("90") or minutes and seconds ("1:30").
+func ParseTime(text string) (float64, error) {
+	minutes, seconds, found := strings.Cut(strings.TrimSpace(text), ":")
+	if !found {
+		minutes, seconds = "0", minutes
+	}
+	m, errM := strconv.Atoi(minutes)
+	s, errS := strconv.ParseFloat(seconds, 64)
+	if errM != nil || errS != nil || m < 0 || s < 0 {
+		return 0, fmt.Errorf("%q is not a time like 90 or 1:30", text)
+	}
+	return float64(m*60) + s, nil
 }

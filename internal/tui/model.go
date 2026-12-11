@@ -387,7 +387,7 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 		m.cursor -= m.pageSize() / 2
 	case "enter":
 		if t := m.selected(); t.ID != "" {
-			m.report(m.play(t))
+			m.play(t)
 		}
 	case " ":
 		m.request(protocol.Request{Cmd: protocol.Toggle}, true)
@@ -604,11 +604,5 @@ func (m *Model) play(t library.Track) error {
 func (m *Model) seek(by float64) {
 	if m.playingID() != "" {
 		m.request(protocol.Request{Cmd: protocol.Seek, By: protocol.Float(by)}, true)
-	}
-}
-
-func (m *Model) report(err error) {
-	if err != nil {
-		m.status = err.Error()
 	}
 }

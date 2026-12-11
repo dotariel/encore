@@ -49,6 +49,9 @@ Playback (the music plays in a background server; q in the player leaves it play
   tapedeck seek <+15|-15|1:30>
   tapedeck server stop | status
 
+Agents:
+  tapedeck mcp                      an MCP server on stdio: claude mcp add tapedeck -- tapedeck mcp
+
 The library is ~/Music/tapedeck (TAPEDECK_LIBRARY). leaf's cache, read by import,
 is ~/Library/Caches/leaf/audio (LEAF_AUDIO_DIR).`
 
@@ -156,6 +159,8 @@ func Run(args []string, stdio IO) int {
 		return 0
 	case "server":
 		return runServer(lib, rest, stdio)
+	case "mcp":
+		return fail(stdio, serveMCP(lib, leaf))
 	case "status":
 		return status(lib, len(rest) > 0 && rest[0] == "--json", stdio)
 	case "volume", "vol":

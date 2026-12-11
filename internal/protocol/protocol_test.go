@@ -40,3 +40,24 @@ func TestSocketPathPrefersTheOverrideThenTheRuntimeDir(t *testing.T) {
 		t.Errorf("override %q runtime %q", override, runtime)
 	}
 }
+
+func TestParseTimeReadsSecondsOrMinutesAndSeconds(t *testing.T) {
+	testCases := []struct {
+		text string
+		want float64
+		bad  bool
+	}{
+		{"90", 90, false},
+		{"1:30", 90, false},
+		{"0:02.5", 2.5, false},
+		{"1:xx", 0, true},
+		{"-5", 0, true},
+	}
+
+	for _, tc := range testCases {
+		got, err := ParseTime(tc.text)
+		if got != tc.want || (err != nil) != tc.bad {
+			t.Errorf("ParseTime(%q) = %v, %v", tc.text, got, err)
+		}
+	}
+}

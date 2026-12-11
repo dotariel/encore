@@ -1,0 +1,248 @@
+package mcp
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"tapedeck/internal/client"
+	"tapedeck/internal/library"
+	"tapedeck/internal/protocol"
+
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+type fakeFetcher struct {
+	FetchFunc func(ctx context.Context, input string) (library.Track, error)
+}
+
+func (f fakeFetcher) Fetch(ctx context.Context, input string) (library.Track, error) {
+	return f.FetchFunc(ctx, input)
+}
+
+// fakePlayer records requests and answers with a playing state, or with DoFunc when set.
+type fakePlayer struct {
+	DoFunc   func(req protocol.Request, start bool) (protocol.Reply, error)
+	requests []protocol.Request
+	starts   []bool
+}
+
+func (f *fakePlayer) Do(req protocol.Request, start bool) (protocol.Reply, error) {
+	f.requests = append(f.requests, req)
+	f.starts = append(f.starts, start)
+	if f.DoFunc != nil {
+		return f.DoFunc(req, start)
+	}
+	return protocol.Reply{OK: true, State: &protocol.State{State: protocol.Playing}}, nil
+}
+
+func (f *fakePlayer) cmds() string {
+	var out []string
+	for _, r := range f.requests {
+		out = append(out, r.Cmd)
+	}
+	return strings.Join(out, ",")
+}
+
+func writeTrack(t *testing.T, dir, id, artist, title string) {
+	meta, _ := json.Marshal(library.Track{ID: id, Artist: artist, Title: title, Duration: 200})
+	if err := os.WriteFile(filepath.Join(dir, id+".json"), meta, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, id+".m4a"), []byte("a"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// beforeEach connects an MCP client to a server over a library of three songs, sorted
+// 1 Abba, 2 Blondie, 3 Blur.
+func beforeEach(t *testing.T) (*sdk.ClientSession, *fakePlayer, *fakeFetcher, *library.Library) {
+	lib, leaf := library.NewLibrary(t.TempDir()), library.NewLibrary(t.TempDir())
+	writeTrack(t, lib.Dir, "aaaaaaaaaaa", "Abba", "Waterloo")
+	writeTrack(t, lib.Dir, "bbbbbbbbbbb", "Blondie", "Call Me")
+	writeTrack(t, lib.Dir, "ccccccccccc", "Blur", "Song 2")
+	p := &fakePlayer{}
+	f := &fakeFetcher{FetchFunc: func(context.Context, string) (library.Track, error) {
+		return library.Track{}, errors.New("unexpected fetch")
+	}}
+	ctx := context.Background()
+	serverEnd, clientEnd := sdk.NewInMemoryTransports()
+	if _, err := NewServer(lib, leaf, f, p, "test").Connect(ctx, serverEnd, nil); err != nil {
+		t.Fatal(err)
+	}
+	session, err := sdk.NewClient(&sdk.Implementation{Name: "test"}, nil).Connect(ctx, clientEnd, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { session.Close() })
+	return session, p, f, lib
+}
+
+// call runs a tool and returns its text and whether it was an error.
+func call(t *testing.T, s *sdk.ClientSession, name string, args map[string]any) (string, bool) {
+	t.Helper()
+	res, err := s.CallTool(context.Background(), &sdk.CallToolParams{Name: name, Arguments: args})
+	if err != nil {
+		t.Fatalf("%s: %v", name, err)
+	}
+	var text []string
+	for _, c := range res.Content {
+		if tc, ok := c.(*sdk.TextContent); ok {
+			text = append(text, tc.Text)
+		}
+	}
+	return strings.Join(text, "\n"), res.IsError
+}
+
+func TestEveryToolIsListedAndDeletesAreMarkedDestructive(t *testing.T) {
+	s, _, _, _ := beforeEach(t)
+
+	res, err := s.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var names, destructive []string
+	for _, tool := range res.Tools {
+		names = append(names, tool.Name)
+		if tool.Annotations != nil && tool.Annotations.DestructiveHint != nil && *tool.Annotations.DestructiveHint {
+			destructive = append(destructive, tool.Name)
+		}
+	}
+	slices.Sort(names)
+	slices.Sort(destructive)
+	want := "add_song,add_to_playlist,create_playlist,delete_playlist,delete_song,import_from_leaf,list_playlists,list_songs,next,now_playing,pause,play,previous,remove_from_playlist,rename_playlist,rename_song,resume,seek,set_shuffle,set_volume,show_playlist,stop"
+	if strings.Join(names, ",") != want || strings.Join(destructive, ",") != "delete_playlist,delete_song" {
+		t.Errorf("tools %v\ndestructive %v", names, destructive)
+	}
+}
+
+func TestListSongsFiltersAndNumbers(t *testing.T) {
+	s, _, _, _ := beforeEach(t)
+
+	text, isErr := call(t, s, "list_songs", map[string]any{"query": "bl"})
+
+	var got Songs
+	json.Unmarshal([]byte(text), &got)
+	if isErr || len(got.Songs) != 2 || got.Songs[0].N != 2 || got.Songs[1].Title != "Song 2" {
+		t.Errorf("error %v songs %+v", isErr, got.Songs)
+	}
+}
+
+func TestASongReferenceMatchingSeveralIsAnErrorListingThem(t *testing.T) {
+	s, _, _, lib := beforeEach(t)
+
+	text, isErr := call(t, s, "delete_song", map[string]any{"song": "bl"})
+
+	if !isErr || !strings.Contains(text, `"bl" matches 2 songs`) || !strings.Contains(text, "3. Blur - Song 2") {
+		t.Errorf("error %v text %q", isErr, text)
+	}
+	if !lib.Has("bbbbbbbbbbb") || !lib.Has("ccccccccccc") {
+		t.Error("an ambiguous delete removed a song")
+	}
+}
+
+func TestAddSongSavesThroughTheFetcherAndTellsTheServer(t *testing.T) {
+	s, p, f, lib := beforeEach(t)
+	f.FetchFunc = func(_ context.Context, input string) (library.Track, error) {
+		writeTrack(t, lib.Dir, "ddddddddddd", "Donna Summer", "Hot Stuff")
+		return library.Track{ID: "ddddddddddd", Artist: "Donna Summer", Title: "Hot Stuff"}, nil
+	}
+
+	text, isErr := call(t, s, "add_song", map[string]any{"request": "donna summer hot stuff"})
+
+	var got Song
+	json.Unmarshal([]byte(text), &got)
+	if isErr || got.ID != "ddddddddddd" || got.N != 4 || p.cmds() != protocol.Reload || p.starts[0] {
+		t.Errorf("error %v song %+v requests %s starts %v", isErr, got, p.cmds(), p.starts)
+	}
+}
+
+func TestPlaylistToolsKeepOrderAndRefuseUnknownNames(t *testing.T) {
+	s, _, _, _ := beforeEach(t)
+
+	call(t, s, "create_playlist", map[string]any{"name": "Mix", "songs": []string{"3", "waterloo"}})
+	call(t, s, "add_to_playlist", map[string]any{"name": "mix", "song": "call me"})
+	call(t, s, "remove_from_playlist", map[string]any{"name": "Mix", "song": "1"})
+	text, _ := call(t, s, "show_playlist", map[string]any{"name": "Mix"})
+	missing, isErr := call(t, s, "show_playlist", map[string]any{"name": "Nope"})
+
+	var got Playlist
+	json.Unmarshal([]byte(text), &got)
+	if len(got.Songs) != 2 || got.Songs[0].Title != "Song 2" || got.Songs[1].Title != "Call Me" {
+		t.Errorf("playlist %+v", got)
+	}
+	if !isErr || !strings.Contains(missing, "no playlist") {
+		t.Errorf("missing playlist: error %v text %q", isErr, missing)
+	}
+}
+
+func TestPlayResolvesSongsAndPlaylistsAndStartsTheServer(t *testing.T) {
+	s, p, _, lib := beforeEach(t)
+	mix, _ := lib.CreatePlaylist("Mix")
+	lib.AddToPlaylist(mix, "ccccccccccc")
+	testCases := []struct {
+		args map[string]any
+		want protocol.Request
+	}{
+		{map[string]any{"song": "blondie"}, protocol.Request{Cmd: protocol.Play, ID: "bbbbbbbbbbb"}},
+		{map[string]any{"playlist": "mix"}, protocol.Request{Cmd: protocol.PlayList, Source: "Mix"}},
+		{map[string]any{"song": "3", "playlist": "Mix"}, protocol.Request{Cmd: protocol.Play, ID: "ccccccccccc", Source: "Mix"}},
+		{map[string]any{}, protocol.Request{Cmd: protocol.Resume}},
+	}
+
+	for _, tc := range testCases {
+		p.requests, p.starts = nil, nil
+		_, isErr := call(t, s, "play", tc.args)
+		got := p.requests[0]
+		if isErr || got.Cmd != tc.want.Cmd || got.ID != tc.want.ID || got.Source != tc.want.Source || !p.starts[0] {
+			t.Errorf("play %v sent %+v start %v, want %+v", tc.args, got, p.starts[0], tc.want)
+		}
+	}
+}
+
+func TestSeekVolumeAndShuffleBecomeServerRequests(t *testing.T) {
+	s, p, _, _ := beforeEach(t)
+
+	call(t, s, "seek", map[string]any{"to": "1:30"})
+	call(t, s, "seek", map[string]any{"by": -10})
+	call(t, s, "set_volume", map[string]any{"percent": 40})
+	call(t, s, "set_shuffle", map[string]any{"on": true})
+	_, noArgs := call(t, s, "seek", map[string]any{})
+
+	r := p.requests
+	if *r[0].To != 90 || *r[1].By != -10 || *r[2].To != 0.4 || !*r[3].On || !noArgs {
+		t.Errorf("requests %+v; seek without args error %v", r, noArgs)
+	}
+}
+
+func TestNowPlayingWithNoServerIsStoppedAndStartsNothing(t *testing.T) {
+	s, p, _, _ := beforeEach(t)
+	p.DoFunc = func(protocol.Request, bool) (protocol.Reply, error) { return protocol.Reply{}, client.ErrNoServer }
+
+	text, isErr := call(t, s, "now_playing", nil)
+
+	if isErr || !strings.Contains(text, `"state":"stopped"`) || p.starts[0] {
+		t.Errorf("error %v text %q start %v", isErr, text, p.starts[0])
+	}
+}
+
+func TestRenamingThePlayingPlaylistMovesTheQueueWithIt(t *testing.T) {
+	s, p, _, lib := beforeEach(t)
+	lib.CreatePlaylist("Mix")
+	p.DoFunc = func(req protocol.Request, _ bool) (protocol.Reply, error) {
+		return protocol.Reply{OK: true, State: &protocol.State{State: protocol.Playing, Queue: protocol.Queue{Source: "Mix"}}}, nil
+	}
+
+	call(t, s, "rename_playlist", map[string]any{"name": "mix", "new_name": "Party"})
+
+	last := p.requests[len(p.requests)-1]
+	if last.Cmd != protocol.Reload || last.Source != "Party" {
+		t.Errorf("last request %+v, want reload with source Party", last)
+	}
+}

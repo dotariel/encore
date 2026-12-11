@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,11 +17,15 @@ import (
 	"time"
 
 	"tapedeck/internal/client"
+	"tapedeck/internal/fetch"
 	"tapedeck/internal/library"
+	"tapedeck/internal/mcp"
 	"tapedeck/internal/player"
 	"tapedeck/internal/protocol"
 	"tapedeck/internal/server"
 	"tapedeck/internal/tui"
+
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // logLimit is how much of the server log is kept at each start.
@@ -212,17 +217,20 @@ func seekRequest(arg string) (protocol.Request, error) {
 		req.By = protocol.Float(n)
 		return req, nil
 	}
-	minutes, seconds, found := strings.Cut(arg, ":")
-	if !found {
-		minutes, seconds = "0", arg
-	}
-	m, errM := strconv.Atoi(minutes)
-	s, errS := strconv.ParseFloat(seconds, 64)
-	if errM != nil || errS != nil {
+	to, err := protocol.ParseTime(arg)
+	if err != nil {
 		return req, bad
 	}
-	req.To = protocol.Float(float64(m*60) + s)
+	req.To = protocol.Float(to)
 	return req, nil
+}
+
+// serveMCP speaks MCP on stdin and stdout until the agent disconnects.
+func serveMCP(lib, leaf *library.Library) error {
+	c := newClient(lib)
+	defer c.Close()
+	s := mcp.NewServer(lib, leaf, fetch.NewFetcher(lib), c, Version())
+	return s.Run(context.Background(), &sdk.StdioTransport{})
 }
 
 // changed tells a running server the library changed; with none running there is nobody to tell.
