@@ -87,8 +87,8 @@ dropped as noise).
 For songs that never went through that (imported files, older downloads), and for moods, the server can run an
 enrich pass in the background, like the analysis pass: one song at a time, only while stopped, and only
 songs whose `enriched` stamp is missing or older than 90 days. It is **off until the person turns it on**,
-because it sends each song's artist, title and length to outside services: `encore enrich --on` sets
-`"enrich": true` in `settings.json`, `--off` clears it. It asks:
+because it sends each song's artist, title and length to outside services. The [settings](settings.md) modal
+(`,` in the player) and `encore config enrich on` turn it on; so does `encore enrich --on`. It asks:
 
 1. **LRCLIB** for the instrumental flag (and caches the lyrics it gets, as the TUI does).
 2. **MusicBrainz** (free, no key): a recording search on the cleaned artist and title
@@ -96,7 +96,7 @@ because it sends each song's artist, title and length to outside services: `enco
    score is 90 or more. From it: the first release's year and album when the song has none, and the
    recording's and artist's top genres and tags, lowercased. MusicBrainz allows one request a second; the
    pass waits that long between calls.
-3. **Last.fm**, only when `ENCORE_LASTFM_KEY` is set: `track.getTopTags`, keeping tags used at least 10
+3. **Last.fm**, only when a key is set, in the settings modal or `ENCORE_LASTFM_KEY`: `track.getTopTags`, keeping tags used at least 10
    times. These carry moods ("chill", "melancholic", "upbeat") that MusicBrainz rarely has.
 
 Tags from both go into `moods` when they are on a fixed list of mood words (calm, chill, dark, dreamy,
@@ -104,7 +104,7 @@ energetic, happy, melancholic, mellow, sad, upbeat, uplifting, aggressive, roman
 atmospheric, ...: kept in `internal/enrich/moods.go`) and into `genres` otherwise, at most 8 of each.
 
 Requests carry the User-Agent `encore/<version>`, with nothing about the person. MusicBrainz asks for contact
-details in it; `ENCORE_CONTACT`, when the person sets it, is appended in parentheses.
+details in it; the contact setting (or `ENCORE_CONTACT`), when the person sets it, is appended in parentheses.
 
 `encore enrich [--all]` runs it once in the foreground, for every song not enriched yet or every song, whether
 or not the background pass is on: running it is the person asking. Until enrich has run, songs still have
