@@ -136,7 +136,8 @@ Run `encore` to open the player. Press `?` to see every key.
 | `a` `r` `d` | Add, rename, delete |
 | `v` | Waveform, spectrum, or no visualizer |
 | `f` / `F` | Like / dislike the selected song (a disliked song is one agents won't pick) |
-| `t` | Tag the selected song: `+focus -party` |
+| `t` | Tag the selected song: `+focus -party not:debugging` |
+| `m` | Everything known about the selected song: sound, words, genres, moods, tags, likes, listens, file |
 | `,` | Settings: leveling, captions, visualizer, theme, online lookups, server idle time |
 | `c` | Synced lyrics on or off |
 | `N` | Loudness leveling on or off |

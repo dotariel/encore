@@ -223,15 +223,32 @@ func wrap(text string, width int) []string {
 	return lines
 }
 
+func (m *Model) startTagging() tea.Cmd {
+	t := m.selected()
+	if t.ID == "" {
+		return nil
+	}
+	m.pending, m.afterTag = t, normal
+	m.mode = tagging
+	m.input.Prompt = "Tags for " + t.Title + " (+add -remove not:avoid): "
+	m.input.SetValue("")
+	return m.input.Focus()
+}
+
+func (m *Model) leaveTagging() {
+	m.leavePrompt()
+	m.mode, m.afterTag = m.afterTag, normal
+}
+
 // tagPromptKey reads "+focus -party" for the selected song.
 func (m *Model) tagPromptKey(msg tea.KeyMsg) tea.Cmd {
 	switch msg.Type {
 	case tea.KeyEsc:
-		m.leavePrompt()
+		m.leaveTagging()
 		return nil
 	case tea.KeyEnter:
 		value := m.input.Value()
-		m.leavePrompt()
+		m.leaveTagging()
 		var add, remove []string
 		for _, w := range strings.Fields(value) {
 			if strings.HasPrefix(w, "-") {

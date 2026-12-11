@@ -214,6 +214,7 @@ library gets better at each kind of work.
 | `internal/mcp/server.go` | Filters on `list_songs`, metadata in results, `like_song`, `tag_songs`, `list_tags`, `describe_song`, the instructions |
 | `internal/cli/meta.go`, `config.go` | `list` filters and `--long`, `tag`, `like`, `dislike`, `describe`, `enrich`, `config` |
 | `internal/tui/settings.go` | `f`/`F`, `t`, `♥` in the list, the playing song's tags on the stage, the [settings](settings.md) modal |
+| `internal/tui/info.go` | `m`: a box with everything known about the selected song (sound, words and lyrics, genres, moods, tags, like, listens, note, file), where `f`/`F` like and `t` edits tags in place |
 
 ## Testing
 

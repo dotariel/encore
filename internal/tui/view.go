@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"encore/internal/library"
 	"encore/internal/protocol"
@@ -41,6 +42,12 @@ func (m *Model) View() string {
 		overlay(lines, m.themeBox(), m.width)
 	case settingsOpen, editingSetting:
 		overlay(lines, m.settingsBox(), m.width)
+	case songInfo:
+		overlay(lines, m.infoBox(time.Now()), m.width)
+	case tagging:
+		if m.afterTag == songInfo {
+			overlay(lines, m.infoBox(time.Now()), m.width)
+		}
 	}
 	for i, line := range lines {
 		lines[i] = m.st.fill(line, m.width)

@@ -19,7 +19,7 @@ type keyGroup struct {
 var helpGroups = [][]keyGroup{
 	{
 		{"Playback", [][2]string{{"enter", "play"}, {"space", "pause"}, {"←/→", "seek 5s"}, {"H/L", "seek 30s"}, {"n/p", "next, previous"}, {"s", "shuffle"}, {"+/-", "volume"}, {"e", "play next"}, {"E", "clear up next"}, {"N", "leveling"}}},
-		{"Song info", [][2]string{{"f", "like"}, {"F", "dislike"}, {"t", "tags"}}},
+		{"Song info", [][2]string{{"m", "everything about it"}, {"f", "like"}, {"F", "dislike"}, {"t", "tags"}}},
 	},
 	{
 		{"Library", [][2]string{{"/", "filter"}, {"esc", "clear filter"}, {"a", "add a song"}, {"r", "rename"}, {"d", "delete"}, {"i", "import from leaf"}, {"R", "reload"}}},

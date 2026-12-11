@@ -61,6 +61,7 @@ const (
 	settingsOpen
 	editingSetting
 	tagging
+	songInfo
 )
 
 type (
@@ -134,6 +135,8 @@ type Model struct {
 	// settingCursor and settingSet belong to the settings modal and its text prompt.
 	settingCursor int
 	settingSet    func(*library.Settings, string)
+	// afterTag is the mode the tag prompt returns to: the song info box when it opened it.
+	afterTag mode
 }
 
 // New builds the model. leaf is leaf's own cache, the source for import.
@@ -468,6 +471,8 @@ func (m *Model) key(msg tea.KeyMsg) tea.Cmd {
 		return m.settingPromptKey(msg)
 	case tagging:
 		return m.tagPromptKey(msg)
+	case songInfo:
+		return m.infoKey(msg)
 	}
 	// Keys typed faster than a frame arrive as one message; each is its own command.
 	if msg.Type == tea.KeyRunes && len(msg.Runes) > 1 && !msg.Paste {
@@ -544,18 +549,16 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 		m.stepVisualizer()
 	case ",":
 		m.mode = settingsOpen
+	case "m":
+		if m.selected().ID != "" {
+			m.mode = songInfo
+		}
 	case "f":
 		m.like(true)
 	case "F":
 		m.like(false)
 	case "t":
-		if t := m.selected(); t.ID != "" {
-			m.pending = t
-			m.mode = tagging
-			m.input.Prompt = "Tags for " + t.Title + " (+add -remove not:avoid): "
-			m.input.SetValue("")
-			return m.input.Focus()
-		}
+		return m.startTagging()
 	case "/":
 		m.mode = filtering
 		m.input.Prompt = "/"
