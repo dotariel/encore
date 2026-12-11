@@ -1,8 +1,5 @@
 <p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="brand/assets/lockup-horizontal-dark.svg">
-  <img src="brand/assets/lockup-horizontal.svg" alt="encore" width="320">
-</picture>
+  <img src="brand/assets/banner.svg" alt="encore" width="420">
 </p>
 
 <p align="center"><em>Your music, played again.</em></p>

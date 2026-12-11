@@ -49,6 +49,8 @@ Clear space is one bar width (11 units) on every side. Below 32 px always use th
   [`lockup-horizontal-dark.svg`](./assets/lockup-horizontal-dark.svg): mark then wordmark, for README headers.
   The wordmark sits on the bars' baseline, and its x-height is half the tallest bar.
 - [`lockup-stacked.svg`](./assets/lockup-stacked.svg): mark over wordmark, for square spots.
+- [`banner.svg`](./assets/banner.svg): the dark lockup on its own rounded stage, for the README. One image that
+  reads on light and dark pages, since GitHub does not resolve a relative `<picture>` `srcset` in a private repo.
 - App icon: [`icon-dark.svg`](./assets/icon-dark.svg) (primary) and [`icon-light.svg`](./assets/icon-light.svg),
   with rasterized `favicon-16.png`, `favicon-32.png` and `icon-512.png`.
 
@@ -100,7 +102,7 @@ brand/
 ├─ preview.html      # the identity sheet; open it in a browser
 ├─ fonts/            # Plex woff2 and the OFL license
 ├─ tools/build.py    # rebuilds every asset from the geometry and tokens
-└─ assets/           # mark, wordmark, lockups, icons, favicons (SVG and PNG)
+└─ assets/           # mark, wordmark, lockups, banner, icons, favicons (SVG and PNG)
 ```
 
 Rebuild after changing a color in `tokens.json` or the geometry in `tools/build.py`:
