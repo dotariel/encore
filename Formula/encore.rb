@@ -6,8 +6,8 @@ class Encore < Formula
   homepage "https://github.com/dotariel/encore"
   url "git@github.com:dotariel/encore.git",
       using:    :git,
-      tag:      "v0.2.0",
-      revision: "d111e682556d6b134dddf3d93902df832c46069b"
+      tag:      "v0.3.0",
+      revision: "c88e2c2a8636d5bdfd1fe6dc861ae558d01847e5"
   head "git@github.com:dotariel/encore.git", branch: "master", using: :git
 
   depends_on "go" => :build
