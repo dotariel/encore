@@ -56,7 +56,8 @@ func (a *agentLog) connect(ss *sdk.ServerSession) {
 		client, version := a.client, a.version
 		a.mu.Unlock()
 		a.lib.RecordAgent(library.AgentEvent{At: a.now(), Session: a.session, Kind: library.AgentConnect,
-			Client: client, Version: version, Folder: workingFolder(), PID: os.Getpid()})
+			Client: client, Version: version, Folder: projectFolder(), PID: os.Getpid(),
+			AgentID: os.Getenv("CLAUDE_CODE_SESSION_ID"), ParentPID: os.Getppid()})
 	})
 }
 
@@ -83,7 +84,8 @@ func (a *agentLog) middleware(next sdk.MethodHandler) sdk.MethodHandler {
 		args := map[string]any{}
 		json.Unmarshal(call.Params.Arguments, &args)
 		e := library.AgentEvent{At: a.now(), Session: a.session, Kind: library.AgentCall, Tool: call.Params.Name,
-			Args: clip(string(call.Params.Arguments)), Changes: !readOnly[call.Params.Name]}
+			Args: clip(string(call.Params.Arguments)), Changes: !readOnly[call.Params.Name],
+			AgentID: os.Getenv("CLAUDE_CODE_SESSION_ID"), ParentPID: os.Getppid()}
 		a.mu.Lock()
 		e.Client = a.client
 		a.mu.Unlock()
@@ -207,11 +209,16 @@ func clip(s string) string {
 	return s[:argsLimit] + "…"
 }
 
-// workingFolder is where the agent was started, with the home folder written as ~.
-func workingFolder() string {
-	dir, err := os.Getwd()
-	if err != nil {
-		return ""
+// projectFolder is the project the agent works in: CLAUDE_PROJECT_DIR when its client sets it,
+// else the folder encore mcp was started in, with the home folder written as ~. Only these
+// named variables are read from the agent's environment, which also holds its tokens.
+func projectFolder() string {
+	dir := os.Getenv("CLAUDE_PROJECT_DIR")
+	if dir == "" {
+		var err error
+		if dir, err = os.Getwd(); err != nil {
+			return ""
+		}
 	}
 	if home, err := os.UserHomeDir(); err == nil {
 		if rel, err := filepath.Rel(home, dir); err == nil && !strings.HasPrefix(rel, "..") {

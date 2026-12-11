@@ -177,7 +177,7 @@ func TestAgentsListsSessionsAndTheLog(t *testing.T) {
 	if sessions.out != "claude-code · left · active 58m ago · 1 calls · ~/git/pay\n    playing Jump\n" {
 		t.Errorf("sessions %q", sessions.out)
 	}
-	if !strings.Contains(log.out, "Dec 11 09:00:00  claude-code  connected from ~/git/pay") || !strings.Contains(log.out, "09:01:00  claude-code  playing Jump") || !strings.Contains(log.out, "left") {
+	if !strings.Contains(log.out, "Dec 11 09:00:00  claude-code           connected from ~/git/pay") || !strings.Contains(log.out, "09:01:00  claude-code           playing Jump") || !strings.Contains(log.out, "left") {
 		t.Errorf("log %q", log.out)
 	}
 }

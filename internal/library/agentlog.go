@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -33,8 +34,12 @@ type AgentEvent struct {
 	Version string    `json:"version,omitempty"`
 	Folder  string    `json:"folder,omitempty"`
 	PID     int       `json:"pid,omitempty"`
-	Tool    string    `json:"tool,omitempty"`
-	Args    string    `json:"args,omitempty"`
+	// AgentID is the agent's own session ID when its client gives one (Claude Code's
+	// CLAUDE_CODE_SESSION_ID); ParentPID is the agent's process, which started encore mcp.
+	AgentID   string `json:"agent_id,omitempty"`
+	ParentPID int    `json:"parent_pid,omitempty"`
+	Tool      string `json:"tool,omitempty"`
+	Args      string `json:"args,omitempty"`
 	// Summary says what a call did in a few words, such as "playing Da Funk".
 	Summary string `json:"summary,omitempty"`
 	// Changes is true for a call that changed the music or the library, not only read it.
@@ -114,10 +119,29 @@ func (l *Library) readAgentLog(offset int64) ([]AgentEvent, int64) {
 // AgentSession is one agent's connection and what it did.
 type AgentSession struct {
 	ID, Client, Version, Folder string
+	AgentID                     string
+	ParentPID                   int
 	Started, Last               time.Time
 	// Live is true while the encore mcp process is still running.
 	Live  bool
 	Calls []AgentEvent
+}
+
+// Tag is how to tell this agent from others with the same client: the first 8 characters of
+// its own session ID, or its process ID when its client gives none.
+func (s AgentSession) Tag() string { return AgentTag(s.AgentID, s.ParentPID) }
+
+// Tag is the event's agent, as AgentSession.Tag gives it.
+func (e AgentEvent) Tag() string { return AgentTag(e.AgentID, e.ParentPID) }
+
+func AgentTag(agentID string, parentPID int) string {
+	switch {
+	case agentID != "":
+		return agentID[:min(len(agentID), 8)]
+	case parentPID > 0:
+		return fmt.Sprintf("pid %d", parentPID)
+	}
+	return ""
 }
 
 // AgentSessions groups events by session, the most recently active first.
@@ -135,6 +159,7 @@ func AgentSessions(events []AgentEvent) []AgentSession {
 		switch e.Kind {
 		case AgentConnect:
 			s.Client, s.Version, s.Folder, s.Live = e.Client, e.Version, e.Folder, alive(e.PID)
+			s.AgentID, s.ParentPID = e.AgentID, e.ParentPID
 		case AgentDisconnect:
 			s.Live = false
 		case AgentCall:

@@ -375,7 +375,11 @@ func agentsCommand(lib *library.Library, log bool, out io.Writer) error {
 			case e.Error != "":
 				what = e.Tool + " failed: " + e.Error
 			}
-			fmt.Fprintf(out, "%s  %-12s %s\n", e.At.Local().Format("Jan 2 15:04:05"), e.Client, what)
+			who := e.Client
+			if tag := e.Tag(); tag != "" {
+				who += " " + tag
+			}
+			fmt.Fprintf(out, "%s  %-21s %s\n", e.At.Local().Format("Jan 2 15:04:05"), who, what)
 		}
 		return nil
 	}

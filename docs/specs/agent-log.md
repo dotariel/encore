@@ -10,11 +10,17 @@ one per agent session, records its session and each tool call; the player and th
 
 | `kind` | Fields | When |
 |---|---|---|
-| `connect` | `client`, `version` (from the MCP handshake's client info), `folder` (the working folder the agent started `encore mcp` in, with the home folder as `~`), `pid` | Once, after the handshake: on the initialized notification, or on the first request that follows the handshake when a client's notification doesn't reach the hook |
+| `connect` | `client`, `version` (from the MCP handshake's client info), `folder` (`CLAUDE_PROJECT_DIR` when set, else the working folder `encore mcp` started in, with the home folder as `~`), `pid` | Once, after the handshake: on the initialized notification, or on the first request that follows the handshake when a client's notification doesn't reach the hook |
 | `call` | `tool`, `args` (the arguments as sent, cut to 200 characters), `summary`, `changes`, `error` | After every tool call |
 | `disconnect` | | When `encore mcp` exits |
 
-Every event carries `at`, `session` (the `encore mcp` process's own ID, `<pid>-<start ns>`) and `client`.
+Every event carries `at`, `session` (the `encore mcp` process's own ID, `<pid>-<start ns>`) and `client`;
+connections and calls also carry `agent_id`, the agent's own session ID when its client gives one (Claude Code
+sets `CLAUDE_CODE_SESSION_ID` for the MCP servers it starts), and `parent_pid`, the agent's process. Only these
+named variables are read from the agent's environment, which also holds its tokens.
+
+An agent is shown as its client and a **tag**: the first 8 characters of its session ID ("claude-code 2.1
+5436f97d"), or "pid 57583" when its client gives no ID, so two sessions of one client are told apart.
 
 - **`summary`** says what a call did in a few words, from its arguments and, for playback, the state it left:
   "playing Jump", "skipped to Da Funk", "volume 30%", "muted", "queued danger zone", "tagged 1 +database-work",
@@ -28,10 +34,10 @@ Every event carries `at`, `session` (the `encore mcp` process's own ID, `<pid>-<
 ## Reading it
 
 - **Player, live notes:** each tick the player checks the log's size; new `call` events that change something
-  and didn't fail put "<client>: <summary>" in the status line ("claude-code: skipped to Da Funk"). The player
+  and didn't fail put "<client> <tag>: <summary>" in the status line ("claude-code 5436f97d: skipped to Da Funk"). The player
   starts reading at the log's end, so opening it never replays history.
 - **Player, `A`:** the Agents box: the six most recently active sessions, newest first, each with `●` when live
-  (`○` when gone), client and version, folder, "connected · active 3m ago", and its last three calls with how long
+  (`○` when gone), client, version and tag, folder, "connected · active 3m ago", and its last three calls with how long
   ago, failures in the status color. With none, it says how to connect Claude Code.
 - **`encore agents`:** each session in a line (client, connected or left, last active, number of calls, folder)
   with its last three calls; `--log` prints every event, oldest first, with its time.

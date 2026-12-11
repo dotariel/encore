@@ -1,6 +1,8 @@
 package mcp
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -9,6 +11,9 @@ import (
 )
 
 func TestEverySessionAndCallIsLoggedWithWhatItDid(t *testing.T) {
+	home, _ := os.UserHomeDir()
+	t.Setenv("CLAUDE_CODE_SESSION_ID", "5436f97d-aaaa")
+	t.Setenv("CLAUDE_PROJECT_DIR", filepath.Join(home, "git", "pay"))
 	s, _, _, lib := beforeEach(t)
 
 	call(t, s, "enqueue", map[string]any{"song": "waterloo"})
@@ -26,7 +31,8 @@ func TestEverySessionAndCallIsLoggedWithWhatItDid(t *testing.T) {
 		t.Fatalf("events %+v", events)
 	}
 	connect := events[0]
-	if connect.Kind != library.AgentConnect || connect.Client != "test" || connect.Folder == "" || connect.PID == 0 {
+	if connect.Kind != library.AgentConnect || connect.Client != "test" || connect.Folder != "~/git/pay" || connect.PID == 0 ||
+		connect.AgentID != "5436f97d-aaaa" || connect.ParentPID == 0 {
 		t.Errorf("connect %+v", connect)
 	}
 	want := []struct {
@@ -48,10 +54,11 @@ func TestEverySessionAndCallIsLoggedWithWhatItDid(t *testing.T) {
 	}
 }
 
-func TestWorkingFolderWritesHomeAsTilde(t *testing.T) {
+func TestProjectFolderFallsBackToTheWorkingFolder(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
+	t.Setenv("CLAUDE_PROJECT_DIR", "")
 
-	if got := workingFolder(); got == "" || strings.HasPrefix(got, "~") {
+	if got := projectFolder(); got == "" || strings.HasPrefix(got, "~") {
 		t.Errorf("folder outside home %q, want it as is", got)
 	}
 }

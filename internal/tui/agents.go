@@ -29,7 +29,11 @@ func (m *Model) watchAgents() {
 	m.agentOffset = offset
 	for _, e := range events {
 		if e.Kind == library.AgentCall && e.Changes && e.Error == "" {
-			m.status = agentName(e.Client) + ": " + e.Summary
+			who := agentName(e.Client)
+			if tag := e.Tag(); tag != "" {
+				who += " " + tag
+			}
+			m.status = who + ": " + e.Summary
 		}
 	}
 }
@@ -71,6 +75,9 @@ func (m *Model) agentsBox(now time.Time) []string {
 			who += " " + s.Version
 		}
 		head := dot + " " + m.st.bright.Render(who)
+		if tag := s.Tag(); tag != "" {
+			head += " " + m.st.key.Render(tag)
+		}
 		if s.Folder != "" {
 			head += m.st.dim.Render("  " + s.Folder)
 		}
@@ -104,6 +111,9 @@ func AgentLine(s library.AgentSession, now time.Time) string {
 	who := agentName(s.Client)
 	if s.Version != "" {
 		who += " " + s.Version
+	}
+	if tag := s.Tag(); tag != "" {
+		who += " " + tag
 	}
 	state := "left"
 	if s.Live {
