@@ -193,6 +193,8 @@ func TestHelpPrintsUsage(t *testing.T) {
 }
 
 func TestDirectoriesFollowTheEnvironment(t *testing.T) {
+	// The default library moves an old folder in the home directory, so HOME is a temp dir.
+	t.Setenv("HOME", t.TempDir())
 	t.Setenv("ENCORE_LIBRARY", "/lib")
 	t.Setenv("LEAF_AUDIO_DIR", "/cache")
 
