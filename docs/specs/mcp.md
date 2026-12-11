@@ -34,7 +34,8 @@ It builds on `internal/client` and `internal/protocol` from the server spec.
 ## Instructions
 
 The server sends `mcp.Instructions` with its initialize result: how to play music for a person while working
-on something else. Check `now_playing` first, prefer the library over `add_song`, keep changes small and name
+on something else. It opens by naming the agent the person's DJ, so "dj, something upbeat" or "hey DJ, skip
+this" is a request to act through encore's tools, not a question about what they mean. Check `now_playing` first, prefer the library over `add_song`, keep changes small and name
 them, use `enqueue` for "after this one", never stop the music unasked, and pick or ask when a name matches
 several songs. Then starting filters for common tasks (focus, debugging, celebrating, winding down), to prefer
 songs tagged for the task, and to record the person's reactions with `like_song` and `tag_songs`. Then

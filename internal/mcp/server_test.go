@@ -306,7 +306,7 @@ func TestTheServerTellsAgentsHowToDJ(t *testing.T) {
 
 	got := s.InitializeResult().Instructions
 
-	if !strings.Contains(got, "you are their DJ") || !strings.Contains(got, "now_playing") ||
+	if !strings.Contains(got, "you are their DJ") || !strings.Contains(got, `"dj, something upbeat"`) || !strings.Contains(got, "now_playing") ||
 		!strings.Contains(got, "Call list_tags first") || !strings.Contains(got, "not:debugging") {
 		t.Errorf("instructions = %q", got)
 	}

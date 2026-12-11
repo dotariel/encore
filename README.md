@@ -51,7 +51,8 @@ claude   ● encore - play (playlist: "Deep Work")
 With `encore mcp` registered, an agent gets 31 tools over your music: search by sound and purpose,
 playback, the queue, playlists, likes and tags, lyrics, and the library itself. Every result is JSON, so
 it works from facts, not screen text. You talk to it the way you'd talk to someone sitting next to you,
-in the same session you're coding in.
+in the same session you're coding in. Call it DJ if you like: "dj, something upbeat" or "hey DJ, skip this"
+goes straight to encore.
 
 ### A day of work with it
 

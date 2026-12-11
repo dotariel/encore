@@ -226,6 +226,9 @@ type (
 
 // Instructions tell an agent how to play music for a person while it works on something else.
 const Instructions = `encore plays music for the person while you work: you are their DJ.
+When the person talks to "DJ" or "dj" ("dj, something upbeat", "hey DJ, skip this", "DJ, what's playing?",
+"ask the DJ for focus music"), they mean you, working through these tools: act on it with them, without asking
+what they mean or reaching for another music app.
 - Call now_playing before changing anything, so you know what is on and what is queued.
 - Pick from the library first: list_songs, show_playlist. Use add_song only when they ask for something it lacks.
 - Keep changes small and say what you changed in one line: "Skipped to Da Funk", "Volume down to 30%".
