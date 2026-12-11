@@ -2,13 +2,14 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"math/rand/v2"
 	"strings"
 	"time"
 
+	"tapedeck/internal/client"
 	"tapedeck/internal/library"
-	"tapedeck/internal/player"
+	"tapedeck/internal/protocol"
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
@@ -22,17 +23,10 @@ const (
 	tickInterval = 50 * time.Millisecond
 )
 
-type Player interface {
-	Play(path string, duration float64) error
-	TogglePause()
-	Seek(delta float64) error
-	ChangeVolume(delta float64) float64
-	Volume() float64
-	Stop()
-	State() player.State
-	Position() float64
-	Samples(count int) []float64
-	Done() <-chan struct{}
+// Server is the playback server, through internal/client. With start set, a request
+// starts the server when none is running.
+type Server interface {
+	Do(req protocol.Request, start bool) (protocol.Reply, error)
 }
 
 type Fetcher interface {
@@ -57,7 +51,6 @@ const (
 
 type (
 	tickMsg    struct{}
-	doneMsg    struct{}
 	fetchedMsg struct {
 		input string
 		track library.Track
@@ -72,7 +65,7 @@ type (
 type Model struct {
 	lib     *library.Library
 	leaf    *library.Library
-	player  Player
+	server  Server
 	fetcher Fetcher
 
 	tracks    []library.Track
@@ -91,14 +84,17 @@ type Model struct {
 	filter  string
 	pending library.Track
 
-	playing  library.Track
-	shuffle  bool
-	fetching []string
-	status   string
-	levels   []float64
-	peaks    []float64
-	title    string
-	theme    theme
+	// state is the server's, as of the last reply; samples are the audio it last sent.
+	state   protocol.State
+	samples []float64
+	// serverGone is set when the server stops answering, until a playback key starts one.
+	serverGone bool
+	fetching   []string
+	status     string
+	levels     []float64
+	peaks      []float64
+	title      string
+	theme      theme
 	// themeBefore is the theme to put back when the picker is cancelled.
 	themeBefore theme
 	themeCursor int
@@ -107,14 +103,35 @@ type Model struct {
 }
 
 // New builds the model. leaf is leaf's own cache, the source for import.
-func New(lib, leaf *library.Library, p Player, f Fetcher) *Model {
+// New builds the model and shows what the server is playing, if anything: its queue's
+// playlist and filter, with the cursor on the song.
+func New(lib, leaf *library.Library, srv Server, f Fetcher) *Model {
 	input := textinput.New()
 	input.CharLimit = 500
-	m := &Model{lib: lib, leaf: leaf, player: p, fetcher: f, input: input, height: 24, width: 80}
+	m := &Model{lib: lib, leaf: leaf, server: srv, fetcher: f, input: input, height: 24, width: 80}
 	m.useTheme(themeNamed(lib.Settings().Theme))
 	m.reload()
+	m.request(protocol.Request{Cmd: protocol.GetState}, true)
+	m.reattach()
 	return m
 }
+
+func (m *Model) reattach() {
+	if m.playingID() == "" {
+		return
+	}
+	if src := m.state.Queue.Source; src != "" {
+		if p, err := m.lib.Playlist(src); err == nil {
+			m.show(&p)
+		}
+	}
+	m.filter = m.state.Queue.Filter
+	m.applyFilter()
+	m.selectID(m.playingID())
+}
+
+// Notify shows msg in the status line.
+func (m *Model) Notify(msg string) { m.status = msg }
 
 func (m *Model) PlayFirst(query string) error {
 	t, err := library.One(m.tracks, query)
@@ -126,18 +143,59 @@ func (m *Model) PlayFirst(query string) error {
 }
 
 func (m *Model) Init() tea.Cmd {
-	return tea.Batch(tick(), m.waitDone())
+	return tick()
 }
 
 func tick() tea.Cmd {
 	return tea.Tick(tickInterval, func(time.Time) tea.Msg { return tickMsg{} })
 }
 
-func (m *Model) waitDone() tea.Cmd {
-	done := m.player.Done()
-	return func() tea.Msg {
-		<-done
-		return doneMsg{}
+// request sends req and takes the state from the reply. A refused request's error goes to
+// the status line and is returned.
+func (m *Model) request(req protocol.Request, start bool) error {
+	reply, err := m.server.Do(req, start)
+	if reply.State != nil {
+		m.setState(*reply.State)
+	}
+	if req.Cmd == protocol.Frame {
+		m.samples = protocol.DecodeSamples(reply.Samples)
+	}
+	switch {
+	case errors.Is(err, client.ErrNoServer):
+		m.serverGone, m.state, m.samples = true, protocol.State{State: protocol.Stopped}, nil
+	case err != nil:
+		m.status = err.Error()
+	default:
+		m.serverGone = false
+	}
+	return err
+}
+
+// setState takes a new state: the cursor follows a change of song, and a change in the
+// server's library count means someone else changed the library.
+func (m *Model) setState(st protocol.State) {
+	before, count := m.playingID(), m.state.Library
+	m.state = st
+	if st.Library != count {
+		m.reload()
+	}
+	if id := m.playingID(); id != "" && id != before {
+		m.selectID(id)
+	}
+}
+
+func (m *Model) playingID() string {
+	if m.state.Song == nil || m.state.State == protocol.Stopped {
+		return ""
+	}
+	return m.state.Song.ID
+}
+
+// changed tells a running server the library changed on disk; with none running there is
+// nobody to tell.
+func (m *Model) changed() {
+	if !m.serverGone {
+		m.request(protocol.Request{Cmd: protocol.Reload}, false)
 	}
 }
 
@@ -156,7 +214,7 @@ func (m *Model) applyFilter() {
 	if m.filter == "" {
 		m.visible = m.source
 	} else {
-		m.visible = matching(m.source, m.filter)
+		m.visible = library.Match(m.source, m.filter)
 	}
 	m.cursor = 0
 	if selected != "" {
@@ -211,11 +269,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.clamp()
 		return m, nil
 	case tickMsg:
+		m.frame()
 		m.listen()
 		return m, tea.Batch(tick(), m.windowTitle())
-	case doneMsg:
-		m.advance(1)
-		return m, m.waitDone()
 	case fetchedMsg:
 		return m, m.fetched(msg)
 	case importedMsg:
@@ -225,6 +281,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.status = fmt.Sprintf("Imported %d songs from leaf, %d already here", msg.copied, msg.skipped)
 		}
 		m.reload()
+		m.changed()
 		return m, nil
 	case tea.KeyMsg:
 		return m, m.key(msg)
@@ -236,21 +293,31 @@ func (m *Model) useTheme(t theme) {
 	m.theme, m.st = t, newStyles(t)
 }
 
-// listen measures the spectrum of what is playing for the next frame.
+// frame asks the server for its state and the samples the visualizer draws. It never
+// starts a server: one that went away stays gone until a playback key.
+func (m *Model) frame() {
+	if m.serverGone {
+		return
+	}
+	samples := map[visualizer]int{vizWave: waveSamples, vizSpectrum: spectrumSamples}[m.viz]
+	m.request(protocol.Request{Cmd: protocol.Frame, Samples: samples}, false)
+}
+
+// listen measures the spectrum of the latest samples for the next frame.
 func (m *Model) listen() {
 	if m.viz != vizSpectrum {
 		return
 	}
 	bars := (min(min(m.stageWidth()-8, maxStageWidth), maxBarsWidth) + 1) / 2
-	m.levels = bandLevels(m.player.Samples(spectrumSamples), bars)
+	m.levels = bandLevels(m.samples, bars)
 	m.peaks = fallPeaks(m.peaks, m.levels)
 }
 
 // windowTitle names the playing song in the terminal's title bar when it changes.
 func (m *Model) windowTitle() tea.Cmd {
 	title := "tapedeck"
-	if m.playing.ID != "" && m.player.State() != player.Stopped {
-		title = "♪ " + m.playing.Title
+	if m.playingID() != "" {
+		title = "♪ " + m.state.Song.Title
 	}
 	if title == m.title {
 		return nil
@@ -261,7 +328,6 @@ func (m *Model) windowTitle() tea.Cmd {
 
 func (m *Model) key(msg tea.KeyMsg) tea.Cmd {
 	if msg.Type == tea.KeyCtrlC {
-		m.player.Stop()
 		return tea.Quit
 	}
 	switch m.mode {
@@ -303,7 +369,9 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 	m.status = ""
 	switch msg.String() {
 	case "q":
-		m.player.Stop()
+		return tea.Quit
+	case "Q":
+		m.request(protocol.Request{Cmd: protocol.Quit}, false)
 		return tea.Quit
 	case "j", "down":
 		m.cursor++
@@ -322,25 +390,25 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 			m.report(m.play(t))
 		}
 	case " ":
-		m.player.TogglePause()
+		m.request(protocol.Request{Cmd: protocol.Toggle}, true)
 	case "left", "h":
-		m.report(m.player.Seek(-seekStep))
+		m.seek(-seekStep)
 	case "right", "l":
-		m.report(m.player.Seek(seekStep))
+		m.seek(seekStep)
 	case "H":
-		m.report(m.player.Seek(-longSeekStep))
+		m.seek(-longSeekStep)
 	case "L":
-		m.report(m.player.Seek(longSeekStep))
+		m.seek(longSeekStep)
 	case "+", "=":
-		m.player.ChangeVolume(volumeStep)
+		m.request(protocol.Request{Cmd: protocol.Volume, By: protocol.Float(volumeStep)}, true)
 	case "-":
-		m.player.ChangeVolume(-volumeStep)
+		m.request(protocol.Request{Cmd: protocol.Volume, By: protocol.Float(-volumeStep)}, true)
 	case "n":
-		m.advance(1)
+		m.request(protocol.Request{Cmd: protocol.Next}, true)
 	case "p":
-		m.advance(-1)
+		m.request(protocol.Request{Cmd: protocol.Previous}, true)
 	case "s":
-		m.shuffle = !m.shuffle
+		m.request(protocol.Request{Cmd: protocol.Shuffle, On: protocol.Bool(!m.state.Shuffle)}, true)
 	case "T":
 		m.openThemes()
 	case "v":
@@ -476,10 +544,12 @@ func (m *Model) fetched(msg fetchedMsg) tea.Cmd {
 	m.filter = ""
 	m.applyFilter()
 	m.selectID(msg.track.ID)
-	m.status = "Added " + msg.track.Name()
+	m.changed()
 	if t, err := m.lib.Get(msg.track.ID); err == nil {
-		m.report(m.play(t))
+		// A new song is not in a playlist yet, so it plays in All songs.
+		m.request(protocol.Request{Cmd: protocol.Play, ID: t.ID}, true)
 	}
+	m.status = "Added " + msg.track.Name()
 	return nil
 }
 
@@ -493,25 +563,21 @@ func (m *Model) rename(t library.Track, value string) {
 		m.status = "Couldn't rename: " + err.Error()
 		return
 	}
-	if m.playing.ID == renamed.ID {
-		m.playing = renamed
-	}
 	m.reload()
+	m.changed()
 	m.selectID(renamed.ID)
 	m.status = "Renamed to " + renamed.Name()
 }
 
+// delete removes t from the library; the server, told of it, moves past t if it was playing.
 func (m *Model) delete(t library.Track) {
-	if m.playing.ID == t.ID {
-		m.player.Stop()
-		m.playing = library.Track{}
-	}
 	if err := m.lib.Delete(t); err != nil {
 		m.status = "Couldn't delete: " + err.Error()
 		return
 	}
 	cursor := m.cursor
 	m.reload()
+	m.changed()
 	m.cursor = cursor
 	m.clamp()
 	m.status = "Deleted " + t.Name()
@@ -525,68 +591,24 @@ func (m *Model) importLeaf() tea.Cmd {
 	}
 }
 
+// play asks the server to play t from the list as shown: this playlist or All songs,
+// narrowed by the filter, so a song ending plays the next one shown.
 func (m *Model) play(t library.Track) error {
-	if err := m.player.Play(t.Path, t.Duration); err != nil {
-		m.playing = library.Track{}
-		return fmt.Errorf("couldn't play %s: %w", t.Name(), err)
+	source := ""
+	if m.playlist != nil {
+		source = m.playlist.Name
 	}
-	m.playing = t
-	return nil
+	return m.request(protocol.Request{Cmd: protocol.Play, ID: t.ID, Source: source, Filter: m.filter}, true)
 }
 
-// advance moves through the visible list when the playing track is in it, else the shown
-// playlist or library.
-func (m *Model) advance(step int) {
-	list := m.visible
-	if indexOf(list, m.playing.ID) < 0 {
-		list = m.source
+func (m *Model) seek(by float64) {
+	if m.playingID() != "" {
+		m.request(protocol.Request{Cmd: protocol.Seek, By: protocol.Float(by)}, true)
 	}
-	if indexOf(list, m.playing.ID) < 0 && m.playlist == nil {
-		list = m.tracks
-	}
-	if len(list) == 0 {
-		return
-	}
-	i := indexOf(list, m.playing.ID)
-	switch {
-	case m.shuffle && len(list) > 1:
-		next := rand.IntN(len(list) - 1)
-		if next >= i && i >= 0 {
-			next++
-		}
-		i = next
-	case i < 0:
-		i = 0
-	default:
-		i = (i + step + len(list)) % len(list)
-	}
-	m.selectID(list[i].ID)
-	m.report(m.play(list[i]))
-}
-
-func indexOf(list []library.Track, id string) int {
-	for i, t := range list {
-		if t.ID == id {
-			return i
-		}
-	}
-	return -1
 }
 
 func (m *Model) report(err error) {
 	if err != nil {
 		m.status = err.Error()
 	}
-}
-
-// matching filters on text alone; a typed digit narrowing to one list number would surprise.
-func matching(tracks []library.Track, filter string) []library.Track {
-	q := strings.ToLower(strings.TrimSpace(filter))
-	var out []library.Track
-	for _, t := range tracks {
-		if strings.Contains(strings.ToLower(t.Artist+" "+t.Title), q) {
-			out = append(out, t)
-		}
-	}
-	return out
 }

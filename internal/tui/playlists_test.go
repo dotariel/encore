@@ -60,8 +60,7 @@ func TestNextStaysInsideThePlaylist(t *testing.T) {
 	pressTab(m)
 	press(m, "j", "enter", "enter")
 
-	m.Update(doneMsg{})
-	m.Update(doneMsg{})
+	press(m, "n", "n")
 
 	if strings.Join(p.played, ",") != "c.m4a,a.m4a,c.m4a" {
 		t.Errorf("played %v, want c a c", p.played)

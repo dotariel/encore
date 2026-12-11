@@ -14,7 +14,7 @@ import (
 
 	"tapedeck/internal/fetch"
 	"tapedeck/internal/library"
-	"tapedeck/internal/player"
+	"tapedeck/internal/protocol"
 	"tapedeck/internal/tui"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -42,6 +42,13 @@ Playlists (quote a name with spaces when more follows it):
   tapedeck playlist rename <name> <new name>
   tapedeck playlist delete <name> [-y]
 
+Playback (the music plays in a background server; q in the player leaves it playing):
+  tapedeck pause | resume | toggle | next | prev | stop
+  tapedeck status [--json]          what is playing, for a status bar
+  tapedeck volume <30|+10|-10>      percent
+  tapedeck seek <+15|-15|1:30>
+  tapedeck server stop | status
+
 The library is ~/Music/tapedeck (TAPEDECK_LIBRARY). leaf's cache, read by import,
 is ~/Library/Caches/leaf/audio (LEAF_AUDIO_DIR).`
 
@@ -56,13 +63,15 @@ type IO struct {
 	Err io.Writer
 }
 
-// runTUI is swapped in tests, which cannot open an audio device or a terminal.
+// runTUI is swapped in tests, which cannot open a terminal or start a server.
 var runTUI = func(lib, leaf *library.Library, start startAt) error {
-	p, err := player.New()
-	if err != nil {
-		return err
+	c := newClient(lib)
+	defer c.Close()
+	m := tui.New(lib, leaf, c, fetch.NewFetcher(lib))
+	if c.ServerVersion != "" && c.ServerVersion != Version() {
+		m.Notify("The server is from another build of tapedeck (" + c.ServerVersion + "); Q stops it, and it restarts on the next key.")
 	}
-	m := tui.New(lib, leaf, p, fetch.NewFetcher(lib))
+	var err error
 	switch {
 	case start.playlist != "":
 		err = m.PlayPlaylist(start.playlist)
@@ -126,27 +135,66 @@ func Run(args []string, stdio IO) int {
 		if len(rest) == 0 {
 			return usageError(stdio, "add needs words or a link")
 		}
-		return fail(stdio, add(lib, strings.Join(rest, " "), stdio))
+		return afterChange(lib, fail(stdio, add(lib, strings.Join(rest, " "), stdio)))
 	case "delete", "rm", "d":
 		query, yes := withoutYes(rest)
 		if len(query) == 0 {
 			return usageError(stdio, "delete needs a song number, id or text")
 		}
-		return fail(stdio, remove(lib, strings.Join(query, " "), yes, stdio))
+		return afterChange(lib, fail(stdio, remove(lib, strings.Join(query, " "), yes, stdio)))
 	case "rename", "mv":
 		if len(rest) < 2 {
 			return usageError(stdio, `rename needs a song and "Artist - Title"`)
 		}
-		return fail(stdio, rename(lib, rest[0], strings.Join(rest[1:], " "), stdio.Out))
+		return afterChange(lib, fail(stdio, rename(lib, rest[0], strings.Join(rest[1:], " "), stdio.Out)))
 	case "playlist", "playlists", "pl":
-		return runPlaylist(lib, leaf, rest, stdio)
+		return afterChange(lib, runPlaylist(lib, leaf, rest, stdio))
 	case "import":
-		return fail(stdio, importLeaf(lib, leaf, stdio.Out))
+		return afterChange(lib, fail(stdio, importLeaf(lib, leaf, stdio.Out)))
 	case "help", "-h", "--help":
 		fmt.Fprintln(stdio.Out, usage)
 		return 0
+	case "server":
+		return runServer(lib, rest, stdio)
+	case "status":
+		return status(lib, len(rest) > 0 && rest[0] == "--json", stdio)
+	case "volume", "vol":
+		if len(rest) != 1 {
+			return usageError(stdio, "volume needs a percent")
+		}
+		req, err := volumeRequest(rest[0])
+		if err != nil {
+			return usageError(stdio, err.Error())
+		}
+		return control(lib, req, stdio)
+	case "seek":
+		if len(rest) != 1 {
+			return usageError(stdio, "seek needs seconds or a time")
+		}
+		req, err := seekRequest(rest[0])
+		if err != nil {
+			return usageError(stdio, err.Error())
+		}
+		return control(lib, req, stdio)
+	}
+	if c, ok := playbackCommands[cmd]; ok {
+		return control(lib, protocol.Request{Cmd: c}, stdio)
 	}
 	return usageError(stdio, "unknown command "+cmd)
+}
+
+// afterChange tells a running server about a command that may have changed the library,
+// once it has succeeded, and passes its exit code on.
+func afterChange(lib *library.Library, code int) int {
+	if code == 0 {
+		changed(lib)
+	}
+	return code
+}
+
+var playbackCommands = map[string]string{
+	"pause": protocol.Pause, "resume": protocol.Resume, "toggle": protocol.Toggle,
+	"next": protocol.Next, "prev": protocol.Previous, "previous": protocol.Previous, "stop": protocol.Stop,
 }
 
 func usageError(stdio IO, msg string) int {

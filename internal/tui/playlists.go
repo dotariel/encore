@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"tapedeck/internal/library"
+	"tapedeck/internal/protocol"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -57,10 +58,7 @@ func (m *Model) PlayPlaylist(name string) error {
 		return err
 	}
 	m.show(&p)
-	if len(m.source) == 0 {
-		return fmt.Errorf("%s has no songs", p.Name)
-	}
-	return m.play(m.source[0])
+	return m.request(protocol.Request{Cmd: protocol.PlayList, Source: p.Name}, true)
 }
 
 func (m *Model) show(p *library.Playlist) {
@@ -70,8 +68,8 @@ func (m *Model) show(p *library.Playlist) {
 	m.loadPlaylists()
 	m.applyFilter()
 	m.cursor = 0
-	if m.playing.ID != "" {
-		m.selectID(m.playing.ID)
+	if id := m.playingID(); id != "" {
+		m.selectID(id)
 	}
 	m.clamp()
 }
@@ -176,6 +174,7 @@ func (m *Model) addTo(p library.Playlist) {
 		m.status = t.Name() + " is already in " + p.Name
 	default:
 		m.status = "Added " + t.Name() + " to " + p.Name
+		m.changed()
 	}
 	m.loadPlaylists()
 	m.applyFilter()
@@ -213,6 +212,11 @@ func (m *Model) playlistPromptKey(msg tea.KeyMsg) tea.Cmd {
 		}
 		m.loadPlaylists()
 		m.status = "Renamed to " + renamed.Name
+		if !m.serverGone && m.state.Queue.Source == m.picker.target.Name {
+			m.request(protocol.Request{Cmd: protocol.Reload, Source: renamed.Name}, false)
+		} else {
+			m.changed()
+		}
 		return nil
 	}
 	p, err := m.lib.CreatePlaylist(name)
@@ -248,6 +252,7 @@ func (m *Model) confirmDeletePlaylistKey(msg tea.KeyMsg) tea.Cmd {
 	}
 	m.loadPlaylists()
 	m.applyFilter()
+	m.changed()
 	m.picker.cursor = min(m.picker.cursor, m.pickerLen()-1)
 	m.status = "Deleted the playlist " + p.Name
 	return nil
@@ -279,6 +284,7 @@ func (m *Model) playlistEditKey(key string) tea.Cmd {
 	cursor := m.cursor
 	m.loadPlaylists()
 	m.applyFilter()
+	m.changed()
 	if key == "x" {
 		m.cursor = cursor
 	} else {

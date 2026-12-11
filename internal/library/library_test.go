@@ -295,3 +295,23 @@ func TestNameOmitsAMissingArtist(t *testing.T) {
 		}
 	}
 }
+
+func TestMatchFiltersOnArtistAndTitleTextOnly(t *testing.T) {
+	tracks := []Track{{N: 1, Artist: "Abba", Title: "Waterloo"}, {N: 2, Artist: "Cher", Title: "Believe 1"}}
+	testCases := []struct {
+		filter string
+		want   int
+	}{
+		{"abba", 1},
+		{"WATER", 1},
+		{"1", 1},
+		{"e", 2},
+		{"zz", 0},
+	}
+
+	for _, tc := range testCases {
+		if got := Match(tracks, tc.filter); len(got) != tc.want {
+			t.Errorf("Match(%q) = %d tracks, want %d", tc.filter, len(got), tc.want)
+		}
+	}
+}

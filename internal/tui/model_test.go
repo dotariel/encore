@@ -9,8 +9,11 @@ import (
 	"strings"
 	"testing"
 
+	"tapedeck/internal/client"
 	"tapedeck/internal/library"
 	"tapedeck/internal/player"
+	"tapedeck/internal/protocol"
+	"tapedeck/internal/server"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -76,6 +79,36 @@ func (f *fakePlayer) Samples(count int) []float64 {
 
 func (f *fakePlayer) Done() <-chan struct{} { return f.done }
 
+// fakeServer runs a real server around the fake player, in process. GoneFunc, when set and
+// true, plays a server that has stopped: requests that may not start one get ErrNoServer.
+type fakeServer struct {
+	srv      *server.Server
+	GoneFunc func() bool
+	requests []string
+}
+
+func newFakeServer(lib *library.Library, p *fakePlayer) *fakeServer {
+	srv := server.New(lib, p, "test")
+	srv.Logf = func(string, ...any) {}
+	return &fakeServer{srv: srv}
+}
+
+func (f *fakeServer) Do(req protocol.Request, start bool) (protocol.Reply, error) {
+	f.requests = append(f.requests, req.Cmd)
+	if f.GoneFunc != nil && f.GoneFunc() && !start {
+		return protocol.Reply{}, client.ErrNoServer
+	}
+	reply := f.srv.Do(req)
+	if !reply.OK {
+		return reply, errors.New(reply.Error)
+	}
+	return reply, nil
+}
+
+func (f *fakeServer) last() string {
+	return f.requests[len(f.requests)-1]
+}
+
 type fakeFetcher struct {
 	FetchFunc func(ctx context.Context, input string) (library.Track, error)
 }
@@ -105,7 +138,8 @@ func beforeEach(t *testing.T) (*Model, *fakePlayer, *fakeFetcher) {
 	f := &fakeFetcher{FetchFunc: func(context.Context, string) (library.Track, error) {
 		return library.Track{}, errors.New("unexpected fetch")
 	}}
-	m := New(library.NewLibrary(dir), library.NewLibrary(leafDir), p, f)
+	lib := library.NewLibrary(dir)
+	m := New(lib, library.NewLibrary(leafDir), newFakeServer(lib, p), f)
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 20})
 	return m, p, f
 }
@@ -201,30 +235,14 @@ func TestNextAndPreviousWrapAroundTheList(t *testing.T) {
 	}
 }
 
-func TestFinishedSongPlaysTheNextOne(t *testing.T) {
-	m, p, _ := beforeEach(t)
-	press(m, "enter")
-
-	m.Update(doneMsg{})
-
-	if strings.Join(p.played, ",") != "a.m4a,b.m4a" {
-		t.Errorf("played %v, want a then b", p.played)
-	}
-}
-
-func TestShuffleNeverRepeatsTheCurrentSong(t *testing.T) {
-	m, p, _ := beforeEach(t)
+func TestShuffleIsTheServersAndShows(t *testing.T) {
+	m, _, _ := beforeEach(t)
 	press(m, "enter", "s")
+	on := m.state.Shuffle
+	press(m, "s")
 
-	for range 30 {
-		before := m.playing.ID
-		m.Update(doneMsg{})
-		if m.playing.ID == before {
-			t.Fatalf("shuffle replayed %s", before)
-		}
-	}
-	if !strings.Contains(m.View(), "shuffle") || len(p.played) != 31 {
-		t.Errorf("played %d songs; view:\n%s", len(p.played), m.View())
+	if !on || m.state.Shuffle {
+		t.Errorf("shuffle after s = %v, after s again = %v", on, m.state.Shuffle)
 	}
 }
 
@@ -300,7 +318,7 @@ func TestFailedAddShowsTheReason(t *testing.T) {
 	}
 }
 
-func TestDeleteAsksFirstAndStopsThePlayingSong(t *testing.T) {
+func TestDeletingThePlayingSongMovesTheServerToTheNext(t *testing.T) {
 	m, p, _ := beforeEach(t)
 	press(m, "enter", "d")
 
@@ -312,8 +330,8 @@ func TestDeleteAsksFirstAndStopsThePlayingSong(t *testing.T) {
 	if m.lib.Has("a") || len(m.tracks) != 2 {
 		t.Errorf("a still present: has=%v tracks=%d", m.lib.Has("a"), len(m.tracks))
 	}
-	if p.stopped != 1 || m.playing.ID != "" {
-		t.Errorf("stopped %d, playing %q", p.stopped, m.playing.ID)
+	if strings.Join(p.played, ",") != "a.m4a,b.m4a" || m.playingID() != "b" {
+		t.Errorf("played %v, playing %q", p.played, m.playingID())
 	}
 }
 
@@ -380,8 +398,8 @@ func TestPlayErrorShowsInTheStatusLine(t *testing.T) {
 
 	press(m, "enter")
 
-	if m.playing.ID != "" || !strings.Contains(m.status, "couldn't play Abba - Waterloo: ffmpeg missing") {
-		t.Errorf("playing %q, status %q", m.playing.ID, m.status)
+	if m.playingID() != "" || !strings.Contains(m.status, "stopped after 3 songs failed") || !strings.Contains(m.status, "ffmpeg missing") {
+		t.Errorf("playing %q, status %q", m.playingID(), m.status)
 	}
 }
 
@@ -399,13 +417,60 @@ func TestPlayFirstStartsTheMatchingSong(t *testing.T) {
 	}
 }
 
-func TestQuitStopsThePlayer(t *testing.T) {
+func TestQLeavesTheMusicPlayingAndCapitalQStopsTheServer(t *testing.T) {
 	m, p, _ := beforeEach(t)
+	press(m, "enter")
 
-	cmd := press(m, "q")
+	detach := press(m, "q")
+	playing := p.state
+	stop := press(m, "Q")
 
-	if p.stopped != 1 || cmd == nil {
-		t.Errorf("stopped %d, cmd nil = %v", p.stopped, cmd == nil)
+	if detach == nil || playing != player.Playing || stop == nil || m.server.(*fakeServer).last() != protocol.Quit {
+		t.Errorf("q cmd %v left %v; Q cmd %v sent %s", detach != nil, playing, stop != nil, m.server.(*fakeServer).last())
+	}
+}
+
+func TestReopeningShowsThePlayingQueueWithTheCursorOnTheSong(t *testing.T) {
+	m, p, f := beforeEach(t)
+	mix, _ := m.lib.CreatePlaylist("Mix")
+	mix, _, _ = m.lib.AddToPlaylist(mix, "c")
+	m.lib.AddToPlaylist(mix, "b")
+	srv := m.server
+	srv.Do(protocol.Request{Cmd: protocol.Play, ID: "b", Source: "Mix"}, true)
+
+	again := New(m.lib, m.leaf, srv, f)
+
+	if again.playlist == nil || again.playlist.Name != "Mix" || again.selected().ID != "b" || len(p.played) != 1 {
+		t.Errorf("playlist %v selected %s played %v", again.playlist, again.selected().ID, p.played)
+	}
+}
+
+func TestAServerThatStopsShowsAsGoneUntilAPlaybackKey(t *testing.T) {
+	m, p, _ := beforeEach(t)
+	gone := true
+	m.server.(*fakeServer).GoneFunc = func() bool { return gone }
+
+	m.Update(tickMsg{})
+	stopped := ansi.Strip(m.View())
+	press(m, "enter")
+
+	if !strings.Contains(stopped, "Server stopped") {
+		t.Errorf("view:\n%s", stopped)
+	}
+	if m.serverGone || strings.Join(p.played, ",") != "a.m4a" {
+		t.Errorf("after enter gone %v played %v", m.serverGone, p.played)
+	}
+}
+
+func TestALibraryChangeElsewhereReloadsTheList(t *testing.T) {
+	m, _, _ := beforeEach(t)
+	writeTrack(t, m.lib.Dir, "d", "Donna Summer", "Hot Stuff")
+	m.server.Do(protocol.Request{Cmd: protocol.Reload}, false)
+
+	m.Update(tickMsg{})
+
+	if len(m.tracks) != 4 {
+		t.Errorf("tracks %d, want the new song after the server's reload count moved", len(m.tracks))
 	}
 }
 
@@ -426,7 +491,8 @@ func TestListScrollsToKeepTheCursorVisible(t *testing.T) {
 
 func TestEmptyLibraryExplainsHowToStart(t *testing.T) {
 	p := &fakePlayer{done: make(chan struct{})}
-	m := New(library.NewLibrary(t.TempDir()), library.NewLibrary(t.TempDir()), p, fakeFetcher{})
+	lib := library.NewLibrary(t.TempDir())
+	m := New(lib, library.NewLibrary(t.TempDir()), newFakeServer(lib, p), fakeFetcher{})
 
 	press(m, "enter", "d", "r")
 
@@ -490,9 +556,11 @@ func TestVCyclesWaveformSpectrumAndOff(t *testing.T) {
 		return samples
 	}
 	press(m, "enter")
+	m.Update(tickMsg{})
 
 	wave := m.View()
 	press(m, "v")
+	m.Update(tickMsg{})
 	bars := m.View()
 	press(m, "v")
 	off := m.View()

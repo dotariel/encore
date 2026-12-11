@@ -3,17 +3,15 @@ package tui
 import (
 	"strings"
 	"testing"
-
-	"tapedeck/internal/library"
 )
 
 func TestThemePickerPreviewsThenKeepsTheChoice(t *testing.T) {
-	m, p, f := beforeEach(t)
+	m, _, f := beforeEach(t)
 
 	press(m, "T", "j")
 	previewing, picker := m.theme.name, m.View()
 	press(m, "enter")
-	reopened := New(m.lib, m.leaf, p, f)
+	reopened := New(m.lib, m.leaf, m.server, f)
 
 	if previewing != "deck-light" || !strings.Contains(picker, "deepspan") || !strings.Contains(picker, "Theme") {
 		t.Errorf("previewing %q; picker:\n%s", previewing, picker)
@@ -28,7 +26,7 @@ func TestEscInTheThemePickerPutsTheOldThemeBack(t *testing.T) {
 
 	press(m, "T", "j", "j", "esc")
 
-	if m.theme.name != "deck-dark" || m.mode != normal || m.lib.Settings() != (library.Settings{}) {
+	if m.theme.name != "deck-dark" || m.mode != normal || m.lib.Settings().Theme != "" {
 		t.Errorf("theme %q mode %v settings %+v", m.theme.name, m.mode, m.lib.Settings())
 	}
 }

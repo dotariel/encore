@@ -1,0 +1,130 @@
+// Package protocol is the wire format between the playback server and its clients:
+// newline-delimited JSON, one Request answered by one Reply, any number per connection.
+package protocol
+
+import (
+	"encoding/base64"
+	"encoding/binary"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+)
+
+const (
+	Hello    = "hello"
+	GetState = "state"
+	Frame    = "frame"
+	Play     = "play"
+	PlayList = "play_list"
+	Pause    = "pause"
+	Resume   = "resume"
+	Toggle   = "toggle"
+	Next     = "next"
+	Previous = "previous"
+	Seek     = "seek"
+	Volume   = "volume"
+	Shuffle  = "shuffle"
+	Stop     = "stop"
+	Reload   = "reload"
+	Quit     = "quit"
+)
+
+const (
+	Stopped = "stopped"
+	Playing = "playing"
+	Paused  = "paused"
+)
+
+// MaxSamples caps a frame's samples, about 90ms of audio.
+const MaxSamples = 4096
+
+type Request struct {
+	Cmd     string   `json:"cmd"`
+	ID      string   `json:"id,omitempty"`
+	Source  string   `json:"source,omitempty"`
+	Filter  string   `json:"filter,omitempty"`
+	To      *float64 `json:"to,omitempty"`
+	By      *float64 `json:"by,omitempty"`
+	On      *bool    `json:"on,omitempty"`
+	Samples int      `json:"samples,omitempty"`
+	// Library is the client's library directory, checked by hello against the server's.
+	Library string `json:"library,omitempty"`
+}
+
+type Reply struct {
+	OK      bool   `json:"ok"`
+	Error   string `json:"error,omitempty"`
+	State   *State `json:"state,omitempty"`
+	Version string `json:"version,omitempty"`
+	PID     int    `json:"pid,omitempty"`
+	Started string `json:"started,omitempty"`
+	// Samples are the frame's mono samples as base64 little-endian int16.
+	Samples string `json:"samples,omitempty"`
+}
+
+type State struct {
+	State    string  `json:"state"`
+	Song     *Song   `json:"song,omitempty"`
+	Position float64 `json:"position"`
+	Volume   float64 `json:"volume"`
+	Shuffle  bool    `json:"shuffle"`
+	Queue    Queue   `json:"queue"`
+	// Library counts reloads, so a client that sees it change re-reads its own list.
+	Library int    `json:"library"`
+	Error   string `json:"error,omitempty"`
+}
+
+type Song struct {
+	ID       string  `json:"id"`
+	Artist   string  `json:"artist"`
+	Title    string  `json:"title"`
+	Duration float64 `json:"duration"`
+}
+
+// Queue says where the playing song came from: a playlist, or All songs when Source is
+// empty, narrowed by Filter.
+type Queue struct {
+	Source string `json:"source,omitempty"`
+	Filter string `json:"filter,omitempty"`
+	Index  int    `json:"index"`
+	Length int    `json:"length"`
+}
+
+func Float(v float64) *float64 { return &v }
+
+func Bool(v bool) *bool { return &v }
+
+// SocketPath is TAPEDECK_SOCKET when set, else tapedeck.sock in XDG_RUNTIME_DIR, else a
+// per-user name in the temp directory.
+func SocketPath() string {
+	if p := os.Getenv("TAPEDECK_SOCKET"); p != "" {
+		return p
+	}
+	if dir := os.Getenv("XDG_RUNTIME_DIR"); dir != "" {
+		return filepath.Join(dir, "tapedeck.sock")
+	}
+	return filepath.Join(os.TempDir(), fmt.Sprintf("tapedeck-%d.sock", os.Getuid()))
+}
+
+func EncodeSamples(samples []float64) string {
+	buf := make([]byte, 2*len(samples))
+	for i, s := range samples {
+		v := int16(math.Round(min(max(s, -1), 1) * 32767))
+		binary.LittleEndian.PutUint16(buf[2*i:], uint16(v))
+	}
+	return base64.StdEncoding.EncodeToString(buf)
+}
+
+// DecodeSamples returns nil for anything that is not whole int16 samples.
+func DecodeSamples(encoded string) []float64 {
+	buf, err := base64.StdEncoding.DecodeString(encoded)
+	if err != nil || len(buf)%2 != 0 {
+		return nil
+	}
+	out := make([]float64, len(buf)/2)
+	for i := range out {
+		out[i] = float64(int16(binary.LittleEndian.Uint16(buf[2*i:]))) / 32767
+	}
+	return out
+}

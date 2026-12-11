@@ -8,9 +8,11 @@ import (
 
 const settingsFile = "settings.json"
 
-// Settings are the player's choices kept between runs.
+// Settings are the player's choices kept between runs. The TUI writes the theme and the
+// server the volume, so each changes only its own field through UpdateSettings.
 type Settings struct {
-	Theme string `json:"theme,omitempty"`
+	Theme  string   `json:"theme,omitempty"`
+	Volume *float64 `json:"volume,omitempty"`
 }
 
 // Settings reads the saved settings; a missing or unreadable file is the defaults.
@@ -23,7 +25,10 @@ func (l *Library) Settings() Settings {
 	return s
 }
 
-func (l *Library) SaveSettings(s Settings) error {
+// UpdateSettings reads the saved settings, applies change and writes them back.
+func (l *Library) UpdateSettings(change func(*Settings)) error {
+	s := l.Settings()
+	change(&s)
 	if err := os.MkdirAll(l.Dir, 0o755); err != nil {
 		return err
 	}

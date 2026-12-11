@@ -1,0 +1,464 @@
+// Package server is the playback daemon: it owns the player and the queue, and answers
+// clients over a Unix socket in the protocol package's format.
+package server
+
+import (
+	"bufio"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"net"
+	"os"
+	"sync"
+	"time"
+
+	"tapedeck/internal/library"
+	"tapedeck/internal/player"
+	"tapedeck/internal/protocol"
+)
+
+const (
+	// failLimit stops playback after this many songs in a row fail, so a broken library
+	// does not spin.
+	failLimit = 3
+	// quickEnd is how soon after starting a song's end counts as a failure: ffmpeg that
+	// cannot decode a file ends the stream at once rather than erroring.
+	quickEnd = time.Second
+)
+
+var ErrRunning = errors.New("already running")
+
+type Player interface {
+	Play(path string, duration float64) error
+	TogglePause()
+	Seek(delta float64) error
+	ChangeVolume(delta float64) float64
+	Volume() float64
+	Stop()
+	State() player.State
+	Position() float64
+	Samples(count int) []float64
+	Done() <-chan struct{}
+}
+
+type Server struct {
+	// IdleTimeout is how long the server waits, stopped and with no client, before it exits.
+	IdleTimeout time.Duration
+	idleCheck   time.Duration
+	Logf        func(format string, args ...any)
+
+	mu        sync.Mutex
+	lib       *library.Library
+	player    Player
+	queue     *queue
+	song      library.Track
+	startedAt time.Time
+	failures  int
+	err       string
+	reloads   int
+	version   string
+	started   time.Time
+	conns     map[net.Conn]bool
+	idleSince time.Time
+
+	ln       net.Listener
+	path     string
+	quit     chan struct{}
+	quitOnce sync.Once
+}
+
+// New starts the player at the saved volume.
+func New(lib *library.Library, p Player, version string) *Server {
+	s := &Server{
+		IdleTimeout: 30 * time.Minute,
+		idleCheck:   time.Minute,
+		Logf:        log.Printf,
+		lib:         lib,
+		player:      p,
+		queue:       newQueue(),
+		version:     version,
+		started:     time.Now(),
+		conns:       map[net.Conn]bool{},
+		quit:        make(chan struct{}),
+	}
+	if v := lib.Settings().Volume; v != nil {
+		p.ChangeVolume(*v - p.Volume())
+	}
+	return s
+}
+
+// Listen takes the socket at path. A server already answering there is ErrRunning; a
+// socket file nobody answers on is left from a crash and is replaced.
+func Listen(path string) (net.Listener, error) {
+	if conn, err := net.Dial("unix", path); err == nil {
+		conn.Close()
+		return nil, ErrRunning
+	}
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("removing stale socket: %w", err)
+	}
+	ln, err := net.Listen("unix", path)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.Chmod(path, 0o600); err != nil {
+		ln.Close()
+		return nil, err
+	}
+	return ln, nil
+}
+
+// Serve answers clients on ln until quit, a signal through Close, or the idle timeout.
+func (s *Server) Serve(ln net.Listener) error {
+	s.mu.Lock()
+	s.ln, s.path, s.idleSince = ln, ln.Addr().String(), time.Now()
+	s.mu.Unlock()
+	go s.followPlayer()
+	go s.watchIdle()
+	s.Logf("serving %s on %s", s.lib.Dir, s.path)
+	for {
+		conn, err := ln.Accept()
+		if err != nil {
+			select {
+			case <-s.quit:
+				return nil
+			default:
+				return err
+			}
+		}
+		go s.serveConn(conn)
+	}
+}
+
+// Close stops the music, disconnects every client and removes the socket.
+func (s *Server) Close() {
+	s.quitOnce.Do(func() {
+		close(s.quit)
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.player.Stop()
+		for conn := range s.conns {
+			conn.Close()
+		}
+		if s.ln != nil {
+			s.ln.Close()
+			os.Remove(s.path)
+		}
+		s.Logf("stopped")
+	})
+}
+
+func (s *Server) serveConn(conn net.Conn) {
+	s.mu.Lock()
+	s.conns[conn] = true
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		delete(s.conns, conn)
+		s.idleSince = time.Now()
+		s.mu.Unlock()
+		conn.Close()
+	}()
+	r := bufio.NewReader(conn)
+	enc := json.NewEncoder(conn)
+	for {
+		line, err := r.ReadBytes('\n')
+		if err != nil {
+			return
+		}
+		var req protocol.Request
+		reply := protocol.Reply{Error: "bad request: not JSON"}
+		if json.Unmarshal(line, &req) == nil {
+			reply = s.Do(req)
+		}
+		if enc.Encode(reply) != nil {
+			return
+		}
+		if req.Cmd == protocol.Quit && reply.OK {
+			go s.Close()
+			return
+		}
+	}
+}
+
+// Do handles one request and returns the state after it.
+func (s *Server) Do(req protocol.Request) protocol.Reply {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	reply, err := s.do(req)
+	if err != nil {
+		return protocol.Reply{Error: err.Error()}
+	}
+	reply.OK = true
+	state := s.stateLocked()
+	reply.State = &state
+	return reply
+}
+
+func (s *Server) do(req protocol.Request) (protocol.Reply, error) {
+	var reply protocol.Reply
+	switch req.Cmd {
+	case protocol.Hello, protocol.GetState, protocol.Frame:
+	default:
+		// A person or agent asking for something starts the count of failed songs over.
+		s.failures = 0
+	}
+	switch req.Cmd {
+	case protocol.Hello:
+		if req.Library != "" && req.Library != s.lib.Dir {
+			return reply, fmt.Errorf("the server plays from %s, not %s; stop it with tapedeck server stop", s.lib.Dir, req.Library)
+		}
+		reply.Version, reply.PID, reply.Started = s.version, os.Getpid(), s.started.Format(time.RFC3339)
+	case protocol.GetState, protocol.Quit:
+	case protocol.Frame:
+		if s.player.State() != player.Stopped {
+			reply.Samples = protocol.EncodeSamples(s.player.Samples(min(max(req.Samples, 0), protocol.MaxSamples)))
+		}
+	case protocol.Play:
+		ids, err := s.ids(req.Source, req.Filter)
+		if err != nil {
+			return reply, err
+		}
+		if err := s.queue.set(req.Source, req.Filter, ids, req.ID); err != nil {
+			return reply, err
+		}
+		return reply, s.startLocked(req.ID)
+	case protocol.PlayList:
+		ids, err := s.ids(req.Source, "")
+		if err != nil {
+			return reply, err
+		}
+		if err := s.queue.start(req.Source, ids); err != nil {
+			return reply, err
+		}
+		return reply, s.startLocked(s.queue.current())
+	case protocol.Pause:
+		if s.player.State() == player.Playing {
+			s.player.TogglePause()
+		}
+	case protocol.Resume:
+		return reply, s.resumeLocked()
+	case protocol.Toggle:
+		if s.player.State() != player.Stopped {
+			s.player.TogglePause()
+			break
+		}
+		return reply, s.resumeLocked()
+	case protocol.Next:
+		if id := s.queue.next(); id != "" {
+			return reply, s.startLocked(id)
+		}
+	case protocol.Previous:
+		if id := s.queue.previous(); id != "" {
+			return reply, s.startLocked(id)
+		}
+	case protocol.Seek:
+		switch {
+		case req.To != nil:
+			return reply, s.player.Seek(*req.To - s.player.Position())
+		case req.By != nil:
+			return reply, s.player.Seek(*req.By)
+		}
+		return reply, errors.New("seek needs to or by")
+	case protocol.Volume:
+		target := s.player.Volume()
+		switch {
+		case req.To != nil:
+			target = *req.To
+		case req.By != nil:
+			target += *req.By
+		default:
+			return reply, errors.New("volume needs to or by")
+		}
+		v := s.player.ChangeVolume(min(max(target, 0), 1) - s.player.Volume())
+		if err := s.lib.UpdateSettings(func(st *library.Settings) { st.Volume = &v }); err != nil {
+			s.Logf("saving volume: %v", err)
+		}
+	case protocol.Shuffle:
+		s.queue.shuffle = !s.queue.shuffle
+		if req.On != nil {
+			s.queue.shuffle = *req.On
+		}
+	case protocol.Stop:
+		s.player.Stop()
+	case protocol.Reload:
+		if req.Source != "" {
+			s.queue.source = req.Source
+		}
+		s.reloadLocked()
+	default:
+		return reply, fmt.Errorf("unknown command %q", req.Cmd)
+	}
+	return reply, nil
+}
+
+// ids lists the songs of source (a playlist, or All songs when empty) narrowed by filter.
+func (s *Server) ids(source, filter string) ([]string, error) {
+	tracks, err := s.lib.Load()
+	if err != nil {
+		return nil, err
+	}
+	if source != "" {
+		p, err := s.lib.Playlist(source)
+		if err != nil {
+			return nil, err
+		}
+		tracks = p.Songs(tracks)
+	}
+	if filter != "" {
+		tracks = library.Match(tracks, filter)
+	}
+	ids := make([]string, len(tracks))
+	for i, t := range tracks {
+		ids[i] = t.ID
+	}
+	return ids, nil
+}
+
+func (s *Server) resumeLocked() error {
+	switch {
+	case s.player.State() == player.Paused:
+		s.player.TogglePause()
+	case s.player.State() == player.Stopped && s.queue.current() != "":
+		return s.startLocked(s.queue.current())
+	}
+	return nil
+}
+
+// startLocked plays id, moving on through the queue past songs that fail, up to failLimit.
+func (s *Server) startLocked(id string) error {
+	s.err = ""
+	for {
+		err := s.playLocked(id)
+		if err == nil {
+			return nil
+		}
+		s.failures++
+		s.Logf("skipping %s: %v", id, err)
+		s.err = err.Error()
+		if s.failures >= failLimit || len(s.queue.ids) < 2 {
+			return s.giveUpLocked()
+		}
+		id = s.queue.next()
+	}
+}
+
+func (s *Server) playLocked(id string) error {
+	t, err := s.lib.Get(id)
+	if err != nil {
+		return err
+	}
+	if err := s.player.Play(s.lib.AudioPath(id), t.Duration); err != nil {
+		return fmt.Errorf("playing %s: %w", t.Name(), err)
+	}
+	s.song, s.startedAt = t, time.Now()
+	return nil
+}
+
+func (s *Server) giveUpLocked() error {
+	s.player.Stop()
+	s.err = fmt.Sprintf("stopped after %d songs failed in a row; last: %s", s.failures, s.err)
+	s.failures = 0
+	return errors.New(s.err)
+}
+
+// followPlayer plays the next song in the queue each time one ends.
+func (s *Server) followPlayer() {
+	for {
+		select {
+		case <-s.quit:
+			return
+		case <-s.player.Done():
+		}
+		s.mu.Lock()
+		if time.Since(s.startedAt) < quickEnd {
+			s.failures++
+			s.err = "skipped " + s.song.Name() + ": it ended as soon as it started"
+			s.Logf("%s", s.err)
+		} else {
+			s.failures = 0
+		}
+		if s.failures >= failLimit {
+			s.giveUpLocked()
+		} else if id := s.queue.next(); id != "" {
+			if err := s.startLocked(id); err != nil {
+				s.Logf("%v", err)
+			}
+		}
+		s.mu.Unlock()
+	}
+}
+
+// reloadLocked re-reads the queue's songs: a deleted current song gives way to the next,
+// and a deleted playlist leaves the queue in All songs.
+func (s *Server) reloadLocked() {
+	s.reloads++
+	ids, err := s.ids(s.queue.source, s.queue.filter)
+	if errors.Is(err, library.ErrPlaylistNotFound) && s.queue.source != "" {
+		s.queue.source = ""
+		ids, err = s.ids("", s.queue.filter)
+	}
+	if err != nil {
+		s.Logf("reload: %v", err)
+	}
+	if !s.queue.replace(ids) {
+		if t, err := s.lib.Get(s.queue.current()); err == nil {
+			s.song = t
+		}
+		return
+	}
+	if s.player.State() == player.Stopped {
+		return
+	}
+	if id := s.queue.current(); id != "" {
+		if err := s.startLocked(id); err != nil {
+			s.Logf("%v", err)
+		}
+		return
+	}
+	s.player.Stop()
+}
+
+func (s *Server) watchIdle() {
+	t := time.NewTicker(s.idleCheck)
+	defer t.Stop()
+	for {
+		select {
+		case <-s.quit:
+			return
+		case <-t.C:
+		}
+		s.mu.Lock()
+		busy := len(s.conns) > 0 || s.player.State() != player.Stopped
+		if busy {
+			s.idleSince = time.Now()
+		}
+		idle := !busy && time.Since(s.idleSince) >= s.IdleTimeout
+		s.mu.Unlock()
+		if idle {
+			s.Logf("idle for %v; exiting", s.IdleTimeout)
+			s.Close()
+			return
+		}
+	}
+}
+
+func (s *Server) stateLocked() protocol.State {
+	st := protocol.State{
+		State:   s.player.State().String(),
+		Volume:  s.player.Volume(),
+		Shuffle: s.queue.shuffle,
+		Queue: protocol.Queue{
+			Source: s.queue.source, Filter: s.queue.filter,
+			Index: s.queue.index, Length: len(s.queue.ids),
+		},
+		Library: s.reloads,
+		Error:   s.err,
+	}
+	if st.State != protocol.Stopped {
+		st.Position = s.player.Position()
+		st.Song = &protocol.Song{ID: s.song.ID, Artist: s.song.Artist, Title: s.song.Title, Duration: s.song.Duration}
+	}
+	return st
+}

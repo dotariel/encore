@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"tapedeck/internal/library"
-	"tapedeck/internal/player"
+	"tapedeck/internal/protocol"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
@@ -118,7 +118,7 @@ func (m *Model) list() string {
 func (m *Model) entry(i int, t library.Track) []string {
 	w := m.listWidth() - 4
 	note := ""
-	if t.ID == m.playing.ID {
+	if t.ID == m.playingID() {
 		note = m.st.key.Render("♪ ")
 	}
 	length := FormatDuration(t.Duration)
@@ -170,17 +170,22 @@ func center(line string, width int) string {
 }
 
 func (m *Model) songLines() []string {
-	if m.playing.ID == "" || m.player.State() == player.Stopped {
+	switch {
+	case m.serverGone:
+		return []string{m.st.dim.Render("Server stopped"), m.st.faint.Render("a playback key starts it again")}
+	case m.state.Error != "" && m.playingID() == "":
+		return []string{m.st.status.Render("Stopped"), m.st.faint.Render(m.state.Error)}
+	case m.playingID() == "":
 		return []string{m.st.dim.Render("Nothing playing"), m.st.faint.Render("enter plays the selected song")}
 	}
-	return []string{m.st.bright.Render(m.playing.Title), m.st.dim.Render(m.playing.Artist)}
+	return []string{m.st.bright.Render(m.state.Song.Title), m.st.dim.Render(m.state.Song.Artist)}
 }
 
 func (m *Model) visualizer(width, rows int) []string {
 	if m.viz == vizSpectrum {
 		return spectrumBars(m.levels, m.peaks, rows, m.st)
 	}
-	lines := waveform(m.player.Samples(waveSamples), width, rows)
+	lines := waveform(m.samples, width, rows)
 	for i, line := range lines {
 		lines[i] = m.st.accent.Render(line)
 	}
@@ -191,8 +196,8 @@ func (m *Model) visualizer(width, rows int) []string {
 // under its right.
 func (m *Model) progress(width int) []string {
 	pos, dur := 0.0, 0.0
-	if m.playing.ID != "" && m.player.State() != player.Stopped {
-		pos, dur = m.player.Position(), m.playing.Duration
+	if m.playingID() != "" {
+		pos, dur = m.state.Position, m.state.Song.Duration
 	}
 	filled := 0
 	if dur > 0 {
@@ -208,12 +213,12 @@ func (m *Model) progress(width int) []string {
 // and shuffle, when on, to the right.
 func (m *Model) transport() string {
 	icon := "▶"
-	if m.player.State() == player.Playing {
+	if m.state.State == protocol.Playing {
 		icon = "❚❚"
 	}
-	vol := fmt.Sprintf("vol %d%%", int(m.player.Volume()*100+0.5))
+	vol := fmt.Sprintf("vol %d%%", int(m.state.Volume*100+0.5))
 	shuffle := strings.Repeat(" ", len("shuffle"))
-	if m.shuffle {
+	if m.state.Shuffle {
 		shuffle = "shuffle"
 	}
 	return m.st.faint.Render(fmt.Sprintf("%-7s", vol)) + "      " + m.st.faint.Render("«") + "      " +

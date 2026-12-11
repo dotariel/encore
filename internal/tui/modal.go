@@ -22,7 +22,7 @@ var helpColumns = [2][]keyGroup{
 	},
 	{
 		{"Playlists", [][2]string{{"tab", "pick a playlist"}, {"o", "add to playlist"}, {"x", "remove from it"}, {"J/K", "move in it"}}},
-		{"View", [][2]string{{"v", "visualizer"}, {"T", "theme"}, {"?", "these keys"}, {"q", "quit"}}},
+		{"View", [][2]string{{"v", "visualizer"}, {"T", "theme"}, {"?", "these keys"}, {"q", "quit, music plays on"}, {"Q", "stop music and quit"}}},
 	},
 }
 
@@ -53,7 +53,8 @@ func (m *Model) themeKey(msg tea.KeyMsg) tea.Cmd {
 	case "enter":
 		m.mode = normal
 		m.status = "Theme: " + m.theme.name
-		if err := m.lib.SaveSettings(library.Settings{Theme: m.theme.name}); err != nil {
+		name := m.theme.name
+		if err := m.lib.UpdateSettings(func(s *library.Settings) { s.Theme = name }); err != nil {
 			m.status += " (not saved: " + err.Error() + ")"
 		}
 		return nil
@@ -88,7 +89,7 @@ func (m *Model) helpBox() []string {
 		if i < len(cols[1]) {
 			right = cols[1][i]
 		}
-		body = append(body, padRight(left, 26)+right)
+		body = append(body, padRight(left, 28)+right)
 	}
 	return m.box("Keys", body, m.keyHints([][2]string{{"esc", "close"}}))
 }

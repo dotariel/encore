@@ -3,12 +3,15 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"tapedeck/internal/client"
 	"tapedeck/internal/library"
+	"tapedeck/internal/protocol"
 )
 
 type result struct {
@@ -33,6 +36,14 @@ func beforeEach(t *testing.T) (lib, leaf string) {
 	lib, leaf = t.TempDir(), t.TempDir()
 	t.Setenv("TAPEDECK_LIBRARY", lib)
 	t.Setenv("LEAF_AUDIO_DIR", leaf)
+	t.Setenv("TAPEDECK_SOCKET", sockPath(t))
+	original := newClient
+	newClient = func(l *library.Library) *client.Client {
+		c := client.New(protocol.SocketPath(), l.Dir)
+		c.Start = func() error { return errors.New("tests never start a real server") }
+		return c
+	}
+	t.Cleanup(func() { newClient = original })
 	writeTrack(t, lib, "aaaaaaaaaaa", "Kenny Loggins", "Danger Zone")
 	writeTrack(t, lib, "bbbbbbbbbbb", "Shakira", "Dai Dai")
 	return lib, leaf

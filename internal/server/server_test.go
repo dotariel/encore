@@ -1,0 +1,471 @@
+package server
+
+import (
+	"bufio"
+	"encoding/json"
+	"errors"
+	"net"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"tapedeck/internal/library"
+	"tapedeck/internal/player"
+	"tapedeck/internal/protocol"
+)
+
+type fakePlayer struct {
+	mu       sync.Mutex
+	PlayFunc func(path string) error
+	played   []string
+	state    player.State
+	volume   float64
+	position float64
+	done     chan struct{}
+}
+
+func (f *fakePlayer) Play(path string, duration float64) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.PlayFunc != nil {
+		if err := f.PlayFunc(path); err != nil {
+			return err
+		}
+	}
+	f.played = append(f.played, strings.TrimSuffix(filepath.Base(path), ".m4a"))
+	f.state, f.position = player.Playing, 0
+	return nil
+}
+
+func (f *fakePlayer) TogglePause() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	switch f.state {
+	case player.Playing:
+		f.state = player.Paused
+	case player.Paused:
+		f.state = player.Playing
+	}
+}
+
+func (f *fakePlayer) Seek(delta float64) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.position += delta
+	return nil
+}
+
+func (f *fakePlayer) ChangeVolume(delta float64) float64 {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.volume += delta
+	return f.volume
+}
+
+func (f *fakePlayer) Volume() float64 {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.volume
+}
+
+func (f *fakePlayer) Stop() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.state = player.Stopped
+}
+
+func (f *fakePlayer) State() player.State {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.state
+}
+
+func (f *fakePlayer) Position() float64 {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.position
+}
+
+func (f *fakePlayer) Samples(count int) []float64 { return make([]float64, count) }
+
+func (f *fakePlayer) Done() <-chan struct{} { return f.done }
+
+func (f *fakePlayer) playedIDs() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return strings.Join(f.played, ",")
+}
+
+func writeTrack(t *testing.T, dir, id, artist, title string) {
+	meta, _ := json.Marshal(library.Track{ID: id, Artist: artist, Title: title, Duration: 200})
+	if err := os.WriteFile(filepath.Join(dir, id+".json"), meta, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, id+".m4a"), []byte("a"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// beforeEach builds a server over four songs, sorted a to d, with a playlist "Mix" of c then a.
+func beforeEach(t *testing.T) (*Server, *fakePlayer, *library.Library) {
+	lib := library.NewLibrary(t.TempDir())
+	writeTrack(t, lib.Dir, "a", "Abba", "Waterloo")
+	writeTrack(t, lib.Dir, "b", "Blondie", "Call Me")
+	writeTrack(t, lib.Dir, "c", "Cher", "Believe")
+	writeTrack(t, lib.Dir, "d", "Daft Punk", "Da Funk")
+	mix, err := lib.CreatePlaylist("Mix")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mix.IDs = []string{"c", "a"}
+	if err := lib.SavePlaylist(mix); err != nil {
+		t.Fatal(err)
+	}
+	p := &fakePlayer{volume: 1, done: make(chan struct{}, 1)}
+	s := New(lib, p, "test")
+	s.Logf = func(string, ...any) {}
+	t.Cleanup(s.Close)
+	return s, p, lib
+}
+
+func do(t *testing.T, s *Server, req protocol.Request) protocol.State {
+	t.Helper()
+	reply := s.Do(req)
+	if !reply.OK {
+		t.Fatalf("%s: %s", req.Cmd, reply.Error)
+	}
+	return *reply.State
+}
+
+func TestPlayBuildsTheQueueFromTheSourceAndFilter(t *testing.T) {
+	s, p, _ := beforeEach(t)
+
+	st := do(t, s, protocol.Request{Cmd: protocol.Play, ID: "b", Filter: "o"})
+	do(t, s, protocol.Request{Cmd: protocol.Next})
+	do(t, s, protocol.Request{Cmd: protocol.Next})
+
+	if st.State != protocol.Playing || st.Song.Title != "Call Me" || st.Queue.Length != 2 || st.Queue.Index != 1 {
+		t.Errorf("state %+v song %+v", st, st.Song)
+	}
+	if p.playedIDs() != "b,a,b" {
+		t.Errorf("played %s, want b,a,b: the filter keeps Blondie and Abba", p.playedIDs())
+	}
+}
+
+func TestPlayListPlaysAPlaylistInItsOwnOrder(t *testing.T) {
+	s, p, _ := beforeEach(t)
+
+	st := do(t, s, protocol.Request{Cmd: protocol.PlayList, Source: "Mix"})
+	do(t, s, protocol.Request{Cmd: protocol.Next})
+
+	if p.playedIDs() != "c,a" || st.Queue.Source != "Mix" {
+		t.Errorf("played %s source %q", p.playedIDs(), st.Queue.Source)
+	}
+}
+
+func TestRequestsTheServerCannotHonorAreErrors(t *testing.T) {
+	s, _, _ := beforeEach(t)
+	testCases := []struct {
+		req  protocol.Request
+		want string
+	}{
+		{protocol.Request{Cmd: "dance"}, `unknown command "dance"`},
+		{protocol.Request{Cmd: protocol.Play, ID: "d", Source: "Mix"}, "d is not in Mix"},
+		{protocol.Request{Cmd: protocol.PlayList, Source: "Nope"}, "no playlist"},
+		{protocol.Request{Cmd: protocol.Seek}, "seek needs to or by"},
+		{protocol.Request{Cmd: protocol.Hello, Library: "/elsewhere"}, "the server plays from"},
+	}
+
+	for _, tc := range testCases {
+		reply := s.Do(tc.req)
+		if reply.OK || !strings.Contains(reply.Error, tc.want) {
+			t.Errorf("%s: ok %v error %q, want %q", tc.req.Cmd, reply.OK, reply.Error, tc.want)
+		}
+	}
+}
+
+func TestPauseResumeAndToggle(t *testing.T) {
+	s, _, _ := beforeEach(t)
+	do(t, s, protocol.Request{Cmd: protocol.Play, ID: "a"})
+
+	paused := do(t, s, protocol.Request{Cmd: protocol.Pause}).State
+	resumed := do(t, s, protocol.Request{Cmd: protocol.Resume}).State
+	toggled := do(t, s, protocol.Request{Cmd: protocol.Toggle}).State
+	do(t, s, protocol.Request{Cmd: protocol.Stop})
+	restarted := do(t, s, protocol.Request{Cmd: protocol.Toggle})
+
+	if paused != "paused" || resumed != "playing" || toggled != "paused" || restarted.State != "playing" || restarted.Song.ID != "a" {
+		t.Errorf("paused %s resumed %s toggled %s restarted %s", paused, resumed, toggled, restarted.State)
+	}
+}
+
+func TestSeekAndVolumeAndTheVolumeIsSaved(t *testing.T) {
+	s, p, lib := beforeEach(t)
+	do(t, s, protocol.Request{Cmd: protocol.Play, ID: "a"})
+
+	do(t, s, protocol.Request{Cmd: protocol.Seek, To: protocol.Float(90)})
+	do(t, s, protocol.Request{Cmd: protocol.Seek, By: protocol.Float(-30)})
+	do(t, s, protocol.Request{Cmd: protocol.Volume, By: protocol.Float(-0.7)})
+	st := do(t, s, protocol.Request{Cmd: protocol.Volume, By: protocol.Float(-5)})
+	do(t, s, protocol.Request{Cmd: protocol.Volume, To: protocol.Float(0.4)})
+	again := New(lib, &fakePlayer{volume: 1}, "test")
+
+	if p.Position() != 60 || st.Volume != 0 {
+		t.Errorf("position %v volume %v, want 60 and 0", p.Position(), st.Volume)
+	}
+	if v := again.player.Volume(); v < 0.39 || v > 0.41 {
+		t.Errorf("a new server starts at %v, want the saved 0.4", v)
+	}
+}
+
+func TestASongEndingPlaysTheNextOne(t *testing.T) {
+	s, p, _ := beforeEach(t)
+	ln, _ := Listen(sockPath(t))
+	go s.Serve(ln)
+	do(t, s, protocol.Request{Cmd: protocol.Play, ID: "c"})
+	s.mu.Lock()
+	s.startedAt = time.Now().Add(-time.Minute)
+	s.mu.Unlock()
+
+	p.done <- struct{}{}
+
+	waitFor(t, func() bool { return p.playedIDs() == "c,d" })
+}
+
+func TestSongsThatEndAtOnceAreSkippedThenPlaybackStops(t *testing.T) {
+	s, p, _ := beforeEach(t)
+	ln, _ := Listen(sockPath(t))
+	go s.Serve(ln)
+	do(t, s, protocol.Request{Cmd: protocol.Play, ID: "a"})
+
+	for range failLimit {
+		p.done <- struct{}{}
+		time.Sleep(20 * time.Millisecond)
+	}
+
+	waitFor(t, func() bool { return p.State() == player.Stopped })
+	st := do(t, s, protocol.Request{Cmd: protocol.GetState})
+	if !strings.Contains(st.Error, "stopped after 3 songs failed") {
+		t.Errorf("error %q", st.Error)
+	}
+}
+
+func TestPlayErrorsSkipToTheNextSong(t *testing.T) {
+	s, p, _ := beforeEach(t)
+	p.PlayFunc = func(path string) error {
+		if strings.HasSuffix(path, "a.m4a") {
+			return errors.New("ffmpeg missing")
+		}
+		return nil
+	}
+
+	st := do(t, s, protocol.Request{Cmd: protocol.Play, ID: "a"})
+
+	if st.Song.ID != "b" || !strings.Contains(st.Error, "ffmpeg missing") {
+		t.Errorf("song %v error %q, want b and the skip reason", st.Song, st.Error)
+	}
+}
+
+func TestReloadMovesPastADeletedSongAndCountsReloads(t *testing.T) {
+	s, p, lib := beforeEach(t)
+	do(t, s, protocol.Request{Cmd: protocol.Play, ID: "b"})
+	b, _ := lib.Get("b")
+	if err := lib.Delete(b); err != nil {
+		t.Fatal(err)
+	}
+
+	st := do(t, s, protocol.Request{Cmd: protocol.Reload})
+
+	if st.Song.ID != "c" || p.playedIDs() != "b,c" || st.Library != 1 || st.Queue.Length != 3 {
+		t.Errorf("song %v played %s library %d length %d", st.Song, p.playedIDs(), st.Library, st.Queue.Length)
+	}
+}
+
+func TestReloadPicksUpARename(t *testing.T) {
+	s, _, lib := beforeEach(t)
+	do(t, s, protocol.Request{Cmd: protocol.Play, ID: "a"})
+	a, _ := lib.Get("a")
+	lib.Rename(a, "ABBA", "Waterloo")
+
+	st := do(t, s, protocol.Request{Cmd: protocol.Reload})
+
+	if st.Song.Artist != "ABBA" {
+		t.Errorf("artist %q, want ABBA", st.Song.Artist)
+	}
+}
+
+func TestFrameCarriesSamplesWhilePlaying(t *testing.T) {
+	s, _, _ := beforeEach(t)
+	stopped := s.Do(protocol.Request{Cmd: protocol.Frame, Samples: 8})
+	do(t, s, protocol.Request{Cmd: protocol.Play, ID: "a"})
+
+	playing := s.Do(protocol.Request{Cmd: protocol.Frame, Samples: 99999})
+
+	if stopped.Samples != "" || len(protocol.DecodeSamples(playing.Samples)) != protocol.MaxSamples {
+		t.Errorf("stopped samples %q, playing %d", stopped.Samples, len(protocol.DecodeSamples(playing.Samples)))
+	}
+}
+
+func TestClientsShareOneServerOverTheSocket(t *testing.T) {
+	s, _, _ := beforeEach(t)
+	path := sockPath(t)
+	ln, err := Listen(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go s.Serve(ln)
+	one, two := dial(t, path), dial(t, path)
+
+	one.send(t, `{"cmd":"play","id":"c"}`)
+	got := two.send(t, `{"cmd":"state"}`)
+	bad := two.send(t, `nope`)
+	after := two.send(t, `{"cmd":"state"}`)
+
+	if got.State.Song.ID != "c" || bad.OK || !after.OK {
+		t.Errorf("second client saw %+v; bad %+v; after %+v", got.State.Song, bad, after)
+	}
+	if info, _ := os.Stat(path); info.Mode().Perm() != 0o600 {
+		t.Errorf("socket mode %v, want 0600", info.Mode().Perm())
+	}
+}
+
+func TestListenRefusesARunningServerAndReplacesAStaleSocket(t *testing.T) {
+	path := sockPath(t)
+	os.WriteFile(path, nil, 0o600)
+
+	ln, err := Listen(path)
+	if err != nil {
+		t.Fatalf("stale socket not replaced: %v", err)
+	}
+	defer ln.Close()
+	_, second := Listen(path)
+
+	if !errors.Is(second, ErrRunning) {
+		t.Errorf("second Listen = %v, want ErrRunning", second)
+	}
+}
+
+func TestQuitStopsTheMusicAndRemovesTheSocket(t *testing.T) {
+	s, p, _ := beforeEach(t)
+	path := sockPath(t)
+	ln, _ := Listen(path)
+	served := make(chan error)
+	go func() { served <- s.Serve(ln) }()
+	do(t, s, protocol.Request{Cmd: protocol.Play, ID: "a"})
+
+	reply := dial(t, path).send(t, `{"cmd":"quit"}`)
+
+	if err := <-served; err != nil || !reply.OK || p.State() != player.Stopped {
+		t.Errorf("serve %v reply %+v state %v", err, reply, p.State())
+	}
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("socket still there: %v", err)
+	}
+}
+
+func TestAStoppedServerWithNoClientsExitsWhenIdle(t *testing.T) {
+	s, _, _ := beforeEach(t)
+	s.IdleTimeout, s.idleCheck = 30*time.Millisecond, 5*time.Millisecond
+	ln, _ := Listen(sockPath(t))
+	served := make(chan error)
+	go func() { served <- s.Serve(ln) }()
+
+	select {
+	case err := <-served:
+		if err != nil {
+			t.Errorf("serve = %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("idle server never exited")
+	}
+}
+
+func TestAPausedServerStaysUp(t *testing.T) {
+	s, _, _ := beforeEach(t)
+	s.IdleTimeout, s.idleCheck = 30*time.Millisecond, 5*time.Millisecond
+	do(t, s, protocol.Request{Cmd: protocol.Play, ID: "a"})
+	do(t, s, protocol.Request{Cmd: protocol.Pause})
+	ln, _ := Listen(sockPath(t))
+	served := make(chan error)
+	go func() { served <- s.Serve(ln) }()
+
+	select {
+	case <-served:
+		t.Fatal("paused server exited")
+	case <-time.After(150 * time.Millisecond):
+	}
+}
+
+type conn struct {
+	net.Conn
+	r *bufio.Reader
+}
+
+func dial(t *testing.T, path string) conn {
+	t.Helper()
+	c, err := net.Dial("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { c.Close() })
+	return conn{c, bufio.NewReader(c)}
+}
+
+func (c conn) send(t *testing.T, line string) protocol.Reply {
+	t.Helper()
+	if _, err := c.Write([]byte(line + "\n")); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := c.r.ReadBytes('\n')
+	if err != nil {
+		t.Fatal(err)
+	}
+	var reply protocol.Reply
+	if err := json.Unmarshal(raw, &reply); err != nil {
+		t.Fatal(err)
+	}
+	return reply
+}
+
+func waitFor(t *testing.T, ok func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for !ok() {
+		if time.Now().After(deadline) {
+			t.Fatal("condition never held")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// sockPath is a socket path short enough for macOS, which caps them at 104 bytes; the
+// test's own temp dir is longer than that.
+func sockPath(t *testing.T) string {
+	dir, err := os.MkdirTemp("/tmp", "td")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	return filepath.Join(dir, "s.sock")
+}
+
+func TestReloadFollowsARenamedPlaylistAndLeavesADeletedOne(t *testing.T) {
+	s, _, lib := beforeEach(t)
+	do(t, s, protocol.Request{Cmd: protocol.PlayList, Source: "Mix"})
+	mix, _ := lib.Playlist("Mix")
+	party, _ := lib.RenamePlaylist(mix, "Party")
+
+	renamed := do(t, s, protocol.Request{Cmd: protocol.Reload, Source: "Party"})
+	lib.DeletePlaylist(party)
+	deleted := do(t, s, protocol.Request{Cmd: protocol.Reload})
+
+	if renamed.Queue.Source != "Party" || renamed.Queue.Length != 2 {
+		t.Errorf("after rename: %+v", renamed.Queue)
+	}
+	if deleted.Queue.Source != "" || deleted.Queue.Length != 4 || deleted.Song.ID != "c" {
+		t.Errorf("after delete: %+v song %v, want All songs still on c", deleted.Queue, deleted.Song)
+	}
+}

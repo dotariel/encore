@@ -154,6 +154,19 @@ func Find(tracks []Track, query string) []Track {
 	return matches
 }
 
+// Match keeps the tracks whose "Artist Title" contains filter, ignoring case. Unlike Find
+// it never reads a list number, so typing a digit into a filter does not jump to one song.
+func Match(tracks []Track, filter string) []Track {
+	q := strings.ToLower(strings.TrimSpace(filter))
+	var out []Track
+	for _, t := range tracks {
+		if strings.Contains(strings.ToLower(t.Artist+" "+t.Title), q) {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
 func One(tracks []Track, query string) (Track, error) {
 	matches := Find(tracks, query)
 	switch len(matches) {
