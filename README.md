@@ -335,5 +335,5 @@ git tag -a v0.2.0 -m "encore v0.2.0" && git push origin v0.2.0
 make release VERSION=v0.2.0
 ```
 
-`make release` also points `Formula/encore.rb` at the new tag and pushes that to `master`, which is what
+`make release` also points `HomebrewFormula/encore.rb` at the new tag and pushes that to `master`, which is what
 `brew upgrade` reads.

@@ -39,5 +39,5 @@ release: test
 	scripts/dist.sh $(VERSION)
 	gh release create $(VERSION) dist/*.tar.gz dist/*.zip dist/checksums.txt --title "encore $(VERSION)" --generate-notes --verify-tag
 	scripts/bump-formula.sh $(VERSION)
-	git commit -m "Point the Homebrew formula at $(VERSION)" Formula/encore.rb
+	git commit -m "Point the Homebrew formula at $(VERSION)" HomebrewFormula/encore.rb
 	git push origin HEAD
