@@ -202,25 +202,26 @@ func TestDirectoriesFollowTheEnvironment(t *testing.T) {
 		t.Errorf("LibraryDir %q LeafCacheDir %q", LibraryDir(), LeafCacheDir())
 	}
 	t.Setenv("ENCORE_LIBRARY", "")
-	if !strings.HasSuffix(LibraryDir(), filepath.Join("Music", "encore")) {
+	if !strings.HasSuffix(LibraryDir(), filepath.Join(".encore", "library")) {
 		t.Errorf("default LibraryDir %q", LibraryDir())
 	}
 }
 
 func TestDefaultLibraryMovesAnOldFolderOverOnce(t *testing.T) {
-	testCases := []string{"tapedeck", "leaf-audio"}
+	testCases := []string{"encore", "tapedeck", "leaf-audio"}
 
 	for _, old := range testCases {
 		home := t.TempDir()
 		t.Setenv("HOME", home)
 		t.Setenv("ENCORE_LIBRARY", "")
+		t.Setenv("ENCORE_SOCKET", filepath.Join(home, "no-server.sock"))
 		writeTrack(t, filepath.Join(home, "Music", old), "aaaaaaaaaaa", "Kenny Loggins", "Danger Zone")
 
 		dir := LibraryDir()
 		writeTrack(t, filepath.Join(home, "Music", old), "bbbbbbbbbbb", "Shakira", "Dai Dai")
 		LibraryDir()
 
-		if dir != filepath.Join(home, "Music", "encore") {
+		if dir != filepath.Join(home, ".encore", "library") {
 			t.Errorf("%s: LibraryDir = %q", old, dir)
 		}
 		if _, err := os.Stat(filepath.Join(dir, "aaaaaaaaaaa.m4a")); err != nil {
@@ -256,5 +257,21 @@ func TestAddImportsFilesFromDiskAndSaysWhatHappened(t *testing.T) {
 	}
 	if tracks, _ := library.NewLibrary(lib).Load(); len(tracks) != 3 {
 		t.Errorf("library has %d songs, want 3", len(tracks))
+	}
+}
+
+func TestTheOldLibraryStaysPutWhileAServerRuns(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(home, ".encore", "library")
+	music := filepath.Join(home, "Music", "encore")
+	writeTrack(t, music, "aaaaaaaaaaa", "Kenny Loggins", "Danger Zone")
+
+	moveOldLibrary(dir, func() bool { return true }, music)
+
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Errorf("moved the library while a server was running")
+	}
+	if _, err := os.Stat(filepath.Join(music, "aaaaaaaaaaa.m4a")); err != nil {
+		t.Errorf("old library disturbed: %v", err)
 	}
 }

@@ -7,7 +7,7 @@ I added this week", "what is this song"). It answers in JSON, not text to parse.
 ## Shape
 
 ```
-Claude Code ──stdio (MCP)──► encore mcp ──files──► ~/Music/encore (library, playlists, found.json)
+Claude Code ──stdio (MCP)──► encore mcp ──files──► ~/.encore/library (library, playlists, found.json)
                                    │
                                    └──Unix socket──► encore server ──► player
 ```

@@ -6,11 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"encore/internal/fetch"
 	"encore/internal/library"
@@ -72,7 +74,7 @@ Agents:
   encore mcp                      an MCP server on stdio: claude mcp add encore -- encore mcp
   encore agents [--log]           which agents connected and what they did
 
-The library is ~/Music/encore (ENCORE_LIBRARY). leaf's cache, read by import,
+The library is ~/.encore/library (ENCORE_LIBRARY). leaf's cache, read by import,
 is ~/Library/Caches/leaf/audio (LEAF_AUDIO_DIR).`
 
 type startAt struct {
@@ -113,22 +115,40 @@ func LibraryDir() string {
 		return dir
 	}
 	home, _ := os.UserHomeDir()
-	dir := filepath.Join(home, "Music", "encore")
-	moveOldLibrary(dir, filepath.Join(home, "Music", "tapedeck"), filepath.Join(home, "Music", "leaf-audio"))
+	dir := filepath.Join(home, ".encore", "library")
+	moveOldLibrary(dir, serverRunning, filepath.Join(home, "Music", "encore"),
+		filepath.Join(home, "Music", "tapedeck"), filepath.Join(home, "Music", "leaf-audio"))
 	return dir
 }
 
-// moveOldLibrary carries over the library kept under one of the player's former names,
-// tapedeck and leaf-audio, the first that exists. A failed move leaves the old folder where it was.
-func moveOldLibrary(dir string, olds ...string) {
+// moveOldLibrary carries over the library from where earlier versions kept it, the first
+// that exists. It waits while a server runs, since that server keeps using the old folder,
+// and a failed move leaves the old folder where it was.
+func moveOldLibrary(dir string, serverUp func() bool, olds ...string) {
 	if _, err := os.Stat(dir); err == nil {
 		return
 	}
 	for _, old := range olds {
+		if _, err := os.Stat(old); err != nil {
+			continue
+		}
+		if serverUp() || os.MkdirAll(filepath.Dir(dir), 0o755) != nil {
+			return
+		}
 		if os.Rename(old, dir) == nil {
 			return
 		}
 	}
+}
+
+// serverRunning reports whether a server answers on the socket.
+func serverRunning() bool {
+	conn, err := net.DialTimeout("unix", protocol.SocketPath(), time.Second)
+	if err != nil {
+		return false
+	}
+	conn.Close()
+	return true
 }
 
 // LeafCacheDir mirrors where leaf keeps the songs it plays.

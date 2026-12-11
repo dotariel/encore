@@ -10,7 +10,7 @@ TUI, closing the terminal or losing an SSH session does not stop it.
 encore (TUI) ──┐
 encore pause ──┼──Unix socket──► encore server ──► player (ffmpeg → oto)
 encore mcp ────┘                       │
-                                         └──► ~/Music/encore (reads songs and playlists)
+                                         └──► ~/.encore/library (reads songs and playlists)
 ```
 
 - **`encore server`** runs the daemon in the foreground. Nobody types it; clients start it.

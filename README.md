@@ -301,7 +301,7 @@ want after upgrading.
 
 | What | Where |
 |---|---|
-| Library | `~/Music/encore`, or `ENCORE_LIBRARY` |
+| Library | `~/.encore/library`, or `ENCORE_LIBRARY` |
 | Songs | `<id>.m4a` and `<id>.json` (title, artist, duration, gain, sound, genres, moods, tags, likes) |
 | Per-song extras | `<id>.outline` (seek bar shape), `<id>.lrc` (timed lyrics), `<id>.txt` (lyrics without timings), `<id>.nolyrics` (looked up, none found), `<id>.jpg` (cover), `<id>.nocover` (none on YouTube) |
 | Playlists | `playlists/<name>.json` |
@@ -311,8 +311,8 @@ want after upgrading.
 | Agent log | `agents.jsonl` |
 
 The library layout matches [leaf](https://github.com/DeepanshuMishraa/leaf)'s, so `encore import` copies
-leaf's cache straight in. A library from encore's earlier names (`~/Music/tapedeck`,
-`~/Music/leaf-audio`) moves over on first run.
+leaf's cache straight in. A library from an earlier version (`~/Music/encore`, or the older
+`~/Music/tapedeck` and `~/Music/leaf-audio`) moves over the first time encore runs with no server running.
 
 ## Development
 

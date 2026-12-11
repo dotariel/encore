@@ -1,6 +1,6 @@
 # encore
 
-Turn your agents into your DJ: a music player that agents such as Claude Code drive through MCP while they work, with a terminal player for the person and its own library. It finds songs the way `leaf play` does (yt-dlp, YouTube Music search first), keeps them in `~/Music/encore` with no size limit (moved there from `~/Music/tapedeck` or `~/Music/leaf-audio`, its earlier names), and adds what leaf's library lacks: delete, rename, filter, shuffle, playlists and import from leaf's cache.
+Turn your agents into your DJ: a music player that agents such as Claude Code drive through MCP while they work, with a terminal player for the person and its own library. It finds songs the way `leaf play` does (yt-dlp, YouTube Music search first), keeps them in `~/.encore/library` with no size limit (moved there from `~/Music/encore`, `~/Music/tapedeck` or `~/Music/leaf-audio`, where earlier versions kept it, the first time encore runs with no server running), and adds what leaf's library lacks: delete, rename, filter, shuffle, playlists and import from leaf's cache.
 
 ## Layout
 
@@ -82,7 +82,7 @@ A song ending plays the next one in the list that was shown when it started (the
 
 ## Directories
 
-- Library: `~/Music/encore`, or `ENCORE_LIBRARY`.
+- Library: `~/.encore/library`, or `ENCORE_LIBRARY`.
 - leaf's cache, read by `import`: `~/Library/Caches/leaf/audio`, or `LEAF_AUDIO_DIR`.
 
 Both use leaf's layout: `<id>.m4a`, `<id>.json` (`{"id","title","artist","duration"}`, plus `"gain"` here once analyzed) and `found.json`, which maps a request to an ID so a repeat skips yt-dlp. Search words are keyed lower-cased with spacing collapsed, links as written, matching leaf.
