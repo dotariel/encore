@@ -98,10 +98,10 @@ func TestTheLogoTopsTheSongListAndMovesToTheStageWhenItIsHidden(t *testing.T) {
 	press(m, "b")
 	hidden := strings.Split(ansi.Strip(m.View()), "\n")
 
-	if !strings.HasPrefix(shown[0], "  ▃▅█▄▆ encore") || !strings.Contains(shown[1], "All songs") {
-		t.Errorf("first rows with the list:\n%s\n%s", shown[0], shown[1])
+	if !strings.HasPrefix(shown[0], "  ███ █▀▄ █▀▀ █▀█ █▀▀ ███") || !strings.HasPrefix(shown[1], "  █▄▄ █ █ █▄▄ █▄█ █   █▄▄") || !strings.Contains(shown[2], "All songs") {
+		t.Errorf("first rows with the list:\n%s\n%s\n%s", shown[0], shown[1], shown[2])
 	}
-	if !strings.HasPrefix(hidden[0], " ▃▅█▄▆ encore") {
-		t.Errorf("first row with the list hidden: %q", hidden[0])
+	if !strings.HasPrefix(hidden[0], " ███ █▀▄") || !strings.HasPrefix(hidden[1], " █▄▄ █ █") {
+		t.Errorf("first rows with the list hidden:\n%s\n%s", hidden[0], hidden[1])
 	}
 }

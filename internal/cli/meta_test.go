@@ -105,7 +105,7 @@ func TestConfigListsSetsAndRefuses(t *testing.T) {
 	if set.out != "idle_minutes 60\n" || key.out != "lastfm_key ••••1234\n" {
 		t.Errorf("set %q key %q", set.out, key.out)
 	}
-	for _, want := range []string{"level         on", "enrich        off", "visualizer    waveform", "theme         deck-dark", "contact       (none)"} {
+	for _, want := range []string{"level         on", "enrich        off", "visualizer    waveform", "theme         encore", "contact       (none)"} {
 		if !strings.Contains(all.out, want) {
 			t.Errorf("config lacks %q:\n%s", want, all.out)
 		}

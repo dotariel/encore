@@ -13,10 +13,10 @@ func TestThemePickerPreviewsThenKeepsTheChoice(t *testing.T) {
 	press(m, "enter")
 	reopened := New(m.lib, m.leaf, m.server, f, &fakeLyrics{})
 
-	if previewing != "deck-light" || !strings.Contains(picker, "deepspan") || !strings.Contains(picker, "Theme") {
+	if previewing != "encore-light" || !strings.Contains(picker, "deepspan") || !strings.Contains(picker, "Theme") {
 		t.Errorf("previewing %q; picker:\n%s", previewing, picker)
 	}
-	if m.mode != normal || m.status != "Theme: deck-light" || reopened.theme.name != "deck-light" {
+	if m.mode != normal || m.status != "Theme: encore-light" || reopened.theme.name != "encore-light" {
 		t.Errorf("mode %v status %q reopened with %q", m.mode, m.status, reopened.theme.name)
 	}
 }
@@ -26,13 +26,13 @@ func TestEscInTheThemePickerPutsTheOldThemeBack(t *testing.T) {
 
 	press(m, "T", "j", "j", "esc")
 
-	if m.theme.name != "deck-dark" || m.mode != normal || m.lib.Settings().Theme != "" {
+	if m.theme.name != "encore" || m.mode != normal || m.lib.Settings().Theme != "" {
 		t.Errorf("theme %q mode %v settings %+v", m.theme.name, m.mode, m.lib.Settings())
 	}
 }
 
 func TestUnknownThemeNamesAreTheDefault(t *testing.T) {
-	if themeNamed("nope").name != "deck-dark" || themeNamed("deepspan").bg != "#090b12" {
+	if themeNamed("nope").name != "encore" || themeNamed("deepspan").bg != "#090b12" {
 		t.Errorf("unknown = %s, deepspan bg = %s", themeNamed("nope").name, themeNamed("deepspan").bg)
 	}
 }

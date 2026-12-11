@@ -152,8 +152,8 @@ order and a filtered list stays filtered. Lyrics come from [LRCLIB](https://lrcl
 to the song, and show one line at a time under the visualizer. `encore lyrics <song>` prints them
 (`--synced` keeps the timings), and agents read them with `get_lyrics`.
 
-There are ten themes, including deck-dark (the default), deepspan, synthwave, tape-amber,
-catppuccin-mocha and tokyo-night. `T` previews each one as you move through the list.
+There are twelve themes: encore (the default) and encore-light in the brand's colors, plus deck-dark,
+deepspan, synthwave, tape-amber, catppuccin-mocha, tokyo-night and more. `T` previews each one as you move through the list.
 
 ## Controlling it from the shell
 

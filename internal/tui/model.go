@@ -285,8 +285,10 @@ func (m *Model) selected() library.Track {
 	return m.visible[m.cursor]
 }
 
+// listHeight is the rows the list or the picker gets: the window less the logo and the
+// key hints.
 func (m *Model) listHeight() int {
-	return max(m.height-2, 1)
+	return max(m.height-logoRows-1, 1)
 }
 
 // pageSize is how many songs the list shows: two lines each, under a heading.

@@ -84,7 +84,11 @@ func (m *Model) leftPanel() []string {
 		body = m.pickerView()
 		keys = m.keyHints([][2]string{{"enter", "choose"}, {"esc", "close"}})
 	}
-	lines := append([]string{"  " + m.logo()}, strings.Split(body, "\n")...)
+	var lines []string
+	for _, row := range m.logo() {
+		lines = append(lines, "  "+row)
+	}
+	lines = append(lines, strings.Split(body, "\n")...)
 	for len(lines) < m.height-1 {
 		lines = append(lines, "")
 	}
@@ -99,12 +103,30 @@ func (m *Model) keyHints(pairs [][2]string) string {
 	return strings.Join(parts, "   ")
 }
 
-// logo is the brand's mark and wordmark in text: five spectrum bars with the middle one lit,
-// then "en" in the text color and "core" in the theme's amber.
-func (m *Model) logo() string {
-	amber := m.st.status.Bold(true)
-	return m.st.dim.Render("▃▅") + amber.Render("█") + m.st.dim.Render("▄▆") + " " +
-		m.st.bright.Render("en") + amber.Render("core")
+// logoGlyphs draw "encore" two rows tall in half blocks, lowercase like the brand.
+var logoGlyphs = map[rune][2]string{
+	'e': {"███", "█▄▄"}, 'n': {"█▀▄", "█ █"}, 'c': {"█▀▀", "█▄▄"}, 'o': {"█▀█", "█▄█"}, 'r': {"█▀▀", "█  "},
+}
+
+// logoRows is how many rows the logo takes.
+const logoRows = 2
+
+// logo is the wordmark in block letters, "en" in the text color and "core" in the theme's
+// accent, as the brand splits it.
+func (m *Model) logo() []string {
+	rows := make([]string, logoRows)
+	for row := range rows {
+		var parts []string
+		for i, ch := range "encore" {
+			style := m.st.bright
+			if i >= 2 {
+				style = m.st.key
+			}
+			parts = append(parts, style.Render(logoGlyphs[ch][row]))
+		}
+		rows[row] = strings.Join(parts, " ")
+	}
+	return rows
 }
 
 // heading names the songs shown, with the filter if any, and counts them on the right.
@@ -195,7 +217,7 @@ func (m *Model) stage() []string {
 	// stage starts a row lower.
 	first := 0
 	if m.listHidden {
-		first = 1
+		first = logoRows + 1
 	}
 	top := max((h-1-len(block))/2, first)
 	for i, line := range block {
@@ -203,8 +225,12 @@ func (m *Model) stage() []string {
 			lines[top+i] = center(line, w)
 		}
 	}
-	if m.listHidden && h > 0 {
-		lines[0] = " " + m.logo()
+	if m.listHidden {
+		for i, row := range m.logo() {
+			if i < h-1 {
+				lines[i] = " " + row
+			}
+		}
 	}
 	if h > 0 {
 		lines[h-1] = center(m.bottomLine(), w)
