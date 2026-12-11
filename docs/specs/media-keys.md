@@ -9,7 +9,7 @@ macOS only so far.
 - The server registers with macOS as the Now Playing app when it starts, and shows the current song's title,
   artist, length, position and artwork: the song's cover, or the encore mark when it has none: the bars alone on a
   clear background, light for dark mode and dark for light mode (macOS's `AppleInterfaceStyle`, read at each
-  update). `brand/tools/build.py` renders them and copies them into `internal/mediakeys` to embed. macOS moves the position along by itself; the server sends it again only when the
+  update). `brand/tools/build.py` renders them and copies them into `app/internal/mediakeys` to embed. macOS moves the position along by itself; the server sends it again only when the
   song, playing or paused, its cover (when one arrives) or the position changes (a seek of more than 2
   seconds), checking once a second.
 - Keys go through the same requests as the CLI, marked `from: person`, so history and stats treat them as yours:
@@ -51,14 +51,14 @@ everything that touches it runs on the main thread through `CFRunLoopPerformBloc
 
 | Path | What it holds |
 |---|---|
-| `internal/mediakeys/mediakeys.go` | The key to request mapping, `Info`, and the tracker that decides when the display needs updating |
-| `internal/mediakeys/keys_darwin.go` | `Run` for macOS: MediaPlayer's command center and Now Playing info with artwork, on the main run loop |
-| `internal/cover/cover.go` | Which songs have covers, fetching a thumbnail and cutting it square |
-| `internal/server/server.go` | `fetchCovers`: the background loop |
-| `internal/library/sidecar.go` | `CoverPath`, `CoverLookedUp`, `SaveCover` |
-| `internal/mediakeys/keys_other.go` | `Run` elsewhere: waits for the server to stop |
-| `internal/cli/server.go` | Starts `Serve` beside `mediakeys.Run` |
-| `cmd/encore/main.go` | Locks the main goroutine to the main thread |
+| `app/internal/mediakeys/mediakeys.go` | The key to request mapping, `Info`, and the tracker that decides when the display needs updating |
+| `app/internal/mediakeys/keys_darwin.go` | `Run` for macOS: MediaPlayer's command center and Now Playing info with artwork, on the main run loop |
+| `app/internal/cover/cover.go` | Which songs have covers, fetching a thumbnail and cutting it square |
+| `app/internal/server/server.go` | `fetchCovers`: the background loop |
+| `app/internal/library/sidecar.go` | `CoverPath`, `CoverLookedUp`, `SaveCover` |
+| `app/internal/mediakeys/keys_other.go` | `Run` elsewhere: waits for the server to stop |
+| `app/internal/cli/server.go` | Starts `Serve` beside `mediakeys.Run` |
+| `app/cmd/encore/main.go` | Locks the main goroutine to the main thread |
 
 ## Testing
 

@@ -109,7 +109,7 @@ because it sends each song's artist, title and length to outside services. The [
 
 Tags from both go into `moods` when they are on a fixed list of mood words (calm, chill, dark, dreamy,
 energetic, happy, melancholic, mellow, sad, upbeat, uplifting, aggressive, romantic, relaxing, intense,
-atmospheric, ...: kept in `internal/enrich/moods.go`) and into `genres` otherwise, at most 8 of each.
+atmospheric, ...: kept in `app/internal/enrich/moods.go`) and into `genres` otherwise, at most 8 of each.
 
 Requests carry the User-Agent `encore/<version>`, with nothing about the person. MusicBrainz asks for contact
 details in it; the contact setting (or `ENCORE_CONTACT`), when the person sets it, is appended in parentheses.
@@ -203,18 +203,18 @@ library gets better at each kind of work.
 
 | Path | What it holds |
 |---|---|
-| `internal/analysis/features.go` | Onsets, tempo, centroid, chroma and key from the outline's PCM |
-| `internal/analysis/analysis.go` | `Result` gains `Features`; `Version = 2`; LRA from the ebur128 summary |
-| `internal/enrich/` | `musicbrainz.go`, `lastfm.go`, `moods.go`, `client.go` (pacing, retry), `enrich.go` (`Lookup`, `Change.Apply`, `Save`, `Due`) |
-| `internal/lyrics/lrclib.go` | `Lookup` and `Answer`: synced lyrics and whether the song has words |
-| `internal/library/library.go`, `features.go`, `filter.go` | `Track` and `Features`; `UpdateTrack` under a file lock (`.lock` in the library); `Retag`, `SetDescription`, `IsInstrumental`; `Filter` and `Query` |
-| `internal/library/history.go` | `stats.json` and `history.jsonl`: append, counters, trimming, rebuilding |
-| `internal/server/server.go` | Recording outcomes as songs end or change; the enrich pass beside the analysis pass; `from` on requests |
-| `internal/fetch/fetch.go` | The longer print template and storing album, year and genres |
-| `internal/mcp/server.go` | Filters on `list_songs`, metadata in results, `like_song`, `tag_songs`, `list_tags`, `describe_song`, the instructions |
-| `internal/cli/meta.go`, `config.go` | `list` filters and `--long`, `tag`, `like`, `dislike`, `describe`, `enrich`, `config` |
-| `internal/tui/settings.go` | `f`/`F`, `t`, `♥` in the list, the playing song's tags on the stage, the [settings](settings.md) modal |
-| `internal/tui/info.go` | `m`: a box with everything known about the selected song (sound, words and lyrics, genres, moods, tags, like, listens, note, file), where `f`/`F` like and `t` edits tags in place |
+| `app/internal/analysis/features.go` | Onsets, tempo, centroid, chroma and key from the outline's PCM |
+| `app/internal/analysis/analysis.go` | `Result` gains `Features`; `Version = 2`; LRA from the ebur128 summary |
+| `app/internal/enrich/` | `musicbrainz.go`, `lastfm.go`, `moods.go`, `client.go` (pacing, retry), `enrich.go` (`Lookup`, `Change.Apply`, `Save`, `Due`) |
+| `app/internal/lyrics/lrclib.go` | `Lookup` and `Answer`: synced lyrics and whether the song has words |
+| `app/internal/library/library.go`, `features.go`, `filter.go` | `Track` and `Features`; `UpdateTrack` under a file lock (`.lock` in the library); `Retag`, `SetDescription`, `IsInstrumental`; `Filter` and `Query` |
+| `app/internal/library/history.go` | `stats.json` and `history.jsonl`: append, counters, trimming, rebuilding |
+| `app/internal/server/server.go` | Recording outcomes as songs end or change; the enrich pass beside the analysis pass; `from` on requests |
+| `app/internal/fetch/fetch.go` | The longer print template and storing album, year and genres |
+| `app/internal/mcp/server.go` | Filters on `list_songs`, metadata in results, `like_song`, `tag_songs`, `list_tags`, `describe_song`, the instructions |
+| `app/internal/cli/meta.go`, `config.go` | `list` filters and `--long`, `tag`, `like`, `dislike`, `describe`, `enrich`, `config` |
+| `app/internal/tui/settings.go` | `f`/`F`, `t`, `♥` in the list, the playing song's tags on the stage, the [settings](settings.md) modal |
+| `app/internal/tui/info.go` | `m`: a box with everything known about the selected song (sound, words and lyrics, genres, moods, tags, like, listens, note, file), where `f`/`F` like and `t` edits tags in place |
 
 ## Testing
 

@@ -87,11 +87,11 @@ that thinks one should change says so.
 
 | Path | What it holds |
 |---|---|
-| `internal/library/settings.go` | The keys, their defaults and accessors (`EnrichOn`, `Idle`, `ContactValue`, `LastfmKeyValue`), the `0600` write, environment overrides |
-| `internal/tui/settings.go` | The modal: rows, groups, the explanation line, the text prompt; `VisualizerNames`, `ThemeNames` for the CLI |
-| `internal/cli/config.go` | `encore config` |
-| `internal/server/server.go` | Reads `level`, `enrich`, `idle_minutes` and the lookup keys at use |
-| `internal/cli/server.go` | Hands `media_keys` to `mediakeys.Run`, which reads it each second |
+| `app/internal/library/settings.go` | The keys, their defaults and accessors (`EnrichOn`, `Idle`, `ContactValue`, `LastfmKeyValue`), the `0600` write, environment overrides |
+| `app/internal/tui/settings.go` | The modal: rows, groups, the explanation line, the text prompt; `VisualizerNames`, `ThemeNames` for the CLI |
+| `app/internal/cli/config.go` | `encore config` |
+| `app/internal/server/server.go` | Reads `level`, `enrich`, `idle_minutes` and the lookup keys at use |
+| `app/internal/cli/server.go` | Hands `media_keys` to `mediakeys.Run`, which reads it each second |
 
 ## Testing
 

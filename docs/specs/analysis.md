@@ -7,7 +7,7 @@ the decoded audio of each song. This spec covers that pass and its two uses.
 
 ## The analysis pass
 
-`internal/analysis` runs one ffmpeg per song and reads two results from it:
+`app/internal/analysis` runs one ffmpeg per song and reads two results from it:
 
 ```
 ffmpeg -nostdin -hide_banner -i <id>.m4a -filter_complex \
@@ -76,14 +76,14 @@ with no gain and songs measured by an older version.
 
 | Path | What it holds |
 |---|---|
-| `internal/analysis/analysis.go` | `Analyze(ctx, path) (Result, error)`: runs the pass and parses both outputs. `Result{Gain, Outline}`, `Gain`, `Outline`. |
-| `internal/library/library.go`, `sidecar.go` | `Track.Gain`; `SaveAnalysis(id, gain, outline)`, `Outline(id)`; sidecars removed on delete. |
-| `internal/library/settings.go` | `Level`, read through `LevelOn()`. |
-| `internal/server/server.go` | `Server.Analyze` and the background pass, `analyzeWhileStopped`. |
-| `internal/fetch/fetch.go` | `Fetcher.Analyze`, run after a download. |
-| `internal/player/player.go` | `Play(path, duration, gain)`; `decodeArgs` with the volume filter. |
-| `internal/tui/view.go` | `outlineBar`. |
-| `internal/cli/server.go` | `encore analyze [--all]`. |
+| `app/internal/analysis/analysis.go` | `Analyze(ctx, path) (Result, error)`: runs the pass and parses both outputs. `Result{Gain, Outline}`, `Gain`, `Outline`. |
+| `app/internal/library/library.go`, `sidecar.go` | `Track.Gain`; `SaveAnalysis(id, gain, outline)`, `Outline(id)`; sidecars removed on delete. |
+| `app/internal/library/settings.go` | `Level`, read through `LevelOn()`. |
+| `app/internal/server/server.go` | `Server.Analyze` and the background pass, `analyzeWhileStopped`. |
+| `app/internal/fetch/fetch.go` | `Fetcher.Analyze`, run after a download. |
+| `app/internal/player/player.go` | `Play(path, duration, gain)`; `decodeArgs` with the volume filter. |
+| `app/internal/tui/view.go` | `outlineBar`. |
+| `app/internal/cli/server.go` | `encore analyze [--all]`. |
 
 ## Testing
 

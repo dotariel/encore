@@ -17,7 +17,7 @@ encore mcp ────┘                       │
 - **The server owns** the player, the queue (which songs, in what order, which one is current, and up
   next), shuffle, volume, leveling, the advance to the next song when one ends, and the
   [background analysis](analysis.md) of songs. It does not own the library: clients still
-  read and write the files directly through `internal/library`, and tell the server when they change
+  read and write the files directly through `app/internal/library`, and tell the server when they change
   them (`reload`).
 - **Clients own** everything on screen: the list, the cursor, the filter, the theme, the modals. The TUI
   keeps its own copy of the library for the list, as it does today.
@@ -27,13 +27,13 @@ encore mcp ────┘                       │
 
 | Path | What it holds |
 |---|---|
-| `internal/server/server.go` | The listener, one goroutine per connection, the request dispatch, following the player to the next song, failure counting, idle exit. |
-| `internal/server/queue.go` | The queue: source, order, current, shuffle, advance. Pure, no I/O, unit-tested on its own. |
-| `internal/client/client.go` | `Dial` (starting the server if none answers), typed calls for each command, the socket path. Used by the TUI, the CLI and `encore mcp`. |
-| `internal/protocol/protocol.go` | The request, reply and state types both sides marshal, the socket path, sample encoding, and `ParseTime` (`90` or `1:30`). |
-| `internal/cli/server.go` | `server`, `server stop`, `server status`, `mcp`, the playback commands below, the build `Version`, and the log file. |
-| `internal/tui/model.go` | The TUI's `Server` interface (the client), `request`, `frame`, and following the state. |
-| `internal/library/settings.go` | `Settings` gains `Volume`; `UpdateSettings(func(*Settings))` replaces whole-file saves. |
+| `app/internal/server/server.go` | The listener, one goroutine per connection, the request dispatch, following the player to the next song, failure counting, idle exit. |
+| `app/internal/server/queue.go` | The queue: source, order, current, shuffle, advance. Pure, no I/O, unit-tested on its own. |
+| `app/internal/client/client.go` | `Dial` (starting the server if none answers), typed calls for each command, the socket path. Used by the TUI, the CLI and `encore mcp`. |
+| `app/internal/protocol/protocol.go` | The request, reply and state types both sides marshal, the socket path, sample encoding, and `ParseTime` (`90` or `1:30`). |
+| `app/internal/cli/server.go` | `server`, `server stop`, `server status`, `mcp`, the playback commands below, the build `Version`, and the log file. |
+| `app/internal/tui/model.go` | The TUI's `Server` interface (the client), `request`, `frame`, and following the state. |
+| `app/internal/library/settings.go` | `Settings` gains `Volume`; `UpdateSettings(func(*Settings))` replaces whole-file saves. |
 
 ## Lifecycle
 
@@ -189,19 +189,19 @@ server to play first and then attaching.
 
 ## Testing
 
-- `internal/server/queue_test.go`: next and previous with wrap, shuffle never repeats, history for
+- `app/internal/server/queue_test.go`: next and previous with wrap, shuffle never repeats, history for
   `previous`, up next playing first and the queue resuming after it, `replace` keeping or moving past
   the current song and dropping deleted songs from up next.
-- `internal/server/server_test.go`: every command against a fake player and a temp library; songs
+- `app/internal/server/server_test.go`: every command against a fake player and a temp library; songs
   following each other; skipping and the failure limit; reload after delete, rename and playlist
   changes; two connections over a real socket; stale and running sockets; quit; idle exit and a paused
   server staying up.
-- `internal/client`: against a scripted fake server on a socket, with `Start` swapped so no test forks a
+- `app/internal/client`: against a scripted fake server on a socket, with `Start` swapped so no test forks a
   process: hello once per connection, starting and waiting, refused requests, a timeout and the redial
   after it.
-- `internal/tui`: the model against a real `server.Server` with a fake player, called in process, so the
+- `app/internal/tui`: the model against a real `server.Server` with a fake player, called in process, so the
   key tests check what actually plays.
-- `internal/cli`: the playback commands against a real server on a socket under `/tmp`, with no server,
+- `app/internal/cli`: the playback commands against a real server on a socket under `/tmp`, with no server,
   and with `newClient` swapped so nothing starts one.
 
 ## Out of scope

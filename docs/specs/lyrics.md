@@ -63,12 +63,12 @@ parsed lyrics are the lines sorted by time.
 
 | Path | What it holds |
 |---|---|
-| `internal/lyrics/lyrics.go` | `Parse(lrc) Lines`, `Lines.At(seconds) string`, `Clean(artist, title)`. |
-| `internal/lyrics/lrclib.go` | `Fetcher.Fetch(ctx, track) (lrc string, found bool, err error)`; its base URL and `http.Client` are fields, for tests. |
-| `internal/lyrics/cache.go` | `ForTrack` (cached, else look up and store), `Store`, `Cached`, `Song.Text`, `PlainText`. |
-| `internal/library/sidecar.go` | `Lyrics`, `PlainLyrics`, `SaveLyrics`, `SavePlainLyrics`, `SaveNoLyrics`, `ForgetLyrics`, sidecar removal. |
-| `internal/cli/meta.go`, `internal/mcp/server.go` | `encore lyrics`, `get_lyrics`. |
-| `internal/tui` | The caption row, the `c` key and the background fetch. |
+| `app/internal/lyrics/lyrics.go` | `Parse(lrc) Lines`, `Lines.At(seconds) string`, `Clean(artist, title)`. |
+| `app/internal/lyrics/lrclib.go` | `Fetcher.Fetch(ctx, track) (lrc string, found bool, err error)`; its base URL and `http.Client` are fields, for tests. |
+| `app/internal/lyrics/cache.go` | `ForTrack` (cached, else look up and store), `Store`, `Cached`, `Song.Text`, `PlainText`. |
+| `app/internal/library/sidecar.go` | `Lyrics`, `PlainLyrics`, `SaveLyrics`, `SavePlainLyrics`, `SaveNoLyrics`, `ForgetLyrics`, sidecar removal. |
+| `app/internal/cli/meta.go`, `app/internal/mcp/server.go` | `encore lyrics`, `get_lyrics`. |
+| `app/internal/tui` | The caption row, the `c` key and the background fetch. |
 
 ## Testing
 

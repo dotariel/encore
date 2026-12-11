@@ -167,7 +167,7 @@ if shutil.which("rsvg-convert"):
                         "-o", os.path.join(OUT, out)], check=True)
     # The player's Now Playing artwork, when a song has no cover: bars on nothing, dark
     # for light mode and light for dark mode.
-    keys = os.path.join(os.path.dirname(OUT), "..", "internal", "mediakeys")
+    keys = os.path.join(os.path.dirname(OUT), "..", "app", "internal", "mediakeys")
     for src, out in [("mark-512.png", "mark-light-mode.png"), ("mark-reversed-512.png", "mark-dark-mode.png")]:
         shutil.copyfile(os.path.join(OUT, src), os.path.join(keys, out))
 else:

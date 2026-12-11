@@ -15,10 +15,10 @@ Claude Code ──stdio (MCP)──► encore mcp ──files──► ~/Music/e
 - `encore mcp` is a new subcommand that speaks MCP over stdio, registered with
   `claude mcp add encore -- encore mcp`. It is one process per agent session and holds no state of
   its own.
-- **Library tools** work on the files directly through `internal/library` and `internal/fetch`, the same
+- **Library tools** work on the files directly through `app/internal/library` and `app/internal/fetch`, the same
   code the CLI uses. After a change it sends `reload` to the server when one is running, so the queue
   and any open TUI pick it up. With no server running there is nothing to tell.
-- **Playback tools** are calls to the [playback server](server.md) through `internal/client`, which starts
+- **Playback tools** are calls to the [playback server](server.md) through `app/internal/client`, which starts
   the server if none is running. They work whether or not the TUI is open, and music an agent starts
   keeps playing after the agent session ends.
 
@@ -26,10 +26,10 @@ Claude Code ──stdio (MCP)──► encore mcp ──files──► ~/Music/e
 
 | Path | What it holds |
 |---|---|
-| `internal/mcp/server.go` | `NewServer`: tool registration and handlers, on `github.com/modelcontextprotocol/go-sdk`. |
-| `internal/cli/server.go` | The `mcp` subcommand, serving on stdio. |
+| `app/internal/mcp/server.go` | `NewServer`: tool registration and handlers, on `github.com/modelcontextprotocol/go-sdk`. |
+| `app/internal/cli/server.go` | The `mcp` subcommand, serving on stdio. |
 
-It builds on `internal/client` and `internal/protocol` from the server spec.
+It builds on `app/internal/client` and `app/internal/protocol` from the server spec.
 
 ## Instructions
 
@@ -115,7 +115,7 @@ with the same file, which is harmless.
 
 ## Testing
 
-- `internal/mcp/server_test.go`: the initialize result carries the instructions; an SDK client over in-memory transports, against a temp library, a fake
+- `app/internal/mcp/server_test.go`: the initialize result carries the instructions; an SDK client over in-memory transports, against a temp library, a fake
   fetcher and a fake player that records requests: the tool list and annotations, filtering, ambiguous
   references, `add_song` telling the server, playlist order, `play` resolving songs and playlists and
   starting the server, seek, volume and shuffle requests, `now_playing` with no server, and a rename

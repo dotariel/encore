@@ -46,10 +46,10 @@ An agent is shown as its client and a **tag**: the first 8 characters of its ses
 
 | Path | What it holds |
 |---|---|
-| `internal/library/agentlog.go` | `AgentEvent`, `RecordAgent`, `AgentEvents(offset)`, `TrimAgentLog`, `AgentSessions` |
-| `internal/mcp/agentlog.go` | The middleware and initialized hook, `summarize`, the working folder; `NewServer` returns the function that records leaving |
-| `internal/tui/agents.go` | `watchAgents`, the `A` box, `AgentLine` |
-| `internal/cli/meta.go` | `encore agents` |
+| `app/internal/library/agentlog.go` | `AgentEvent`, `RecordAgent`, `AgentEvents(offset)`, `TrimAgentLog`, `AgentSessions` |
+| `app/internal/mcp/agentlog.go` | The middleware and initialized hook, `summarize`, the working folder; `NewServer` returns the function that records leaving |
+| `app/internal/tui/agents.go` | `watchAgents`, the `A` box, `AgentLine` |
+| `app/internal/cli/meta.go` | `encore agents` |
 
 ## Testing
 

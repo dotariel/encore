@@ -1,25 +1,27 @@
 BINDIR ?= $(HOME)/bin
+# The Go module lives in app/; every go command runs there.
+GO := cd app && go
 
 .PHONY: build test check install dist release screenshots
 
 build:
-	go build -o encore ./cmd/encore
+	$(GO) build -o ../encore ./cmd/encore
 
 test:
-	go test -race ./...
+	$(GO) test -race ./...
 
 # check is everything before a release: vet here and for Windows, the tests, and a build of
 # every released platform.
 check:
-	go vet ./...
-	GOOS=windows go vet ./...
-	go test -race ./...
+	$(GO) vet ./...
+	cd app && GOOS=windows go vet ./...
+	$(GO) test -race ./...
 	scripts/dist.sh check
 	rm -rf dist
 
 install: test
 	mkdir -p $(BINDIR)
-	go build -o $(BINDIR)/encore ./cmd/encore
+	$(GO) build -o $(BINDIR)/encore ./cmd/encore
 
 # dist cross-builds every released platform into dist/; VERSION defaults to git describe.
 dist:
@@ -27,7 +29,7 @@ dist:
 
 # screenshots redraws the README's images from a demo library: the real player, as SVG.
 screenshots:
-	ENCORE_SCREENSHOTS=$(CURDIR)/docs/screenshots go test -tags screenshots -count=1 -run TestScreenshots ./internal/tui/
+	cd app && ENCORE_SCREENSHOTS=$(CURDIR)/docs/screenshots go test -tags screenshots -count=1 -run TestScreenshots ./internal/tui/
 
 # release publishes VERSION, an existing tag, from this machine: tests, the dist archives,
 # a GitHub release, then points the Homebrew formula at the tag and pushes that to master.

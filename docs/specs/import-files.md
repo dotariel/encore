@@ -41,11 +41,11 @@ yt-dlp is not needed.
 
 | Path | What it holds |
 |---|---|
-| `internal/fetch/local.go` | `LocalPath`, `Fetcher.Import` and `Imported`, the per-file steps above. |
-| `internal/fetch/fetch.go` | `Fetch` sends a file path to the import. |
-| `internal/cli/cli.go` | `localPaths` and `importPaths` for `encore add`. |
-| `internal/tui/model.go` | `importFolder` and its status line. |
-| `internal/mcp/server.go` | `import_files`. |
+| `app/internal/fetch/local.go` | `LocalPath`, `Fetcher.Import` and `Imported`, the per-file steps above. |
+| `app/internal/fetch/fetch.go` | `Fetch` sends a file path to the import. |
+| `app/internal/cli/cli.go` | `localPaths` and `importPaths` for `encore add`. |
+| `app/internal/tui/model.go` | `importFolder` and its status line. |
+| `app/internal/mcp/server.go` | `import_files`. |
 
 ## Testing
 
