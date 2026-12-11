@@ -1,4 +1,11 @@
-# encore
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/assets/lockup-horizontal-dark.svg">
+  <img src="brand/assets/lockup-horizontal.svg" alt="encore" width="320">
+</picture>
+</p>
+
+<p align="center"><em>Your music, played again.</em></p>
 
 A music player for the terminal that keeps its own library. You give it a few words or a link, it finds
 the song on YouTube Music with yt-dlp and saves it, and then it plays it with a spectrum or waveform,
@@ -143,6 +150,11 @@ The library uses the same layout as [leaf](https://github.com/DeepanshuMishraa/l
 started out as a companion to, so `encore import` can copy leaf's cache straight in. If you used
 it back when it was called tapedeck or leaf-audio, the first run moves `~/Music/tapedeck` or
 `~/Music/leaf-audio` over for you.
+
+## Brand
+
+The mark, wordmark, colors and type are in [`brand/`](brand/), with the rules in
+[`brand/BRAND.md`](brand/BRAND.md) and every asset rebuilt by `brand/tools/build.py`.
 
 ## Development
 

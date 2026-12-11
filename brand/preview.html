@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>encore identity</title>
+<link rel="icon" href="assets/favicon.svg">
+<style>
+@font-face{font-family:"IBM Plex Sans";font-weight:400;src:url("fonts/IBMPlexSans-Regular.woff2") format("woff2")}
+@font-face{font-family:"IBM Plex Sans";font-weight:600;src:url("fonts/IBMPlexSans-SemiBold.woff2") format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-weight:400;src:url("fonts/IBMPlexMono-Regular.woff2") format("woff2")}
+:root{--ink:#1C1714;--amber:#D97706;--amber-text:#B45309;--ground:#FAF7F2;--surface:#FFFFFF;--muted:#6B5F52;--hairline:#E8E0D4}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:56px 24px 80px}
+h2{font-weight:600;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:56px 0 16px}
+.hero{display:flex;flex-direction:column;gap:14px}
+.hero img{width:min(520px,100%)}
+.tag{font-size:20px;color:var(--muted);margin:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--hairline);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.card.dark{background:#0F0C09;border-color:#2A231C;color:#F4EEE6}
+.card img{height:120px;object-fit:contain}
+.card small{color:var(--muted);font-family:"IBM Plex Mono",monospace;font-size:12px}
+.card.dark small{color:#A89B8C}
+.sizes{display:flex;align-items:end;gap:18px}
+.sw{border-radius:14px;overflow:hidden;border:1px solid var(--hairline);background:var(--surface)}
+.sw div{height:72px}
+.sw p{margin:0;padding:10px 12px;font-size:13px}
+.sw code{font-family:"IBM Plex Mono",monospace;color:var(--muted)}
+.type p{margin:6px 0}
+.mono{font-family:"IBM Plex Mono",monospace}
+</style>
+</head>
+<body>
+<main>
+<section class="hero">
+<img src="assets/lockup-horizontal.svg" alt="encore">
+<p class="tag">Your music, played again.</p>
+</section>
+
+<h2>Logo</h2>
+<div class="grid">
+<div class="card"><img src="assets/mark.svg" alt="encore mark"><small>mark.svg</small></div>
+<div class="card dark"><img src="assets/mark-reversed.svg" alt="encore mark, reversed"><small>mark-reversed.svg</small></div>
+<div class="card" style="color:#6B5F52"><img src="assets/mark-mono.svg" alt="encore mark, one color"><small>mark-mono.svg</small></div>
+<div class="card"><img src="assets/lockup-stacked.svg" alt="encore stacked lockup"><small>lockup-stacked.svg</small></div>
+<div class="card dark" style="grid-column:span 2"><img src="assets/lockup-horizontal-dark.svg" alt="encore lockup on dark"><small>lockup-horizontal-dark.svg</small></div>
+</div>
+
+<h2>Icons</h2>
+<div class="card"><div class="sizes">
+<img src="assets/icon-dark.svg" alt="app icon" style="width:128px;height:128px">
+<img src="assets/icon-light.svg" alt="light app icon" style="width:128px;height:128px">
+<img src="assets/icon-dark.svg" alt="" style="width:64px;height:64px">
+<img src="assets/favicon.svg" alt="favicon" style="width:32px;height:32px">
+<img src="assets/favicon.svg" alt="" style="width:16px;height:16px">
+</div><small>icon-dark · icon-light · 64 · favicon 32 · favicon 16</small></div>
+
+<h2>Color</h2>
+<div class="grid">
+<div class="sw"><div style="background:#1C1714"></div><p>ink <code>#1C1714 / #F4EEE6</code></p></div>
+<div class="sw"><div style="background:#D97706"></div><p>amber <code>#D97706 / #F59E0B</code></p></div>
+<div class="sw"><div style="background:#B45309"></div><p>amber-text <code>#B45309</code></p></div>
+<div class="sw"><div style="background:#FAF7F2"></div><p>ground <code>#FAF7F2 / #0F0C09</code></p></div>
+<div class="sw"><div style="background:#6B5F52"></div><p>muted <code>#6B5F52 / #A89B8C</code></p></div>
+<div class="sw"><div style="background:#E8E0D4"></div><p>hairline <code>#E8E0D4 / #2A231C</code></p></div>
+</div>
+
+<h2>Type</h2>
+<div class="card type">
+<p style="font-size:44px;font-weight:600;letter-spacing:-.035em;line-height:1.1"><span>en</span><span style="color:var(--amber-text)">core</span> · IBM Plex Sans SemiBold</p>
+<p>IBM Plex Sans Regular for body and UI. Songs come in from YouTube Music, a link, or a folder on disk.</p>
+<p class="mono">$ encore add daft punk one more time</p>
+</div>
+</main>
+</body>
+</html>
