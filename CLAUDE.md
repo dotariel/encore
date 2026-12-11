@@ -1,6 +1,6 @@
 # tapedeck
 
-A terminal music player with its own library. It finds songs the way `leaf play` does (yt-dlp, YouTube Music search first), keeps them in `~/Music/tapedeck` with no size limit, and adds what leaf's library lacks: delete, rename, filter, shuffle, playlists and import from leaf's cache.
+A terminal music player with its own library. It finds songs the way `leaf play` does (yt-dlp, YouTube Music search first), keeps them in `~/Music/tapedeck` with no size limit (moved there from `~/Music/leaf-audio`, its name before), and adds what leaf's library lacks: delete, rename, filter, shuffle, playlists and import from leaf's cache.
 
 ## Layout
 
@@ -14,8 +14,8 @@ A terminal music player with its own library. It finds songs the way `leaf play`
 ## Build and test
 
 ```
-go test -race ./...
-go build -o ~/bin/tapedeck .
+make test      # go test -race ./...
+make install   # tests, then builds ~/bin/tapedeck (BINDIR=... to change)
 ```
 
 Needs `yt-dlp` and `ffmpeg` on `PATH` (`brew install yt-dlp ffmpeg`). Tests fake yt-dlp and the audio device; one player test runs the real ffmpeg and is skipped without it.
