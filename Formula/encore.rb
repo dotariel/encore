@@ -1,0 +1,28 @@
+# Builds encore from a tagged release of its private repository. Homebrew clones the tag with
+# the git credentials you already use for github.com, so no token is needed. make release
+# rewrites the tag and revision below.
+class Encore < Formula
+  desc "Terminal music player your coding agent can DJ through MCP"
+  homepage "https://github.com/dotariel/encore"
+  url "https://github.com/dotariel/encore.git",
+      tag:      "v0.1.0",
+      revision: "a2036d5860504e58cfdb1205a9ad35d8baf9abe3"
+  head "https://github.com/dotariel/encore.git", branch: "master"
+
+  depends_on "go" => :build
+  depends_on "ffmpeg"
+  depends_on "yt-dlp"
+
+  on_linux do
+    depends_on "alsa-lib"
+  end
+
+  def install
+    ENV["CGO_ENABLED"] = "0"
+    system "go", "build", *std_go_args(ldflags: "-s -w -X encore/internal/cli.version=v#{version}")
+  end
+
+  test do
+    assert_match "encore v#{version}", shell_output("#{bin}/encore version")
+  end
+end
