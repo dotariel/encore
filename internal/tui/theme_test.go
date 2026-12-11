@@ -11,7 +11,7 @@ func TestThemePickerPreviewsThenKeepsTheChoice(t *testing.T) {
 	press(m, "T", "j")
 	previewing, picker := m.theme.name, m.View()
 	press(m, "enter")
-	reopened := New(m.lib, m.leaf, m.server, f)
+	reopened := New(m.lib, m.leaf, m.server, f, &fakeLyrics{})
 
 	if previewing != "deck-light" || !strings.Contains(picker, "deepspan") || !strings.Contains(picker, "Theme") {
 		t.Errorf("previewing %q; picker:\n%s", previewing, picker)

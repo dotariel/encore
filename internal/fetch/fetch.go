@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"strings"
 
+	"tapedeck/internal/analysis"
 	"tapedeck/internal/library"
 )
 
@@ -108,10 +109,13 @@ func (r Request) Key() string {
 
 type Fetcher struct {
 	Library *library.Library
+	// Analyze measures a new song so it is leveled the first time it plays. A failure
+	// leaves it for the server's background pass.
+	Analyze func(ctx context.Context, path string) (analysis.Result, error)
 }
 
 func NewFetcher(lib *library.Library) *Fetcher {
-	return &Fetcher{Library: lib}
+	return &Fetcher{Library: lib, Analyze: analysis.Analyze}
 }
 
 // Fetch finds the song for words or a link, downloading it only when the library
@@ -213,7 +217,13 @@ func (f *Fetcher) download(ctx context.Context, target string) (library.Track, e
 			return library.Track{}, err
 		}
 	}
-	return f.Library.Add(t, audio)
+	if t, err = f.Library.Add(t, audio); err != nil {
+		return t, err
+	}
+	if res, err := f.Analyze(ctx, f.Library.AudioPath(t.ID)); err == nil && f.Library.SaveAnalysis(t.ID, res.Gain, res.Outline) == nil {
+		t.Gain = &res.Gain
+	}
+	return t, nil
 }
 
 func downloaded(work string) (string, error) {

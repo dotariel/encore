@@ -116,7 +116,7 @@ func TestEveryToolIsListedAndDeletesAreMarkedDestructive(t *testing.T) {
 	}
 	slices.Sort(names)
 	slices.Sort(destructive)
-	want := "add_song,add_to_playlist,create_playlist,delete_playlist,delete_song,import_from_leaf,list_playlists,list_songs,next,now_playing,pause,play,previous,remove_from_playlist,rename_playlist,rename_song,resume,seek,set_shuffle,set_volume,show_playlist,stop"
+	want := "add_song,add_to_playlist,clear_up_next,create_playlist,delete_playlist,delete_song,enqueue,import_from_leaf,list_playlists,list_songs,next,now_playing,pause,play,previous,remove_from_playlist,rename_playlist,rename_song,resume,seek,set_shuffle,set_volume,show_playlist,stop"
 	if strings.Join(names, ",") != want || strings.Join(destructive, ",") != "delete_playlist,delete_song" {
 		t.Errorf("tools %v\ndestructive %v", names, destructive)
 	}
@@ -244,5 +244,16 @@ func TestRenamingThePlayingPlaylistMovesTheQueueWithIt(t *testing.T) {
 	last := p.requests[len(p.requests)-1]
 	if last.Cmd != protocol.Reload || last.Source != "Party" {
 		t.Errorf("last request %+v, want reload with source Party", last)
+	}
+}
+
+func TestEnqueueResolvesTheSongAndClearUpNextEmptiesIt(t *testing.T) {
+	s, p, _, _ := beforeEach(t)
+
+	call(t, s, "enqueue", map[string]any{"song": "waterloo"})
+	call(t, s, "clear_up_next", nil)
+
+	if p.requests[0].Cmd != protocol.Enqueue || p.requests[0].ID != "aaaaaaaaaaa" || p.requests[1].Cmd != protocol.Dequeue || p.requests[1].ID != "" {
+		t.Errorf("requests %+v", p.requests)
 	}
 }

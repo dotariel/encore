@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"tapedeck/internal/analysis"
 	"tapedeck/internal/client"
 	"tapedeck/internal/fetch"
 	"tapedeck/internal/library"
@@ -231,6 +232,54 @@ func serveMCP(lib, leaf *library.Library) error {
 	defer c.Close()
 	s := mcp.NewServer(lib, leaf, fetch.NewFetcher(lib), c, Version())
 	return s.Run(context.Background(), &sdk.StdioTransport{})
+}
+
+// analyzeSong is swapped in tests, which never run ffmpeg.
+var analyzeSong = analysis.Analyze
+
+// analyzeLibrary measures every song not yet analyzed, or every song with all, printing
+// one line each.
+func analyzeLibrary(lib *library.Library, all bool, stdio IO) error {
+	tracks, err := lib.Load()
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	done := 0
+	for _, t := range tracks {
+		if t.Gain != nil && !all {
+			continue
+		}
+		res, err := analyzeSong(ctx, lib.AudioPath(t.ID))
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if err == nil {
+			err = lib.SaveAnalysis(t.ID, res.Gain, res.Outline)
+		}
+		if err != nil {
+			fmt.Fprintf(stdio.Out, "%3d. %s: %v\n", t.N, t.Name(), err)
+			continue
+		}
+		done++
+		fmt.Fprintf(stdio.Out, "%3d. %s  %+.1f dB\n", t.N, t.Name(), res.Gain)
+	}
+	fmt.Fprintf(stdio.Out, "Analyzed %d songs.\n", done)
+	return nil
+}
+
+// enqueue puts a song after the playing one, ahead of the queue.
+func enqueue(lib *library.Library, query string, stdio IO) int {
+	tracks, err := lib.Load()
+	if err != nil {
+		return fail(stdio, err)
+	}
+	t, err := library.One(tracks, query)
+	if err != nil {
+		return fail(stdio, err)
+	}
+	return control(lib, protocol.Request{Cmd: protocol.Enqueue, ID: t.ID}, stdio)
 }
 
 // changed tells a running server the library changed; with none running there is nobody to tell.

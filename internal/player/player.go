@@ -52,9 +52,10 @@ type otoSink struct {
 
 func (s otoSink) NewStream(r io.Reader) stream { return s.ctx.NewPlayer(r) }
 
-// decodeFFmpeg streams the file from offset seconds as raw stereo PCM, which is all oto plays.
-func decodeFFmpeg(path string, offset float64) (io.ReadCloser, error) {
-	cmd := exec.Command("ffmpeg", decodeArgs(path, offset)...)
+// decodeFFmpeg streams the file from offset seconds as raw stereo PCM, which is all oto
+// plays, raised or lowered by gain dB.
+func decodeFFmpeg(path string, offset, gain float64) (io.ReadCloser, error) {
+	cmd := exec.Command("ffmpeg", decodeArgs(path, offset, gain)...)
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, err
@@ -65,13 +66,16 @@ func decodeFFmpeg(path string, offset float64) (io.ReadCloser, error) {
 	return &process{ReadCloser: out, cmd: cmd}, nil
 }
 
-func decodeArgs(path string, offset float64) []string {
-	return []string{
+func decodeArgs(path string, offset, gain float64) []string {
+	args := []string{
 		"-nostdin", "-hide_banner", "-loglevel", "error",
 		"-ss", strconv.FormatFloat(offset, 'f', 3, 64),
 		"-i", path, "-vn",
-		"-f", "s16le", "-ac", strconv.Itoa(channels), "-ar", strconv.Itoa(sampleRate), "-",
 	}
+	if gain != 0 {
+		args = append(args, "-af", "volume="+strconv.FormatFloat(gain, 'f', 1, 64)+"dB")
+	}
+	return append(args, "-f", "s16le", "-ac", strconv.Itoa(channels), "-ar", strconv.Itoa(sampleRate), "-")
 }
 
 type process struct {
@@ -144,9 +148,10 @@ func (c *counter) frames(end int64, count int) []float64 {
 type Player struct {
 	mu       sync.Mutex
 	sink     sink
-	decode   func(path string, offset float64) (io.ReadCloser, error)
+	decode   func(path string, offset, gain float64) (io.ReadCloser, error)
 	path     string
 	duration float64
+	gain     float64
 	start    float64
 	src      io.ReadCloser
 	count    *counter
@@ -171,23 +176,24 @@ func New() (*Player, error) {
 	return newPlayer(otoSink{ctx}, decodeFFmpeg), nil
 }
 
-func newPlayer(s sink, decode func(string, float64) (io.ReadCloser, error)) *Player {
+func newPlayer(s sink, decode func(path string, offset, gain float64) (io.ReadCloser, error)) *Player {
 	return &Player{sink: s, decode: decode, volume: 1, done: make(chan struct{}, 1)}
 }
 
 // Done receives once each time a track plays to its end.
 func (p *Player) Done() <-chan struct{} { return p.done }
 
-func (p *Player) Play(path string, duration float64) error {
+// Play starts path from the beginning, leveled by gain dB (0 for none); seeks keep the gain.
+func (p *Player) Play(path string, duration, gain float64) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.path, p.duration = path, duration
+	p.path, p.duration, p.gain = path, duration, gain
 	return p.startAt(0)
 }
 
 func (p *Player) startAt(offset float64) error {
 	p.closeLocked()
-	src, err := p.decode(p.path, offset)
+	src, err := p.decode(p.path, offset, p.gain)
 	if err != nil {
 		p.state = Stopped
 		return err

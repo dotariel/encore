@@ -2,6 +2,7 @@ package server
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"net"
@@ -12,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"tapedeck/internal/analysis"
 	"tapedeck/internal/library"
 	"tapedeck/internal/player"
 	"tapedeck/internal/protocol"
@@ -21,13 +23,14 @@ type fakePlayer struct {
 	mu       sync.Mutex
 	PlayFunc func(path string) error
 	played   []string
+	gains    []float64
 	state    player.State
 	volume   float64
 	position float64
 	done     chan struct{}
 }
 
-func (f *fakePlayer) Play(path string, duration float64) error {
+func (f *fakePlayer) Play(path string, duration, gain float64) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.PlayFunc != nil {
@@ -36,6 +39,7 @@ func (f *fakePlayer) Play(path string, duration float64) error {
 		}
 	}
 	f.played = append(f.played, strings.TrimSuffix(filepath.Base(path), ".m4a"))
+	f.gains = append(f.gains, gain)
 	f.state, f.position = player.Playing, 0
 	return nil
 }
@@ -127,6 +131,9 @@ func beforeEach(t *testing.T) (*Server, *fakePlayer, *library.Library) {
 	p := &fakePlayer{volume: 1, done: make(chan struct{}, 1)}
 	s := New(lib, p, "test")
 	s.Logf = func(string, ...any) {}
+	s.Analyze = func(context.Context, string) (analysis.Result, error) {
+		return analysis.Result{}, errors.New("tests analyze nothing unless they say so")
+	}
 	t.Cleanup(s.Close)
 	return s, p, lib
 }
@@ -477,5 +484,64 @@ func TestResumeWithNoQueuePlaysAllSongsFromTheTop(t *testing.T) {
 
 	if st.State != protocol.Playing || p.playedIDs() != "a" || st.Queue.Length != 4 {
 		t.Errorf("state %s played %s queue %+v", st.State, p.playedIDs(), st.Queue)
+	}
+}
+
+func TestAStoppedServerAnalyzesSongsWithoutAGainAndPlaysThemLeveled(t *testing.T) {
+	s, p, lib := beforeEach(t)
+	s.analyzeEvery = 5 * time.Millisecond
+	var analyzed []string
+	var mu sync.Mutex
+	s.Analyze = func(_ context.Context, path string) (analysis.Result, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		analyzed = append(analyzed, filepath.Base(path))
+		return analysis.Result{Gain: -2.5, Outline: []byte{1}}, nil
+	}
+	ln, _ := Listen(sockPath(t))
+	go s.Serve(ln)
+
+	waitFor(t, func() bool {
+		d, _ := lib.Get("d")
+		return d.Gain != nil
+	})
+	st := do(t, s, protocol.Request{Cmd: protocol.Play, ID: "a"})
+
+	if p.gains[0] != -2.5 || st.Library < 4 || string(lib.Outline("a")) != "\x01" {
+		t.Errorf("gain %v library %d outline %v", p.gains, st.Library, lib.Outline("a"))
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if strings.Join(analyzed, ",") != "a.m4a,b.m4a,c.m4a,d.m4a" {
+		t.Errorf("analyzed %v, want each song once", analyzed)
+	}
+}
+
+func TestLevelingOffPlaysAtTheSongsOwnLoudness(t *testing.T) {
+	s, p, lib := beforeEach(t)
+	lib.SaveAnalysis("a", 4, nil)
+	lib.UpdateSettings(func(st *library.Settings) { st.Level = protocol.Bool(false) })
+
+	do(t, s, protocol.Request{Cmd: protocol.Play, ID: "a"})
+
+	if p.gains[0] != 0 {
+		t.Errorf("gain %v, want 0 with leveling off", p.gains[0])
+	}
+}
+
+func TestUpNextIsInTheStateAndPlaysBeforeTheQueue(t *testing.T) {
+	s, p, _ := beforeEach(t)
+	do(t, s, protocol.Request{Cmd: protocol.Play, ID: "a"})
+
+	queued := do(t, s, protocol.Request{Cmd: protocol.Enqueue, ID: "d"})
+	bad := s.Do(protocol.Request{Cmd: protocol.Enqueue, ID: "zz"})
+	do(t, s, protocol.Request{Cmd: protocol.Next})
+	do(t, s, protocol.Request{Cmd: protocol.Next})
+
+	if len(queued.Queue.UpNext) != 1 || queued.Queue.UpNext[0].Title != "Da Funk" || bad.OK {
+		t.Errorf("up next %+v, unknown id ok %v", queued.Queue.UpNext, bad.OK)
+	}
+	if p.playedIDs() != "a,d,b" {
+		t.Errorf("played %s, want a, then d from up next, then b", p.playedIDs())
 	}
 }

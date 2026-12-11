@@ -1,12 +1,15 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"tapedeck/internal/analysis"
 	"tapedeck/internal/library"
 	"tapedeck/internal/player"
 	"tapedeck/internal/protocol"
@@ -20,7 +23,7 @@ type stubPlayer struct {
 	position float64
 }
 
-func (s *stubPlayer) Play(string, float64) error {
+func (s *stubPlayer) Play(string, float64, float64) error {
 	s.state, s.position = player.Playing, 0
 	return nil
 }
@@ -184,4 +187,40 @@ func sameFloat(a, b *float64) bool {
 	}
 	d := *a - *b
 	return d < 1e-9 && d > -1e-9
+}
+
+func TestAnalyzeMeasuresSongsWithoutAGainAndTellsTheServer(t *testing.T) {
+	lib, _ := beforeEach(t)
+	s := serving(t, lib)
+	original := analyzeSong
+	defer func() { analyzeSong = original }()
+	analyzeSong = func(_ context.Context, path string) (analysis.Result, error) {
+		if strings.Contains(path, "bbbb") {
+			return analysis.Result{}, errors.New("broken file")
+		}
+		return analysis.Result{Gain: -2, Outline: []byte{1}}, nil
+	}
+
+	r := runCLI("", "analyze")
+
+	l := library.NewLibrary(lib)
+	a, _ := l.Get("aaaaaaaaaaa")
+	if r.code != 0 || a.Gain == nil || *a.Gain != -2 || !strings.Contains(r.out, "2. Shakira - Dai Dai: broken file") || !strings.Contains(r.out, "Analyzed 1 songs.") {
+		t.Errorf("code %d out %q gain %v", r.code, r.out, a.Gain)
+	}
+	if st := s.Do(protocol.Request{Cmd: protocol.GetState}).State; st.Library != 1 {
+		t.Errorf("library count %d, want the server told", st.Library)
+	}
+}
+
+func TestEnqueuePutsASongNext(t *testing.T) {
+	lib, _ := beforeEach(t)
+	s := serving(t, lib)
+
+	r := runCLI("", "enqueue", "shakira")
+
+	st := s.Do(protocol.Request{Cmd: protocol.GetState}).State
+	if r.code != 0 || len(st.Queue.UpNext) != 1 || st.Queue.UpNext[0].Title != "Dai Dai" {
+		t.Errorf("code %d err %q up next %+v", r.code, r.err, st.Queue.UpNext)
+	}
 }

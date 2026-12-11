@@ -9,6 +9,7 @@ import (
 
 	"tapedeck/internal/client"
 	"tapedeck/internal/library"
+	"tapedeck/internal/lyrics"
 	"tapedeck/internal/protocol"
 
 	"github.com/charmbracelet/bubbles/textinput"
@@ -31,6 +32,11 @@ type Server interface {
 
 type Fetcher interface {
 	Fetch(ctx context.Context, input string) (library.Track, error)
+}
+
+// LyricsFetcher finds a song's synced lyrics; found is false when there are none.
+type LyricsFetcher interface {
+	Fetch(ctx context.Context, artist, title string, duration float64) (lrc string, found bool, err error)
 }
 
 type mode int
@@ -60,6 +66,12 @@ type (
 		copied, skipped int
 		err             error
 	}
+	lyricsMsg struct {
+		id    string
+		lrc   string
+		found bool
+		err   error
+	}
 )
 
 type Model struct {
@@ -67,6 +79,7 @@ type Model struct {
 	leaf    *library.Library
 	server  Server
 	fetcher Fetcher
+	lyrics  LyricsFetcher
 
 	tracks    []library.Track
 	source    []library.Track
@@ -89,12 +102,18 @@ type Model struct {
 	samples []float64
 	// serverGone is set when the server stops answering, until a playback key starts one.
 	serverGone bool
-	fetching   []string
-	status     string
-	levels     []float64
-	peaks      []float64
-	title      string
-	theme      theme
+	// songFor is the song the outline and lines below belong to.
+	songFor  string
+	outline  []byte
+	lines    lyrics.Lines
+	finding  map[string]bool
+	captions bool
+	fetching []string
+	status   string
+	levels   []float64
+	peaks    []float64
+	title    string
+	theme    theme
 	// themeBefore is the theme to put back when the picker is cancelled.
 	themeBefore theme
 	themeCursor int
@@ -105,11 +124,13 @@ type Model struct {
 // New builds the model. leaf is leaf's own cache, the source for import.
 // New builds the model and shows what the server is playing, if anything: its queue's
 // playlist and filter, with the cursor on the song.
-func New(lib, leaf *library.Library, srv Server, f Fetcher) *Model {
+func New(lib, leaf *library.Library, srv Server, f Fetcher, lf LyricsFetcher) *Model {
 	input := textinput.New()
 	input.CharLimit = 500
-	m := &Model{lib: lib, leaf: leaf, server: srv, fetcher: f, input: input, height: 24, width: 80}
-	m.useTheme(themeNamed(lib.Settings().Theme))
+	m := &Model{lib: lib, leaf: leaf, server: srv, fetcher: f, lyrics: lf, input: input, height: 24, width: 80, finding: map[string]bool{}}
+	settings := lib.Settings()
+	m.useTheme(themeNamed(settings.Theme))
+	m.captions = settings.CaptionsOn()
 	m.reload()
 	m.request(protocol.Request{Cmd: protocol.GetState}, true)
 	m.reattach()
@@ -178,6 +199,8 @@ func (m *Model) setState(st protocol.State) {
 	m.state = st
 	if st.Library != count {
 		m.reload()
+		// The server may have just analyzed the song, so its outline is read again.
+		m.songFor = ""
 	}
 	if id := m.playingID(); id != "" && id != before {
 		m.selectID(id)
@@ -271,7 +294,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tickMsg:
 		m.frame()
 		m.listen()
-		return m, tea.Batch(tick(), m.windowTitle())
+		return m, tea.Batch(tick(), m.windowTitle(), m.followSong())
+	case lyricsMsg:
+		m.gotLyrics(msg)
+		return m, nil
 	case fetchedMsg:
 		return m, m.fetched(msg)
 	case importedMsg:
@@ -291,6 +317,50 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m *Model) useTheme(t theme) {
 	m.theme, m.st = t, newStyles(t)
+}
+
+// followSong loads the playing song's outline and cached lyrics when the song changes,
+// and starts looking its lyrics up when captions are on and it has never been looked up.
+func (m *Model) followSong() tea.Cmd {
+	id := m.playingID()
+	if id == m.songFor {
+		return nil
+	}
+	m.songFor, m.outline, m.lines = id, nil, nil
+	if id == "" {
+		return nil
+	}
+	m.outline = m.lib.Outline(id)
+	if lrc, known := m.lib.Lyrics(id); known {
+		m.lines = lyrics.Parse(lrc)
+		return nil
+	}
+	if !m.captions || m.finding[id] {
+		return nil
+	}
+	m.finding[id] = true
+	song, fetcher := *m.state.Song, m.lyrics
+	return func() tea.Msg {
+		lrc, found, err := fetcher.Fetch(context.Background(), song.Artist, song.Title, song.Duration)
+		return lyricsMsg{id: song.ID, lrc: lrc, found: found, err: err}
+	}
+}
+
+// gotLyrics caches an answer, found or not; a failed lookup is not cached, so the next
+// play asks again.
+func (m *Model) gotLyrics(msg lyricsMsg) {
+	delete(m.finding, msg.id)
+	switch {
+	case msg.err != nil:
+		return
+	case msg.found:
+		m.lib.SaveLyrics(msg.id, msg.lrc)
+	default:
+		m.lib.SaveNoLyrics(msg.id)
+	}
+	if msg.id == m.songFor {
+		m.lines = lyrics.Parse(msg.lrc)
+	}
 }
 
 // frame asks the server for its state and the samples the visualizer draws. It never
@@ -411,6 +481,24 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 		m.request(protocol.Request{Cmd: protocol.Shuffle, On: protocol.Bool(!m.state.Shuffle)}, true)
 	case "T":
 		m.openThemes()
+	case "c":
+		m.captions = !m.captions
+		on := m.captions
+		m.lib.UpdateSettings(func(s *library.Settings) { s.Captions = &on })
+		m.status = map[bool]string{true: "Captions on", false: "Captions off"}[on]
+		m.songFor = ""
+	case "N":
+		on := !m.lib.Settings().LevelOn()
+		m.lib.UpdateSettings(func(s *library.Settings) { s.Level = &on })
+		m.status = map[bool]string{true: "Leveling on, from the next song", false: "Leveling off, from the next song"}[on]
+	case "e":
+		if t := m.selected(); t.ID != "" && m.request(protocol.Request{Cmd: protocol.Enqueue, ID: t.ID}, true) == nil {
+			m.status = fmt.Sprintf("Up next: %s (%d queued)", t.Name(), len(m.state.Queue.UpNext))
+		}
+	case "E":
+		if m.request(protocol.Request{Cmd: protocol.Dequeue}, false) == nil {
+			m.status = "Cleared up next"
+		}
 	case "v":
 		m.viz = (m.viz + 1) % visualizer(len(vizNames))
 		m.status = "Visualizer: " + vizNames[m.viz]

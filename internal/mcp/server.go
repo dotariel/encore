@@ -139,13 +139,15 @@ func NewServer(lib, leaf *library.Library, f Fetcher, p Player, version string) 
 	sdk.AddTool(s, &sdk.Tool{Name: "delete_playlist", Description: "Delete a playlist. Its songs stay in the library.", Annotations: destructive}, t.deletePlaylist)
 	sdk.AddTool(s, &sdk.Tool{Name: "import_from_leaf", Description: "Copy the songs leaf play saved into this library."}, t.importFromLeaf)
 
-	sdk.AddTool(s, &sdk.Tool{Name: "now_playing", Description: "What is playing: the song, position, volume, shuffle and the queue it plays from.", Annotations: read}, t.nowPlaying)
+	sdk.AddTool(s, &sdk.Tool{Name: "now_playing", Description: "What is playing: the song, position, volume, shuffle, the queue it plays from and the songs up next.", Annotations: read}, t.nowPlaying)
 	sdk.AddTool(s, &sdk.Tool{Name: "play", Description: "Play a song (in All songs, or in the playlist given), or a playlist from its first song. With neither, resume."}, t.play)
 	sdk.AddTool(s, &sdk.Tool{Name: "pause", Description: "Pause the music."}, t.command(protocol.Pause))
 	sdk.AddTool(s, &sdk.Tool{Name: "resume", Description: "Resume the music, or start the library from the top when nothing was queued."}, t.command(protocol.Resume))
 	sdk.AddTool(s, &sdk.Tool{Name: "next", Description: "Play the next song in the queue."}, t.command(protocol.Next))
 	sdk.AddTool(s, &sdk.Tool{Name: "previous", Description: "Play the previous song in the queue."}, t.command(protocol.Previous))
 	sdk.AddTool(s, &sdk.Tool{Name: "stop", Description: "Stop the music. The queue stays for resume."}, t.command(protocol.Stop))
+	sdk.AddTool(s, &sdk.Tool{Name: "enqueue", Description: "Play a song next, after the one playing and before the queue goes on. Several queue up in order."}, t.enqueue)
+	sdk.AddTool(s, &sdk.Tool{Name: "clear_up_next", Description: "Empty the songs queued to play next."}, t.command(protocol.Dequeue))
 	sdk.AddTool(s, &sdk.Tool{Name: "seek", Description: "Move to a place in the song (to) or by some seconds (by)."}, t.seek)
 	sdk.AddTool(s, &sdk.Tool{Name: "set_volume", Description: "Set the volume in percent."}, t.setVolume)
 	sdk.AddTool(s, &sdk.Tool{Name: "set_shuffle", Description: "Turn shuffle on or off."}, t.setShuffle)
@@ -366,6 +368,14 @@ func (t *tools) command(cmd string) sdk.ToolHandlerFor[noIn, protocol.State] {
 	return func(context.Context, *sdk.CallToolRequest, noIn) (*sdk.CallToolResult, protocol.State, error) {
 		return t.send(protocol.Request{Cmd: cmd})
 	}
+}
+
+func (t *tools) enqueue(_ context.Context, _ *sdk.CallToolRequest, in songIn) (*sdk.CallToolResult, protocol.State, error) {
+	track, err := t.find(in.Song)
+	if err != nil {
+		return nil, protocol.State{}, err
+	}
+	return t.send(protocol.Request{Cmd: protocol.Enqueue, ID: track.ID})
 }
 
 func (t *tools) seek(_ context.Context, _ *sdk.CallToolRequest, in seekIn) (*sdk.CallToolResult, protocol.State, error) {

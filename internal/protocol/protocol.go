@@ -30,6 +30,9 @@ const (
 	Stop     = "stop"
 	Reload   = "reload"
 	Quit     = "quit"
+	Enqueue  = "enqueue"
+	// Dequeue removes a song from up next, or every song when ID is empty.
+	Dequeue = "dequeue"
 )
 
 const (
@@ -91,6 +94,8 @@ type Queue struct {
 	Filter string `json:"filter,omitempty"`
 	Index  int    `json:"index"`
 	Length int    `json:"length"`
+	// UpNext plays before the queue goes on, first song first.
+	UpNext []Song `json:"up_next,omitempty"`
 }
 
 func Float(v float64) *float64 { return &v }

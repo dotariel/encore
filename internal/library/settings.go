@@ -13,7 +13,14 @@ const settingsFile = "settings.json"
 type Settings struct {
 	Theme  string   `json:"theme,omitempty"`
 	Volume *float64 `json:"volume,omitempty"`
+	// Level and Captions are on unless set false.
+	Level    *bool `json:"level,omitempty"`
+	Captions *bool `json:"captions,omitempty"`
 }
+
+func (s Settings) LevelOn() bool { return s.Level == nil || *s.Level }
+
+func (s Settings) CaptionsOn() bool { return s.Captions == nil || *s.Captions }
 
 // Settings reads the saved settings; a missing or unreadable file is the defaults.
 func (l *Library) Settings() Settings {

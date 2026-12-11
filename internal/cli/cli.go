@@ -14,6 +14,7 @@ import (
 
 	"tapedeck/internal/fetch"
 	"tapedeck/internal/library"
+	"tapedeck/internal/lyrics"
 	"tapedeck/internal/protocol"
 	"tapedeck/internal/tui"
 
@@ -31,6 +32,7 @@ Usage:
   tapedeck delete <n|id|text> [-y]  delete a song
   tapedeck rename <n|id|text> "Artist - Title"
   tapedeck import                   copy the songs leaf play saved into this library
+  tapedeck analyze [--all]          measure loudness and outline of songs not yet analyzed
 
 Playlists (quote a name with spaces when more follows it):
   tapedeck playlist                 list playlists
@@ -47,6 +49,7 @@ Playback (the music plays in a background server; q in the player leaves it play
   tapedeck status [--json]          what is playing, for a status bar
   tapedeck volume <30|+10|-10>      percent
   tapedeck seek <+15|-15|1:30>
+  tapedeck enqueue <n|id|text>      play a song next, before the queue goes on
   tapedeck server stop | status
 
 Agents:
@@ -70,7 +73,7 @@ type IO struct {
 var runTUI = func(lib, leaf *library.Library, start startAt) error {
 	c := newClient(lib)
 	defer c.Close()
-	m := tui.New(lib, leaf, c, fetch.NewFetcher(lib))
+	m := tui.New(lib, leaf, c, fetch.NewFetcher(lib), lyrics.NewFetcher())
 	if c.ServerVersion != "" && c.ServerVersion != Version() {
 		m.Notify("The server is from another build of tapedeck (" + c.ServerVersion + "); Q stops it, and it restarts on the next key.")
 	}
@@ -161,6 +164,13 @@ func Run(args []string, stdio IO) int {
 		return runServer(lib, rest, stdio)
 	case "mcp":
 		return fail(stdio, serveMCP(lib, leaf))
+	case "analyze":
+		return afterChange(lib, fail(stdio, analyzeLibrary(lib, len(rest) > 0 && rest[0] == "--all", stdio)))
+	case "enqueue", "next-up":
+		if len(rest) == 0 {
+			return usageError(stdio, "enqueue needs a song number, id or text")
+		}
+		return enqueue(lib, strings.Join(rest, " "), stdio)
 	case "status":
 		return status(lib, len(rest) > 0 && rest[0] == "--json", stdio)
 	case "volume", "vol":

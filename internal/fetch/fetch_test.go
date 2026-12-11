@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"tapedeck/internal/analysis"
 	"tapedeck/internal/library"
 )
 
@@ -65,7 +66,11 @@ func beforeEach(t *testing.T, results map[string]string) (*Fetcher, *fakeYtdlp, 
 	lookPath = func(name string) (string, error) { return "/bin/" + name, nil }
 	httpGet = func(context.Context, string) (string, error) { return "", errors.New("no network in tests") }
 	restore := func() { runCommand, lookPath, httpGet = origRun, origLook, origGet }
-	return NewFetcher(library.NewLibrary(t.TempDir())), fake, restore
+	f := NewFetcher(library.NewLibrary(t.TempDir()))
+	f.Analyze = func(context.Context, string) (analysis.Result, error) {
+		return analysis.Result{Gain: -1.5, Outline: []byte{7}}, nil
+	}
+	return f, fake, restore
 }
 
 const dangerZone = `{"id":"CG2Kyq8llOw","title":"Danger Zone (Official)","track":"Danger Zone","artist":null,"uploader":"Kenny Loggins - Topic","duration":215}`
@@ -286,5 +291,17 @@ func TestYtdlpArgsUseLeafsFormatAndChunking(t *testing.T) {
 		if !strings.Contains(args, want) {
 			t.Errorf("args %q lack %q", args, want)
 		}
+	}
+}
+
+func TestANewSongIsAnalyzedBeforeFetchReturns(t *testing.T) {
+	f, _, restore := beforeEach(t, map[string]string{musicSearch("danger zone"): dangerZone})
+	defer restore()
+
+	got, err := f.Fetch(context.Background(), "danger zone")
+
+	saved, _ := f.Library.Get(got.ID)
+	if err != nil || got.Gain == nil || *got.Gain != -1.5 || saved.Gain == nil || string(f.Library.Outline(got.ID)) != "\x07" {
+		t.Errorf("err %v gain %v saved %v outline %v", err, got.Gain, saved.Gain, f.Library.Outline(got.ID))
 	}
 }

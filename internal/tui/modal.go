@@ -15,14 +15,17 @@ type keyGroup struct {
 	keys [][2]string
 }
 
-var helpColumns = [2][]keyGroup{
+// helpGroups are laid out three columns wide when the window has room, else two.
+var helpGroups = [][]keyGroup{
 	{
-		{"Playback", [][2]string{{"enter", "play"}, {"space", "pause"}, {"←/→", "seek 5s"}, {"H/L", "seek 30s"}, {"n/p", "next, previous"}, {"s", "shuffle"}, {"+/-", "volume"}}},
+		{"Playback", [][2]string{{"enter", "play"}, {"space", "pause"}, {"←/→", "seek 5s"}, {"H/L", "seek 30s"}, {"n/p", "next, previous"}, {"s", "shuffle"}, {"+/-", "volume"}, {"e", "play next"}, {"E", "clear up next"}, {"N", "leveling"}}},
+	},
+	{
 		{"Library", [][2]string{{"/", "filter"}, {"esc", "clear filter"}, {"a", "add a song"}, {"r", "rename"}, {"d", "delete"}, {"i", "import from leaf"}, {"R", "reload"}}},
 	},
 	{
 		{"Playlists", [][2]string{{"tab", "pick a playlist"}, {"o", "add to playlist"}, {"x", "remove from it"}, {"J/K", "move in it"}}},
-		{"View", [][2]string{{"v", "visualizer"}, {"T", "theme"}, {"?", "these keys"}, {"q", "quit, music plays on"}, {"Q", "stop music and quit"}}},
+		{"View", [][2]string{{"v", "visualizer"}, {"c", "captions"}, {"T", "theme"}, {"?", "these keys"}, {"q", "quit, music plays on"}, {"Q", "stop music and quit"}}},
 	},
 }
 
@@ -68,8 +71,12 @@ func (m *Model) themeKey(msg tea.KeyMsg) tea.Cmd {
 }
 
 func (m *Model) helpBox() []string {
-	var cols [2][]string
-	for c, groups := range helpColumns {
+	columns := helpGroups
+	if m.width < 96 {
+		columns = [][]keyGroup{helpGroups[0], append(append([]keyGroup{}, helpGroups[1]...), helpGroups[2]...)}
+	}
+	cols := make([][]string, len(columns))
+	for c, groups := range columns {
 		for g, group := range groups {
 			if g > 0 {
 				cols[c] = append(cols[c], "")
@@ -80,16 +87,22 @@ func (m *Model) helpBox() []string {
 			}
 		}
 	}
-	var body []string
-	for i := range max(len(cols[0]), len(cols[1])) {
-		left, right := "", ""
-		if i < len(cols[0]) {
-			left = cols[0][i]
+	rows := 0
+	for _, col := range cols {
+		rows = max(rows, len(col))
+	}
+	body := make([]string, rows)
+	for c, col := range cols {
+		for i := range rows {
+			cell := ""
+			if i < len(col) {
+				cell = col[i]
+			}
+			if c < len(cols)-1 {
+				cell = padRight(cell, 28)
+			}
+			body[i] += cell
 		}
-		if i < len(cols[1]) {
-			right = cols[1][i]
-		}
-		body = append(body, padRight(left, 28)+right)
 	}
 	return m.box("Keys", body, m.keyHints([][2]string{{"esc", "close"}}))
 }

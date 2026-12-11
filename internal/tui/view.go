@@ -149,8 +149,14 @@ func (m *Model) stage() []string {
 		block = append(block, m.visualizer(min(inner, maxBarsWidth), min(max(h-22, 3), maxVizRows))...)
 		block = append(block, "", "")
 	}
+	if m.captions {
+		block = append(block, m.caption(), "")
+	}
 	block = append(block, m.progress(inner)...)
 	block = append(block, "", m.transport())
+	if next := m.upNext(inner); next != "" {
+		block = append(block, "", next)
+	}
 	lines := make([]string, h)
 	top := max((h-1-len(block))/2, 0)
 	for i, line := range block {
@@ -192,8 +198,59 @@ func (m *Model) visualizer(width, rows int) []string {
 	return lines
 }
 
-// progress is the bar, then the elapsed time under its left end and the time left
-// under its right.
+// caption is the line being sung, or a note while it is looked up.
+func (m *Model) caption() string {
+	if m.finding[m.songFor] && m.songFor != "" {
+		return m.st.faint.Render("finding lyrics…")
+	}
+	return m.st.bright.Render(m.lines.At(m.state.Position))
+}
+
+// upNext names the songs queued to play next, as many as fit.
+func (m *Model) upNext(width int) string {
+	songs := m.state.Queue.UpNext
+	if len(songs) == 0 {
+		return ""
+	}
+	line := m.st.key.Render("up next") + "  "
+	used := lipgloss.Width(line)
+	for i, s := range songs {
+		more := fmt.Sprintf("  +%d", len(songs)-i)
+		name := s.Title
+		if i > 0 {
+			name = " · " + name
+		}
+		if used+lipgloss.Width(name)+len(more) > width {
+			return line + m.st.faint.Render(more)
+		}
+		line += m.st.dim.Render(name)
+		used += lipgloss.Width(name)
+	}
+	return line
+}
+
+// outlineBar draws the song's outline across width columns, each the loudest span under
+// it, lit up to filled.
+func (m *Model) outlineBar(width, filled int) string {
+	var played, rest strings.Builder
+	for x := range width {
+		from, to := x*len(m.outline)/width, max((x+1)*len(m.outline)/width, x*len(m.outline)/width+1)
+		peak := byte(0)
+		for _, v := range m.outline[from:min(to, len(m.outline))] {
+			peak = max(peak, v)
+		}
+		cell := barLevels[1+int(peak)*7/255]
+		if x < filled {
+			played.WriteRune(cell)
+		} else {
+			rest.WriteRune(cell)
+		}
+	}
+	return m.st.accent.Render(played.String()) + m.st.line.Render(rest.String())
+}
+
+// progress is the bar, the song's outline once analyzed, then the elapsed time under its
+// left end and the time left under its right.
 func (m *Model) progress(width int) []string {
 	pos, dur := 0.0, 0.0
 	if m.playingID() != "" {
@@ -204,6 +261,9 @@ func (m *Model) progress(width int) []string {
 		filled = min(max(int(pos/dur*float64(width)), 0), width)
 	}
 	bar := m.st.accent.Render(strings.Repeat("━", filled)) + m.st.line.Render(strings.Repeat("━", width-filled))
+	if len(m.outline) > 0 && m.songFor == m.playingID() && m.playingID() != "" {
+		bar = m.outlineBar(width, filled)
+	}
 	elapsed, left := FormatDuration(pos), "-"+FormatDuration(max(dur-pos, 0))
 	times := m.st.bright.Render(elapsed) + strings.Repeat(" ", max(width-len(elapsed)-len(left), 1)) + m.st.dim.Render(left)
 	return []string{bar, times}
@@ -217,12 +277,15 @@ func (m *Model) transport() string {
 		icon = "❚❚"
 	}
 	vol := fmt.Sprintf("vol %d%%", int(m.state.Volume*100+0.5))
-	shuffle := strings.Repeat(" ", len("shuffle"))
+	var modes []string
 	if m.state.Shuffle {
-		shuffle = "shuffle"
+		modes = append(modes, "shuffle")
 	}
-	return m.st.faint.Render(fmt.Sprintf("%-7s", vol)) + "      " + m.st.faint.Render("«") + "      " +
-		m.st.bright.Render(icon) + "      " + m.st.faint.Render("»") + "      " + m.st.faint.Render(shuffle)
+	if m.lib.Settings().LevelOn() {
+		modes = append(modes, "level")
+	}
+	return m.st.faint.Render(fmt.Sprintf("%13s", vol)) + "      " + m.st.faint.Render("«") + "      " +
+		m.st.bright.Render(icon) + "      " + m.st.faint.Render("»") + "      " + m.st.faint.Render(fmt.Sprintf("%-13s", strings.Join(modes, " ")))
 }
 
 // bottomLine is the prompt while typing, else the latest message, else the keys.
@@ -233,7 +296,12 @@ func (m *Model) bottomLine() string {
 	if m.status != "" {
 		return m.st.status.Render(m.status)
 	}
-	return m.keyHints([][2]string{{"space", "play"}, {"←/→", "seek"}, {"n/p", "next"}, {"+/-", "volume"}, {"v", vizNames[m.viz]}, {"?", "keys"}})
+	hints := m.keyHints([][2]string{{"space", "play"}, {"←/→", "seek"}, {"n/p", "next"}, {"+/-", "volume"}, {"v", vizNames[m.viz]}})
+	captions := m.st.key.Render("c") + " " + m.st.dim.Render("captions")
+	if m.captions {
+		captions = m.st.key.Render("c") + " " + m.st.bright.Render("captions")
+	}
+	return hints + "   " + captions + "   " + m.keyHints([][2]string{{"?", "keys"}})
 }
 
 func (m *Model) pickerView() string {

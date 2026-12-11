@@ -36,6 +36,8 @@ type Track struct {
 	Title    string  `json:"title"`
 	Artist   string  `json:"artist,omitempty"`
 	Duration float64 `json:"duration,omitempty"`
+	// Gain levels the song's loudness, in dB; nil until the song has been analyzed.
+	Gain *float64 `json:"gain,omitempty"`
 
 	N    int    `json:"-"`
 	Path string `json:"-"`
@@ -181,7 +183,7 @@ func One(tracks []Track, query string) (Track, error) {
 
 // Delete removes the track's files, its playlist entries and every remembered request that found it.
 func (l *Library) Delete(t Track) error {
-	for _, p := range []string{l.AudioPath(t.ID), l.metaPath(t.ID)} {
+	for _, p := range append([]string{l.AudioPath(t.ID), l.metaPath(t.ID)}, l.sidecars(t.ID)...) {
 		if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("deleting %s: %w", p, err)
 		}
@@ -216,7 +218,8 @@ func (l *Library) Rename(t Track, artist, title string) (Track, error) {
 	if err := l.writeMeta(t); err != nil {
 		return t, err
 	}
-	return t, nil
+	// A corrected title is the usual reason no lyrics were found, so they are looked up again.
+	return t, l.forgetLyrics(t.ID)
 }
 
 func (l *Library) Add(t Track, audio string) (Track, error) {

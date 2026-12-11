@@ -14,8 +14,9 @@ tapedeck mcp ────┘                       │
 ```
 
 - **`tapedeck server`** runs the daemon in the foreground. Nobody types it; clients start it.
-- **The server owns** the player, the queue (which songs, in what order, which one is current), shuffle,
-  volume, and the advance to the next song when one ends. It does not own the library: clients still
+- **The server owns** the player, the queue (which songs, in what order, which one is current, and up
+  next), shuffle, volume, leveling, the advance to the next song when one ends, and the
+  [background analysis](analysis.md) of songs. It does not own the library: clients still
   read and write the files directly through `internal/library`, and tell the server when they change
   them (`reload`).
 - **Clients own** everything on screen: the list, the cursor, the filter, the theme, the modals. The TUI
@@ -102,6 +103,8 @@ adds shows up in an open TUI.
 | `volume` | `to` or `by` (0 to 1) | Clamped. Kept across songs, and saved to `settings.json` so the next server starts at it. |
 | `shuffle` | `on` | |
 | `stop` | | Stops playing; the queue stays. |
+| `enqueue` | `id` | Adds the song to up next: it plays after the current one, before the queue goes on. Several play in the order queued. The song must be in the library; it need not be in the queue. |
+| `dequeue` | `id?` | Takes the song's first place out of up next, or empties up next without `id`. |
 | `reload` | `source?` | Re-reads the queue's source from disk: deleted songs leave the queue (the current one stops and the next plays), renamed ones update, new ones join a filtered or playlist queue that now includes them. A deleted playlist leaves the queue in All songs, still playing. `source` renames the queue's playlist first, sent by a client that just renamed it. Bumps `library`. |
 | `quit` | | Stops and exits. Replies before it goes. |
 
@@ -110,8 +113,13 @@ adds shows up in an open TUI.
 - The queue is the list of song IDs the TUI showed when `play` was sent: the source, narrowed by the
   filter, in the source's order. It is kept by source and filter, not as the client's copy, so `reload`
   can rebuild it.
-- Shuffle picks the next song at random from the queue without repeating the current one, as now.
-  `previous` with shuffle on goes back through the songs actually played (a history of up to 100).
+- **Up next** is a short list ahead of the queue. `next`, and a song ending, play its first song; once
+  it is empty the queue goes on from the place it was at, as if up next had not been there. A new
+  `play` keeps it. `reload` drops songs no longer in the library from it, and when the playing song was
+  deleted, up next plays before the queue does. The state lists it as `queue.up_next`.
+- `previous` goes back through the songs actually played (up to 100, including up next's), and only
+  when there are none moves one place back in the queue.
+- Shuffle picks the next song at random from the queue without repeating the current one.
 - A song ending plays the next one in the queue; the last one wraps to the first.
 - A song that fails to start, or ends within a second of starting (what ffmpeg does with a file it
   cannot decode), is logged and skipped, with the reason in the state's `error`. Three failures in a
@@ -142,7 +150,9 @@ adds shows up in an open TUI.
   stage says `Server stopped` and the next playback key starts a new one.
 - After changing the library (add, rename, delete, import, any playlist edit) it sends `reload`, and it
   re-reads its own list whenever the state's `library` count moves, so changes made elsewhere show up.
-- `q` detaches. `Q` sends `quit`, then exits. The keys modal gains `Q  stop music and quit`.
+- `q` detaches. `Q` sends `quit`, then exits.
+- `e` adds the selected song to up next and `E` empties it; the stage shows `up next` and the queued
+  titles under the transport, as many as fit, then `+N`.
 
 ### Command line
 
@@ -152,6 +162,7 @@ adds shows up in an open TUI.
 | `tapedeck status [--json]` | `▶ Artist - Title  1:12 / 3:32`, or the state JSON. Never starts the server: with none, it prints `stopped` and exits 0, which suits a status bar polling it. |
 | `tapedeck volume <+n\|-n\|n>` | Percent. |
 | `tapedeck seek <+s\|-s\|m:ss\|s>` | Signed moves by seconds; unsigned is a place in the song. |
+| `tapedeck enqueue <n\|id\|text>` | Adds the song to up next. |
 | `tapedeck server stop`, `tapedeck server status` | Stop it; or print its PID, version, start time, socket and log path. Both print `No server running.` when none answers. |
 
 `add`, `delete`, `rename`, `import` and the playlist edits send `reload` to a running server once they
@@ -167,7 +178,8 @@ server to play first and then attaching.
 ## Testing
 
 - `internal/server/queue_test.go`: next and previous with wrap, shuffle never repeats, history for
-  `previous`, `replace` keeping or moving past the current song.
+  `previous`, up next playing first and the queue resuming after it, `replace` keeping or moving past
+  the current song and dropping deleted songs from up next.
 - `internal/server/server_test.go`: every command against a fake player and a temp library; songs
   following each other; skipping and the failure limit; reload after delete, rename and playlist
   changes; two connections over a real socket; stale and running sockets; quit; idle exit and a paused

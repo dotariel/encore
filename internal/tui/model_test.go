@@ -33,7 +33,7 @@ type fakePlayer struct {
 	done        chan struct{}
 }
 
-func (f *fakePlayer) Play(path string, duration float64) error {
+func (f *fakePlayer) Play(path string, duration, _ float64) error {
 	f.played = append(f.played, filepath.Base(path))
 	if f.PlayFunc != nil {
 		if err := f.PlayFunc(path, duration); err != nil {
@@ -109,6 +109,20 @@ func (f *fakeServer) last() string {
 	return f.requests[len(f.requests)-1]
 }
 
+// fakeLyrics answers with FetchFunc, or that a song has no lyrics, and counts lookups.
+type fakeLyrics struct {
+	FetchFunc func(artist, title string) (string, bool, error)
+	asked     int
+}
+
+func (f *fakeLyrics) Fetch(_ context.Context, artist, title string, _ float64) (string, bool, error) {
+	f.asked++
+	if f.FetchFunc != nil {
+		return f.FetchFunc(artist, title)
+	}
+	return "", false, nil
+}
+
 type fakeFetcher struct {
 	FetchFunc func(ctx context.Context, input string) (library.Track, error)
 }
@@ -139,7 +153,7 @@ func beforeEach(t *testing.T) (*Model, *fakePlayer, *fakeFetcher) {
 		return library.Track{}, errors.New("unexpected fetch")
 	}}
 	lib := library.NewLibrary(dir)
-	m := New(lib, library.NewLibrary(leafDir), newFakeServer(lib, p), f)
+	m := New(lib, library.NewLibrary(leafDir), newFakeServer(lib, p), f, &fakeLyrics{})
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 20})
 	return m, p, f
 }
@@ -438,7 +452,7 @@ func TestReopeningShowsThePlayingQueueWithTheCursorOnTheSong(t *testing.T) {
 	srv := m.server
 	srv.Do(protocol.Request{Cmd: protocol.Play, ID: "b", Source: "Mix"}, true)
 
-	again := New(m.lib, m.leaf, srv, f)
+	again := New(m.lib, m.leaf, srv, f, &fakeLyrics{})
 
 	if again.playlist == nil || again.playlist.Name != "Mix" || again.selected().ID != "b" || len(p.played) != 1 {
 		t.Errorf("playlist %v selected %s played %v", again.playlist, again.selected().ID, p.played)
@@ -492,7 +506,7 @@ func TestListScrollsToKeepTheCursorVisible(t *testing.T) {
 func TestEmptyLibraryExplainsHowToStart(t *testing.T) {
 	p := &fakePlayer{done: make(chan struct{})}
 	lib := library.NewLibrary(t.TempDir())
-	m := New(lib, library.NewLibrary(t.TempDir()), newFakeServer(lib, p), fakeFetcher{})
+	m := New(lib, library.NewLibrary(t.TempDir()), newFakeServer(lib, p), fakeFetcher{}, &fakeLyrics{})
 
 	press(m, "enter", "d", "r")
 
@@ -588,5 +602,107 @@ func TestQuestionMarkOpensTheKeysAndEscClosesThem(t *testing.T) {
 	}
 	if m.mode != normal || m.cursor != 0 || len(p.played) != 0 {
 		t.Errorf("mode %v cursor %d: keys behind the modal took effect", m.mode, m.cursor)
+	}
+}
+
+func TestTheProgressBarIsTheSongsOutlineOnceAnalyzed(t *testing.T) {
+	m, _, _ := beforeEach(t)
+	flat := strings.Repeat("━", 10)
+	press(m, "enter")
+	m.followSong()
+	before := ansi.Strip(m.View())
+	m.lib.SaveAnalysis("a", 0, []byte{0, 255, 128, 255})
+	m.songFor = ""
+	m.followSong()
+
+	after := ansi.Strip(m.View())
+
+	if !strings.Contains(before, flat) || strings.Contains(after, flat) || !strings.Contains(after, "▁▁▁") || !strings.Contains(after, "███") {
+		t.Errorf("before:\n%s\nafter:\n%s", before, after)
+	}
+}
+
+func TestCaptionsShowTheLineAtThePositionAndCHidesThem(t *testing.T) {
+	m, _, _ := beforeEach(t)
+	m.lib.SaveLyrics("a", "[00:10.00]my my\n[00:29.00]at Waterloo Napoleon did surrender\n[00:40.00]oh yeah")
+	press(m, "enter")
+	m.followSong()
+
+	shown := ansi.Strip(m.View())
+	press(m, "c")
+	hidden := ansi.Strip(m.View())
+
+	if !strings.Contains(shown, "at Waterloo Napoleon did surrender") || strings.Contains(hidden, "Napoleon") {
+		t.Errorf("shown:\n%s\nhidden:\n%s", shown, hidden)
+	}
+	if m.lib.Settings().CaptionsOn() {
+		t.Error("captions off was not saved")
+	}
+}
+
+func TestASongWithNoCachedLyricsIsLookedUpOnceAndTheAnswerKept(t *testing.T) {
+	m, _, _ := beforeEach(t)
+	lf := m.lyrics.(*fakeLyrics)
+	lf.FetchFunc = func(artist, title string) (string, bool, error) {
+		return "[00:00.00]" + artist + " sings " + title, true, nil
+	}
+	press(m, "enter")
+
+	finding := ansi.Strip(m.View())
+	cmd := m.followSong()
+	again := m.followSong()
+	run(m, cmd)
+
+	lrc, known := m.lib.Lyrics("a")
+	if again != nil || lf.asked != 1 || !known || lrc != "[00:00.00]Abba sings Waterloo" {
+		t.Errorf("second lookup %v asked %d cached %q/%v", again != nil, lf.asked, lrc, known)
+	}
+	if strings.Contains(finding, "finding lyrics") {
+		t.Errorf("finding shown before the lookup started:\n%s", finding)
+	}
+	if !strings.Contains(ansi.Strip(m.View()), "Abba sings Waterloo") {
+		t.Errorf("view:\n%s", ansi.Strip(m.View()))
+	}
+}
+
+func TestAFailedLyricsLookupIsNotCached(t *testing.T) {
+	m, _, _ := beforeEach(t)
+	m.lyrics.(*fakeLyrics).FetchFunc = func(string, string) (string, bool, error) {
+		return "", false, errors.New("offline")
+	}
+	press(m, "enter")
+
+	run(m, m.followSong())
+
+	if _, known := m.lib.Lyrics("a"); known {
+		t.Error("a failed lookup was cached")
+	}
+}
+
+func TestEQueuesTheSelectedSongToPlayNextAndShowsIt(t *testing.T) {
+	m, p, _ := beforeEach(t)
+	press(m, "enter", "G", "e")
+	queued := ansi.Strip(m.View())
+	status := m.status
+
+	press(m, "n")
+
+	if !strings.Contains(queued, "up next  Believe") || status != "Up next: Cher - Believe (1 queued)" {
+		t.Errorf("status %q view:\n%s", status, queued)
+	}
+	if strings.Join(p.played, ",") != "a.m4a,c.m4a" {
+		t.Errorf("played %v, want the queued song next", p.played)
+	}
+}
+
+func TestCapitalNTogglesLevelingAndShowsIt(t *testing.T) {
+	m, _, _ := beforeEach(t)
+	press(m, "enter")
+	on := ansi.Strip(m.View())
+
+	press(m, "N")
+
+	if !strings.Contains(on, "level") || m.lib.Settings().LevelOn() || strings.Contains(ansi.Strip(m.transport()), "level") {
+		t.Errorf("leveling still on after N; transport %q", ansi.Strip(m.transport()))
 	}
 }

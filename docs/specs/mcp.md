@@ -60,13 +60,15 @@ tool's structured content and as text. Tools that only read are annotated `readO
 
 | Tool | Input | Result |
 |---|---|---|
-| `now_playing` | | The server's state: `{state, song, position, duration, volume, shuffle, queue}`. Does not start a server; with none, `{state: "stopped"}`. |
+| `now_playing` | | The server's state: `{state, song, position, duration, volume, shuffle, queue}`, with `queue.up_next`. Does not start a server; with none, `{state: "stopped"}`. |
 | `play` | `song?`, `playlist?` | The state after it starts. A playlist plays from its first song in its own order (server `play_list`); a song plays in All songs, or in `playlist` when both are given (server `play` with that source). Neither argument resumes. |
 | `pause` / `resume` | | The state |
 | `next` / `previous` | | The state |
 | `seek` | `to` (`1:30` or seconds) or `by` (signed seconds) | The state |
 | `set_volume` | `percent` (0 to 100) | The state |
 | `set_shuffle` | `on` | The state |
+| `enqueue` | `song` | The state. Adds the song to up next. |
+| `clear_up_next` | | The state. Empties up next. |
 | `stop` | | The state. Stops the music; the server stays up. |
 
 `tapedeck mcp` resolves song text to an ID before it calls the server, which only takes IDs and

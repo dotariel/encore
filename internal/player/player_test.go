@@ -80,7 +80,7 @@ type decodeCall struct {
 func beforeEach(pcmBytes int, manual bool) (*Player, *fakeSink, *[]decodeCall) {
 	var calls []decodeCall
 	s := &fakeSink{manual: manual}
-	p := newPlayer(s, func(path string, offset float64) (io.ReadCloser, error) {
+	p := newPlayer(s, func(path string, offset, _ float64) (io.ReadCloser, error) {
 		calls = append(calls, decodeCall{path, offset})
 		return io.NopCloser(bytes.NewReader(make([]byte, pcmBytes))), nil
 	})
@@ -98,7 +98,7 @@ func waitForDone(t *testing.T, p *Player) {
 func TestPlayToTheEndSignalsDoneAndStops(t *testing.T) {
 	p, s, calls := beforeEach(bytesPerSec, false)
 
-	if err := p.Play("/song.m4a", 1); err != nil {
+	if err := p.Play("/song.m4a", 1, 0); err != nil {
 		t.Fatal(err)
 	}
 	waitForDone(t, p)
@@ -116,7 +116,7 @@ func TestPlayToTheEndSignalsDoneAndStops(t *testing.T) {
 
 func TestPausedTrackIsNotReportedFinished(t *testing.T) {
 	p, s, _ := beforeEach(bytesPerSec, true)
-	p.Play("/song.m4a", 1)
+	p.Play("/song.m4a", 1, 0)
 
 	p.TogglePause()
 	io.Copy(io.Discard, s.streams[0].r)
@@ -138,7 +138,7 @@ func TestPausedTrackIsNotReportedFinished(t *testing.T) {
 
 func TestPositionCountsPulledBytesMinusBuffered(t *testing.T) {
 	p, s, _ := beforeEach(10*bytesPerSec, true)
-	p.Play("/song.m4a", 10)
+	p.Play("/song.m4a", 10, 0)
 	buf := make([]byte, 3*bytesPerSec)
 	io.ReadFull(s.streams[0].r, buf)
 	s.streams[0].buffered = bytesPerSec
@@ -162,7 +162,7 @@ func TestSeekRestartsDecodingAtTheClampedOffset(t *testing.T) {
 
 	for _, tc := range testCases {
 		p, _, calls := beforeEach(10*bytesPerSec, true)
-		p.Play("/song.m4a", 10)
+		p.Play("/song.m4a", 10, 0)
 
 		if err := p.Seek(tc.delta); err != nil {
 			t.Fatal(err)
@@ -180,7 +180,7 @@ func TestSeekRestartsDecodingAtTheClampedOffset(t *testing.T) {
 
 func TestSeekWhilePausedStaysPaused(t *testing.T) {
 	p, s, _ := beforeEach(10*bytesPerSec, true)
-	p.Play("/song.m4a", 10)
+	p.Play("/song.m4a", 10, 0)
 	p.TogglePause()
 
 	p.Seek(5)
@@ -195,7 +195,7 @@ func TestSeekWhilePausedStaysPaused(t *testing.T) {
 
 func TestVolumeIsClampedAndAppliedToTheStream(t *testing.T) {
 	p, s, _ := beforeEach(bytesPerSec, true)
-	p.Play("/song.m4a", 1)
+	p.Play("/song.m4a", 1, 0)
 
 	down := p.ChangeVolume(-0.3)
 	floor := p.ChangeVolume(-5)
@@ -208,7 +208,7 @@ func TestVolumeIsClampedAndAppliedToTheStream(t *testing.T) {
 
 func TestStopEndsPlaybackWithoutSignallingDone(t *testing.T) {
 	p, s, _ := beforeEach(bytesPerSec, true)
-	p.Play("/song.m4a", 1)
+	p.Play("/song.m4a", 1, 0)
 
 	p.Stop()
 	time.Sleep(3 * pollInterval)
@@ -223,12 +223,19 @@ func TestStopEndsPlaybackWithoutSignallingDone(t *testing.T) {
 	}
 }
 
-func TestDecodeArgsAskForRawStereoPCMFromTheOffset(t *testing.T) {
-	args := strings.Join(decodeArgs("/a b.m4a", 12.5), " ")
+func TestDecodeArgsAskForRawStereoPCMFromTheOffsetAtTheGain(t *testing.T) {
+	testCases := []struct {
+		gain float64
+		want string
+	}{
+		{0, "-ss 12.500 -i /a b.m4a -vn -f s16le -ac 2 -ar 44100 -"},
+		{-4.25, "-ss 12.500 -i /a b.m4a -vn -af volume=-4.2dB -f s16le -ac 2 -ar 44100 -"},
+	}
 
-	want := "-ss 12.500 -i /a b.m4a -vn -f s16le -ac 2 -ar 44100 -"
-	if !strings.Contains(args, want) {
-		t.Errorf("args %q lack %q", args, want)
+	for _, tc := range testCases {
+		if args := strings.Join(decodeArgs("/a b.m4a", 12.5, tc.gain), " "); !strings.Contains(args, tc.want) {
+			t.Errorf("gain %v: args %q lack %q", tc.gain, args, tc.want)
+		}
 	}
 }
 
@@ -243,7 +250,7 @@ func TestFFmpegDecodesARealFileToTheExpectedLength(t *testing.T) {
 		t.Fatalf("making tone: %v %s", err, out)
 	}
 
-	src, err := decodeFFmpeg(tone, 1)
+	src, err := decodeFFmpeg(tone, 1, -3)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -265,10 +272,10 @@ func TestSamplesEndAtWhatIsHeardAndAreSilentBeforeTheStart(t *testing.T) {
 		pcm[2*i], pcm[2*i+1] = byte(v), byte(uint16(v)>>8)
 	}
 	s := &fakeSink{manual: true}
-	p := newPlayer(s, func(string, float64) (io.ReadCloser, error) {
+	p := newPlayer(s, func(string, float64, float64) (io.ReadCloser, error) {
 		return io.NopCloser(bytes.NewReader(pcm)), nil
 	})
-	p.Play("/song.m4a", 1)
+	p.Play("/song.m4a", 1, 0)
 	io.ReadFull(s.streams[0].r, make([]byte, len(pcm)))
 	s.streams[0].buffered = bytesPerFrame
 

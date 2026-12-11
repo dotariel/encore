@@ -4,6 +4,7 @@ package server
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"tapedeck/internal/analysis"
 	"tapedeck/internal/library"
 	"tapedeck/internal/player"
 	"tapedeck/internal/protocol"
@@ -30,7 +32,7 @@ const (
 var ErrRunning = errors.New("already running")
 
 type Player interface {
-	Play(path string, duration float64) error
+	Play(path string, duration, gain float64) error
 	TogglePause()
 	Seek(delta float64) error
 	ChangeVolume(delta float64) float64
@@ -47,6 +49,11 @@ type Server struct {
 	IdleTimeout time.Duration
 	idleCheck   time.Duration
 	Logf        func(format string, args ...any)
+	// Analyze measures a song; analyzeEvery is how often a stopped server looks for one
+	// that has not been measured.
+	Analyze      func(ctx context.Context, path string) (analysis.Result, error)
+	analyzeEvery time.Duration
+	unanalyzable map[string]bool
 
 	mu        sync.Mutex
 	lib       *library.Library
@@ -72,17 +79,20 @@ type Server struct {
 // New starts the player at the saved volume.
 func New(lib *library.Library, p Player, version string) *Server {
 	s := &Server{
-		IdleTimeout: 30 * time.Minute,
-		idleCheck:   time.Minute,
-		Logf:        log.Printf,
-		lib:         lib,
-		player:      p,
-		queue:       newQueue(),
-		version:     version,
-		started:     time.Now(),
-		conns:       map[net.Conn]bool{},
-		quit:        make(chan struct{}),
-		closed:      make(chan struct{}),
+		IdleTimeout:  30 * time.Minute,
+		idleCheck:    time.Minute,
+		Logf:         log.Printf,
+		Analyze:      analysis.Analyze,
+		analyzeEvery: 2 * time.Second,
+		unanalyzable: map[string]bool{},
+		lib:          lib,
+		player:       p,
+		queue:        newQueue(),
+		version:      version,
+		started:      time.Now(),
+		conns:        map[net.Conn]bool{},
+		quit:         make(chan struct{}),
+		closed:       make(chan struct{}),
 	}
 	if v := lib.Settings().Volume; v != nil {
 		p.ChangeVolume(*v - p.Volume())
@@ -118,6 +128,7 @@ func (s *Server) Serve(ln net.Listener) error {
 	s.mu.Unlock()
 	go s.followPlayer()
 	go s.watchIdle()
+	go s.analyzeWhileStopped()
 	s.Logf("serving %s on %s", s.lib.Dir, s.path)
 	for {
 		conn, err := ln.Accept()
@@ -287,6 +298,13 @@ func (s *Server) do(req protocol.Request) (protocol.Reply, error) {
 		}
 	case protocol.Stop:
 		s.player.Stop()
+	case protocol.Enqueue:
+		if _, err := s.lib.Get(req.ID); err != nil {
+			return reply, err
+		}
+		s.queue.enqueue(req.ID)
+	case protocol.Dequeue:
+		s.queue.dequeue(req.ID)
 	case protocol.Reload:
 		if req.Source != "" {
 			s.queue.source = req.Source
@@ -366,7 +384,11 @@ func (s *Server) playLocked(id string) error {
 	if err != nil {
 		return err
 	}
-	if err := s.player.Play(s.lib.AudioPath(id), t.Duration); err != nil {
+	gain := 0.0
+	if t.Gain != nil && s.lib.Settings().LevelOn() {
+		gain = *t.Gain
+	}
+	if err := s.player.Play(s.lib.AudioPath(id), t.Duration, gain); err != nil {
 		return fmt.Errorf("playing %s: %w", t.Name(), err)
 	}
 	s.song, s.startedAt = t, time.Now()
@@ -419,7 +441,7 @@ func (s *Server) reloadLocked() {
 	if err != nil {
 		s.Logf("reload: %v", err)
 	}
-	if !s.queue.replace(ids) {
+	if !s.queue.replace(ids, s.lib.Has) {
 		if t, err := s.lib.Get(s.queue.current()); err == nil {
 			s.song = t
 		}
@@ -435,6 +457,64 @@ func (s *Server) reloadLocked() {
 		return
 	}
 	s.player.Stop()
+}
+
+// analyzeWhileStopped measures, one at a time, songs that have no gain yet, only while
+// nothing is playing or paused. Each one bumps the library count, so an open TUI picks up
+// the outline.
+func (s *Server) analyzeWhileStopped() {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		<-s.quit
+		cancel()
+	}()
+	t := time.NewTicker(s.analyzeEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-s.quit:
+			return
+		case <-t.C:
+		}
+		id := s.nextToAnalyze()
+		if id == "" {
+			continue
+		}
+		res, err := s.Analyze(ctx, s.lib.AudioPath(id))
+		s.mu.Lock()
+		switch {
+		case ctx.Err() != nil:
+		case err != nil:
+			s.unanalyzable[id] = true
+			s.Logf("%v", err)
+		default:
+			if err := s.lib.SaveAnalysis(id, res.Gain, res.Outline); err != nil {
+				s.Logf("saving the analysis of %s: %v", id, err)
+				s.unanalyzable[id] = true
+			}
+			s.reloads++
+		}
+		s.mu.Unlock()
+	}
+}
+
+func (s *Server) nextToAnalyze() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.player.State() != player.Stopped {
+		return ""
+	}
+	tracks, err := s.lib.Load()
+	if err != nil {
+		return ""
+	}
+	for _, t := range tracks {
+		if t.Gain == nil && !s.unanalyzable[t.ID] {
+			return t.ID
+		}
+	}
+	return ""
 }
 
 func (s *Server) watchIdle() {
@@ -472,6 +552,11 @@ func (s *Server) stateLocked() protocol.State {
 		},
 		Library: s.reloads,
 		Error:   s.err,
+	}
+	for _, id := range s.queue.upNext {
+		if t, err := s.lib.Get(id); err == nil {
+			st.Queue.UpNext = append(st.Queue.UpNext, protocol.Song{ID: t.ID, Artist: t.Artist, Title: t.Title, Duration: t.Duration})
+		}
 	}
 	if st.State != protocol.Stopped {
 		st.Position = s.player.Position()
