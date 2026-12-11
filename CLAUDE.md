@@ -28,7 +28,7 @@ make install   # tests, then builds ~/bin/encore (BINDIR=... to change)
 make dist      # scripts/dist.sh: darwin, linux, windows on amd64 and arm64 into dist/, with checksums
 ```
 
-Releases: `.github/workflows/release.yml` publishes a GitHub release when a `v*` tag is pushed; `ci.yml` tests on Linux and macOS and builds every platform on pushes to `master` and pull requests. Every target builds with `CGO_ENABLED=0` (the audio library loads the system's at run time); Windows-only code lives in `*_windows.go` beside a `!windows` file (`internal/library/lock_*.go`, `internal/client/detach_*.go`). The tag is stamped into `encore version` with `-X encore/internal/cli.version`.
+Releases: `make release VERSION=vX.Y.Z` (after tagging and pushing the tag) tests, runs `scripts/dist.sh` and publishes with `gh release create`. Hosted runners are disabled for this repository by its GitHub enterprise, so the workflows don't run yet; when they do, `.github/workflows/release.yml` publishes a GitHub release when a `v*` tag is pushed; `ci.yml` tests on Linux and macOS and builds every platform on pushes to `master` and pull requests. Every target builds with `CGO_ENABLED=0` (the audio library loads the system's at run time); Windows-only code lives in `*_windows.go` beside a `!windows` file (`internal/library/lock_*.go`, `internal/client/detach_*.go`). The tag is stamped into `encore version` with `-X encore/internal/cli.version`.
 
 Needs `yt-dlp` and `ffmpeg` on `PATH` (`brew install yt-dlp ffmpeg`). Tests fake yt-dlp and the audio device and never start a real server; one player test runs the real ffmpeg and is skipped without it. Test sockets live under `/tmp` because macOS caps socket paths at 104 bytes.
 
