@@ -65,6 +65,7 @@ type Server struct {
 	ln       net.Listener
 	path     string
 	quit     chan struct{}
+	closed   chan struct{}
 	quitOnce sync.Once
 }
 
@@ -81,6 +82,7 @@ func New(lib *library.Library, p Player, version string) *Server {
 		started:     time.Now(),
 		conns:       map[net.Conn]bool{},
 		quit:        make(chan struct{}),
+		closed:      make(chan struct{}),
 	}
 	if v := lib.Settings().Volume; v != nil {
 		p.ChangeVolume(*v - p.Volume())
@@ -122,6 +124,8 @@ func (s *Server) Serve(ln net.Listener) error {
 		if err != nil {
 			select {
 			case <-s.quit:
+				// Close may still be stopping the player and removing the socket.
+				<-s.closed
 				return nil
 			default:
 				return err
@@ -146,6 +150,7 @@ func (s *Server) Close() {
 			os.Remove(s.path)
 		}
 		s.Logf("stopped")
+		close(s.closed)
 	})
 }
 
@@ -316,11 +321,23 @@ func (s *Server) ids(source, filter string) ([]string, error) {
 	return ids, nil
 }
 
+// resumeLocked unpauses, restarts the queue's song, or with no queue yet plays All songs
+// from the top, so a hotkey bound to toggle starts music from nothing.
 func (s *Server) resumeLocked() error {
 	switch {
 	case s.player.State() == player.Paused:
 		s.player.TogglePause()
-	case s.player.State() == player.Stopped && s.queue.current() != "":
+	case s.player.State() == player.Playing:
+	case s.queue.current() != "":
+		return s.startLocked(s.queue.current())
+	default:
+		ids, err := s.ids("", "")
+		if err != nil {
+			return err
+		}
+		if err := s.queue.start("", ids); err != nil {
+			return err
+		}
 		return s.startLocked(s.queue.current())
 	}
 	return nil

@@ -469,3 +469,13 @@ func TestReloadFollowsARenamedPlaylistAndLeavesADeletedOne(t *testing.T) {
 		t.Errorf("after delete: %+v song %v, want All songs still on c", deleted.Queue, deleted.Song)
 	}
 }
+
+func TestResumeWithNoQueuePlaysAllSongsFromTheTop(t *testing.T) {
+	s, p, _ := beforeEach(t)
+
+	st := do(t, s, protocol.Request{Cmd: protocol.Toggle})
+
+	if st.State != protocol.Playing || p.playedIDs() != "a" || st.Queue.Length != 4 {
+		t.Errorf("state %s played %s queue %+v", st.State, p.playedIDs(), st.Queue)
+	}
+}
