@@ -49,7 +49,7 @@ matches, so the agent can ask or narrow it. Every result is JSON in the tool's t
 | Tool | Input | Result | Notes |
 |---|---|---|---|
 | `list_songs` | `query?` | `[{n, id, artist, title, duration}]` | `query` filters like `tapedeck list text`. |
-| `add_song` | `request` (words or a link) | the saved song | Runs yt-dlp; can take a minute. Sends MCP progress notifications while it runs, and honors cancellation through the request context. |
+| `add_song` | `request` (words or a link) | the saved song | Runs yt-dlp and returns once the file is saved, so `play` can follow straight away and a failure is this tool's error. Can take a minute; sends MCP progress notifications while it runs, and honors cancellation through the request context. |
 | `rename_song` | `song`, `artist`, `title` | the renamed song | |
 | `delete_song` | `song` | `{deleted}` | Annotated `destructiveHint`. Also removes it from every playlist, as `library.Delete` does. |
 | `list_playlists` | | `[{name, songs}]` | |
@@ -75,7 +75,8 @@ matches, so the agent can ask or narrow it. Every result is JSON in the tool's t
 | `stop` | | The state. Stops the music; the server stays up. |
 
 `tapedeck mcp` resolves song text to an ID before it calls the server, which only takes IDs and
-playlist names.
+playlist names. Every playback tool except `now_playing` starts the server when none is running, so an
+agent can start music from nothing; Claude Code asks before each call unless the tool is allowed.
 
 ## Errors
 
@@ -122,10 +123,3 @@ with the same file, which is harmless.
   control, and every call pays for parsing text output instead of getting JSON.
 - **Control through a command file in the library directory.** Slower, needs cleanup on crash, and has
   no reply channel for `now_playing`.
-
-## Open questions
-
-1. Should `add_song` return as soon as the song is found and keep downloading in the background, or block
-   until the file is saved (as written)? Blocking is simpler and the agent can't play a half-saved song.
-2. Should `play` start a server when none is running (as written), or should an agent only control music
-   a person started?

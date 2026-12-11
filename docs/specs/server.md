@@ -46,6 +46,7 @@ tapedeck mcp ────┘                       │
 | `internal/client/client.go` | `Dial` (starting the server if none answers), typed calls for each command, the socket path. Used by the TUI, the CLI and `tapedeck mcp`. |
 | `internal/protocol/protocol.go` | The request, reply and state types both sides marshal. |
 | `internal/cli/cli.go` | `server`, `server stop`, `server status`, and the playback commands below. |
+| `internal/library/settings.go` | `Settings` gains `Volume`; `UpdateSettings(func(*Settings))` replaces whole-file saves. |
 
 ## Lifecycle
 
@@ -61,10 +62,13 @@ tapedeck mcp ────┘                       │
 - **Stopping:** `quit` from `Q` in the TUI or `tapedeck server stop`. The server stops the player,
   closes every connection, removes the socket and exits 0. `SIGTERM` and `SIGINT` do the same.
 - **Idle exit:** a server that has been stopped (nothing playing or paused) with no client connected
-  for 30 minutes exits, so a forgotten server does not hold the audio device forever. A paused song
-  keeps it alive.
+  for 30 minutes exits, so a forgotten server does not hold the audio device forever, while reopening
+  the TUI soon after needs no new start. A paused song keeps it alive.
 - **Log:** `~/Library/Logs/tapedeck/server.log` on macOS, `$XDG_STATE_HOME/tapedeck/server.log`
   elsewhere. One line per start, stop, error and failed song. Trimmed to its last 1 MB at start.
+- **Volume:** the server starts at the `volume` saved in `settings.json` (100% when none is), and saves it
+  on every change. The TUI writes `theme` to the same file, so each writer reads the file, changes only
+  its own key and writes it back (`library.UpdateSettings`); neither drops the other's.
 - **Version:** the `hello` reply carries the binary's build version. A client whose version differs
   says so (`server is from an older tapedeck; Q restarts it`) rather than guessing at a changed
   protocol. `make install` does not restart a running server.
@@ -107,7 +111,7 @@ adds shows up in an open TUI.
 | `pause`, `resume`, `toggle` | | |
 | `next`, `previous` | | Moves through the queue, wrapping at both ends, as `n`/`p` do now. |
 | `seek` | `to` or `by` (seconds) | Clamped to the song, as `Player.Seek` does now. |
-| `volume` | `to` or `by` (0 to 1) | Clamped. Kept across songs. |
+| `volume` | `to` or `by` (0 to 1) | Clamped. Kept across songs, and saved to `settings.json` so the next server starts at it. |
 | `shuffle` | `on` | |
 | `stop` | | Stops playing; the queue stays. |
 | `reload` | | Re-reads the queue's source from disk: deleted songs leave the queue (the current one stops and the next plays), renamed ones update, new ones join a filtered or playlist queue that now includes them. Bumps `library`. |
@@ -141,7 +145,8 @@ adds shows up in an open TUI.
 - Connects at start (starting the server if needed), and on each 50ms tick sends `frame` with as many
   samples as the visualizer needs. The reply's state replaces `m.player.State()`, `Position()` and
   `Volume()` in the view.
-- Opening the TUI while music plays shows that song on the stage, and puts the cursor on it.
+- Opening the TUI while music plays shows the queue's source and filter on the left, with the cursor
+  on the playing song, so the list is what plays next. The song is on the stage.
 - When the server goes away (it was stopped elsewhere, or crashed), the stage says `server stopped` and
   the next playback key starts a new one.
 - `q` detaches. `Q` sends `quit`, then exits. The keys modal gains `Q  stop music and quit`.
@@ -198,12 +203,3 @@ server to play first and then attaching.
   A status bar polls `status` once a second.
 - **A launchd agent.** Starting on demand from the first client needs no install step and works the
   same on Linux.
-
-## Open questions
-
-1. Should the volume survive a server restart (saved in `settings.json` like the theme)? As written it
-   starts at 100% each time.
-2. Is 30 minutes the right idle exit, or should a stopped server exit as soon as the last client
-   detaches?
-3. Should `tapedeck` with no TUI flags and music already playing open straight onto the playing
-   song's place in its playlist? As written it opens on the source the queue came from.
