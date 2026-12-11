@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	"leaf-audio/internal/cli"
+	"tapedeck/internal/cli"
 )
 
 func main() {

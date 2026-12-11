@@ -12,37 +12,37 @@ import (
 	"runtime"
 	"strings"
 
-	"leaf-audio/internal/fetch"
-	"leaf-audio/internal/library"
-	"leaf-audio/internal/player"
-	"leaf-audio/internal/tui"
+	"tapedeck/internal/fetch"
+	"tapedeck/internal/library"
+	"tapedeck/internal/player"
+	"tapedeck/internal/tui"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-const usage = `leaf-audio: find songs with yt-dlp, keep them, play them.
+const usage = `tapedeck: find songs with yt-dlp, keep them, play them.
 
 Usage:
-  leaf-audio                          open the player
-  leaf-audio play <n|id|text>         open the player on a song
-  leaf-audio list [text]              list songs, optionally only those matching text
-  leaf-audio add <words|link>         find a song and save it (YouTube, YouTube Music,
+  tapedeck                          open the player
+  tapedeck play <n|id|text>         open the player on a song
+  tapedeck list [text]              list songs, optionally only those matching text
+  tapedeck add <words|link>         find a song and save it (YouTube, YouTube Music,
                                       SoundCloud, Bandcamp or a Spotify song link)
-  leaf-audio delete <n|id|text> [-y]  delete a song
-  leaf-audio rename <n|id|text> "Artist - Title"
-  leaf-audio import                   copy the songs leaf play saved into this library
+  tapedeck delete <n|id|text> [-y]  delete a song
+  tapedeck rename <n|id|text> "Artist - Title"
+  tapedeck import                   copy the songs leaf play saved into this library
 
 Playlists (quote a name with spaces when more follows it):
-  leaf-audio playlist                 list playlists
-  leaf-audio playlist new <name>
-  leaf-audio playlist show <name>
-  leaf-audio playlist play <name>     open the player on a playlist
-  leaf-audio playlist add <name> <n|id|text>
-  leaf-audio playlist remove <name> <position|text>
-  leaf-audio playlist rename <name> <new name>
-  leaf-audio playlist delete <name> [-y]
+  tapedeck playlist                 list playlists
+  tapedeck playlist new <name>
+  tapedeck playlist show <name>
+  tapedeck playlist play <name>     open the player on a playlist
+  tapedeck playlist add <name> <n|id|text>
+  tapedeck playlist remove <name> <position|text>
+  tapedeck playlist rename <name> <new name>
+  tapedeck playlist delete <name> [-y]
 
-The library is ~/Music/leaf-audio (LEAF_AUDIO_LIBRARY). leaf's cache, read by import,
+The library is ~/Music/tapedeck (TAPEDECK_LIBRARY). leaf's cache, read by import,
 is ~/Library/Caches/leaf/audio (LEAF_AUDIO_DIR).`
 
 type startAt struct {
@@ -77,11 +77,22 @@ var runTUI = func(lib, leaf *library.Library, start startAt) error {
 }
 
 func LibraryDir() string {
-	if dir := os.Getenv("LEAF_AUDIO_LIBRARY"); dir != "" {
+	if dir := os.Getenv("TAPEDECK_LIBRARY"); dir != "" {
 		return dir
 	}
 	home, _ := os.UserHomeDir()
-	return filepath.Join(home, "Music", "leaf-audio")
+	dir := filepath.Join(home, "Music", "tapedeck")
+	moveOldLibrary(filepath.Join(home, "Music", "leaf-audio"), dir)
+	return dir
+}
+
+// moveOldLibrary carries over the library kept under the player's former name,
+// leaf-audio. A failed move leaves the old folder where it was.
+func moveOldLibrary(old, dir string) {
+	if _, err := os.Stat(dir); err == nil {
+		return
+	}
+	_ = os.Rename(old, dir)
 }
 
 // LeafCacheDir mirrors where leaf keeps the songs it plays.

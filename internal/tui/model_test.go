@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"leaf-audio/internal/library"
-	"leaf-audio/internal/player"
+	"tapedeck/internal/library"
+	"tapedeck/internal/player"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"

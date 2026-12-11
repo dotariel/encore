@@ -3,7 +3,7 @@ package tui
 import (
 	"fmt"
 
-	"leaf-audio/internal/library"
+	"tapedeck/internal/library"
 
 	tea "github.com/charmbracelet/bubbletea"
 )

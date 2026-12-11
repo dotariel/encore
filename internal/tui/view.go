@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"leaf-audio/internal/library"
-	"leaf-audio/internal/player"
+	"tapedeck/internal/library"
+	"tapedeck/internal/player"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
@@ -63,7 +63,7 @@ func (m *Model) header() string {
 	if m.filter != "" {
 		count = fmt.Sprintf("%d of %d songs matching %q", len(m.visible), len(m.source), m.filter)
 	}
-	return titleStyle.Render("leaf-audio") + "  " + nowStyle.Render(m.sourceName()) + "  " +
+	return titleStyle.Render("tapedeck") + "  " + nowStyle.Render(m.sourceName()) + "  " +
 		dimStyle.Render(count+"  tab playlists  ? keys")
 }
 

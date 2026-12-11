@@ -15,7 +15,7 @@ import (
 	"regexp"
 	"strings"
 
-	"leaf-audio/internal/library"
+	"tapedeck/internal/library"
 )
 
 // The same choices leaf makes: AAC in MP4 plays everywhere without conversion, and
@@ -56,7 +56,7 @@ var (
 		if err != nil {
 			return "", err
 		}
-		req.Header.Set("User-Agent", "Mozilla/5.0 (leaf-audio)")
+		req.Header.Set("User-Agent", "Mozilla/5.0 (tapedeck)")
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			return "", err
@@ -190,7 +190,7 @@ func ytdlpArgs(work, target string) []string {
 }
 
 func (f *Fetcher) download(ctx context.Context, target string) (library.Track, error) {
-	work, err := os.MkdirTemp("", "leaf-audio-")
+	work, err := os.MkdirTemp("", "tapedeck-")
 	if err != nil {
 		return library.Track{}, err
 	}

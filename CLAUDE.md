@@ -1,6 +1,6 @@
-# leaf-audio
+# tapedeck
 
-A terminal music player with its own library. It finds songs the way `leaf play` does (yt-dlp, YouTube Music search first), keeps them in `~/Music/leaf-audio` with no size limit, and adds what leaf's library lacks: delete, rename, filter, shuffle, playlists and import from leaf's cache.
+A terminal music player with its own library. It finds songs the way `leaf play` does (yt-dlp, YouTube Music search first), keeps them in `~/Music/tapedeck` with no size limit, and adds what leaf's library lacks: delete, rename, filter, shuffle, playlists and import from leaf's cache.
 
 ## Layout
 
@@ -15,7 +15,7 @@ A terminal music player with its own library. It finds songs the way `leaf play`
 
 ```
 go test -race ./...
-go build -o ~/bin/leaf-audio .
+go build -o ~/bin/tapedeck .
 ```
 
 Needs `yt-dlp` and `ffmpeg` on `PATH` (`brew install yt-dlp ffmpeg`). Tests fake yt-dlp and the audio device; one player test runs the real ffmpeg and is skipped without it.
@@ -23,19 +23,19 @@ Needs `yt-dlp` and `ffmpeg` on `PATH` (`brew install yt-dlp ffmpeg`). Tests fake
 ## Usage
 
 ```
-leaf-audio                          # the player
-leaf-audio play <n|id|text>         # the player, starting on a song
-leaf-audio list [text]
-leaf-audio add <words|link>
-leaf-audio delete <n|id|text> [-y]
-leaf-audio rename <n|id|text> "Artist - Title"
-leaf-audio import                   # copy leaf's saved songs in
-leaf-audio playlist                 # list playlists
-leaf-audio playlist new|show|play <name>
-leaf-audio playlist add <name> <n|id|text>
-leaf-audio playlist remove <name> <position|text>
-leaf-audio playlist rename <name> <new name>
-leaf-audio playlist delete <name> [-y]
+tapedeck                          # the player
+tapedeck play <n|id|text>         # the player, starting on a song
+tapedeck list [text]
+tapedeck add <words|link>
+tapedeck delete <n|id|text> [-y]
+tapedeck rename <n|id|text> "Artist - Title"
+tapedeck import                   # copy leaf's saved songs in
+tapedeck playlist                 # list playlists
+tapedeck playlist new|show|play <name>
+tapedeck playlist add <name> <n|id|text>
+tapedeck playlist remove <name> <position|text>
+tapedeck playlist rename <name> <new name>
+tapedeck playlist delete <name> [-y]
 ```
 
 Quote a playlist name with spaces when more arguments follow it.
@@ -48,7 +48,7 @@ A song ending plays the next one in the shown list, so a playlist plays in its o
 
 ## Directories
 
-- Library: `~/Music/leaf-audio`, or `LEAF_AUDIO_LIBRARY`.
+- Library: `~/Music/tapedeck`, or `TAPEDECK_LIBRARY`.
 - leaf's cache, read by `import`: `~/Library/Caches/leaf/audio`, or `LEAF_AUDIO_DIR`.
 
 Both use leaf's layout: `<id>.m4a`, `<id>.json` (`{"id","title","artist","duration"}`) and `found.json`, which maps a request to an ID so a repeat skips yt-dlp. Search words are keyed lower-cased with spacing collapsed, links as written, matching leaf.

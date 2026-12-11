@@ -1,4 +1,4 @@
-module leaf-audio
+module tapedeck
 
 go 1.27.1
 

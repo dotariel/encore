@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"leaf-audio/internal/library"
+	"tapedeck/internal/library"
 )
 
 func TestPlaylistCommandsBuildAndShowAPlaylist(t *testing.T) {

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"leaf-audio/internal/library"
-	"leaf-audio/internal/player"
+	"tapedeck/internal/library"
+	"tapedeck/internal/player"
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
