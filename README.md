@@ -33,18 +33,31 @@ claude   ● encore - play (playlist: "Deep Work")
 
 ## Quick start
 
-1. **Install yt-dlp and ffmpeg.** `brew install yt-dlp ffmpeg` on a Mac, your package manager
-   elsewhere. Linux also needs ALSA's `libasound2`, which most desktops have.
-2. **Install encore.** Download the archive for your platform from [releases](../../releases)
-   (macOS, Linux and Windows, amd64 and arm64) and put `encore` on your `PATH`. The binaries aren't
-   signed: on macOS run `xattr -d com.apple.quarantine encore` once. Or build from source with Go 1.27+:
+1. **Install encore.** With Homebrew on macOS or Linux:
+   ```
+   brew tap dotariel/encore git@github.com:dotariel/encore.git
+   brew install encore
+   ```
+   That brings ffmpeg and yt-dlp too, and builds the latest release from source. The repo is private, so
+   Homebrew clones it over SSH: you need an SSH key on your GitHub account. `brew upgrade encore` picks
+   up new releases.
+
+   <details>
+   <summary>Without Homebrew</summary>
+
+   Install yt-dlp and ffmpeg with your package manager (Linux also needs ALSA's `libasound2`, which most
+   desktops have). Then download the archive for your platform from [releases](../../releases) (macOS,
+   Linux and Windows, amd64 and arm64) and put `encore` on your `PATH`. The binaries aren't signed: on
+   macOS run `xattr -d com.apple.quarantine encore` once. Or build from source with Go 1.27+:
    `make install` puts it in `~/bin`.
-3. **Add some music.** `encore add daft punk one more time`, or a folder: `encore add ~/Music/Albums`.
-4. **Hand your agent the controls.**
+
+   </details>
+2. **Add some music.** `encore add daft punk one more time`, or a folder: `encore add ~/Music/Albums`.
+3. **Hand your agent the controls.**
    ```
    claude mcp add --scope user encore -- encore mcp
    ```
-5. **Open the player** with `encore`. Press `?` for every key.
+4. **Open the player** with `encore`. Press `?` for every key.
 
 ## Your agent as DJ
 
@@ -314,3 +327,6 @@ make check
 git tag -a v0.2.0 -m "encore v0.2.0" && git push origin v0.2.0
 make release VERSION=v0.2.0
 ```
+
+`make release` also points `Formula/encore.rb` at the new tag and pushes that to `master`, which is what
+`brew upgrade` reads.
