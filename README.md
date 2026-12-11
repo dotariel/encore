@@ -36,10 +36,12 @@ claude   ● encore - play (playlist: "Deep Work")
 1. **Install encore.** With Homebrew on macOS or Linux:
    ```
    brew tap dotariel/encore git@github.com:dotariel/encore.git
+   brew trust dotariel/encore
    brew install encore
    ```
    That brings ffmpeg and yt-dlp too, and builds the latest release from source. The repo is private, so
-   Homebrew clones it over SSH: you need an SSH key on your GitHub account. `brew upgrade encore` picks
+   Homebrew clones it over SSH: you need an SSH key on your GitHub account. `brew trust` is Homebrew's
+   one-time opt-in for a tap outside its own. `brew upgrade encore` picks
    up new releases.
 
    <details>
