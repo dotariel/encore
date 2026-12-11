@@ -75,6 +75,10 @@ func (q Query) matches(t Track, s Stat) bool {
 	if slices.ContainsFunc(q.NotTags, t.HasTag) {
 		return false
 	}
+	// Asking for an activity leaves out songs the person keeps away from it.
+	if slices.ContainsFunc(q.Tags, t.Avoids) || slices.ContainsFunc(q.AnyTags, t.Avoids) {
+		return false
+	}
 	if !anyOf(t.Genres, q.Genres) || !anyOf(t.Moods, q.Moods) {
 		return false
 	}

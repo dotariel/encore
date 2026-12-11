@@ -61,6 +61,11 @@ one call: instrumental, 60 to 115 BPM, even dynamics, nothing you skipped this w
 `deep-work` first. When you react ("love this", "not now"), it records that with a like or a tag, and the
 next pick for that kind of work is better.
 
+Tell it what a song is for and it remembers: "I like this one when I'm working on a database" tags the
+song `database-work`, and the next time you're on the database it reaches for those songs first. "Not
+this one when I'm debugging" tags it `not:debugging`, which keeps it out of your debugging music without
+hiding it anywhere else.
+
 Genres and moods can come from MusicBrainz (and Last.fm, with your API key). That sends each song's artist,
 title and length out, so it stays off until you turn it on: `,` in the player, or `encore enrich --on`.
 

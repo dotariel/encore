@@ -37,7 +37,9 @@ The server sends `mcp.Instructions` with its initialize result: how to play musi
 on something else. Check `now_playing` first, prefer the library over `add_song`, keep changes small and name
 them, use `enqueue` for "after this one", never stop the music unasked, and pick or ask when a name matches
 several songs. Then starting filters for common tasks (focus, debugging, celebrating, winding down), to prefer
-songs tagged for the task, and to record the person's reactions with `like_song` and `tag_songs`. Every request
+songs tagged for the task, and to record the person's reactions with `like_song` and `tag_songs`. Then
+activities: turn "I like this when I'm working on X" into a tag, reusing one from `list_tags`; turn "not this one
+when I'm doing X" into the avoid tag `not:X`; and ask for an activity's tag first when the person starts it. Every request
 the MCP server sends the playback server carries `from: agent`, so the history knows the agent picked it. No
 tool changes [settings](settings.md): they are the person's.
 

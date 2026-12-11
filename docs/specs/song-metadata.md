@@ -140,7 +140,10 @@ The server knows every start and end, so it writes them.
   me": `list_songs` leaves it out unless asked for `liked: false`, and the person can still play it by hand. The TUI's `f` toggles like, `F` dislike;
   the list marks liked songs with `♥`. CLI: `encore like <song>`, `encore like --off <song>`,
   `encore dislike <song>`. MCP: `like_song {song, liked}` where `liked` may be null to clear it.
-- **`tags`**: lowercase, words joined with `-`, at most 20 a song. The TUI's `t` opens a prompt for the selected
+- **`tags`**: lowercase, words joined with `-`, at most 20 a song. Most name an activity the song suits
+  (`database-work`, `code-review`). An **avoid tag**, `not:<tag>`, keeps a song away from that activity:
+  asking for songs tagged `<tag>` (in `tags` or `any_tags`) leaves it out, and it stays fine for everything else.
+  A tag and its avoid tag can't both stand; adding one drops the other. The TUI's `t` opens a prompt for the selected
   song (`+focus -party`). CLI: `encore tag <song> +focus -party`. MCP: `tag_songs {songs, add, remove}` and
   `list_tags`, which returns each tag with its count.
 - **`description`**: one line, at most 200 characters, for what a name can't say ("starts quiet, huge chorus
@@ -157,7 +160,7 @@ other library edits do.
 | Filter | Matches |
 |---|---|
 | `query` | text in artist and title, as now |
-| `tags`, `any_tags`, `not_tags` | has all, has one of, has none of |
+| `tags`, `any_tags`, `not_tags` | has all, has one of, has none of; a song with `not:<tag>` for an asked tag is left out |
 | `genres`, `moods` | has one of |
 | `instrumental` | `true`, `false` (an `instrumental` or `vocals` tag overrides the measure) |
 | `bpm_min`, `bpm_max` | tempo range, ignoring songs with `bpm_confidence` under 0.3 |
@@ -185,6 +188,12 @@ agent adjusts:
 | debugging, grind | `energy` 0.4 to 0.7, steady (`lra_max` 8), liked first |
 | celebration, it worked | `mode` major, `energy_min` 0.7, liked or tagged for it |
 | winding down | `energy_max` 0.4, `bpm_max` 100 |
+
+Activities get their own section: when the person ties a song to something they do ("I like this when I'm
+working on a database"), the agent checks `list_tags`, reuses the closest tag in use (one activity, one tag) or
+makes one from the activity's words, and tags the playing song; "not this one when I'm debugging" becomes
+`not:debugging`, and a dislike is kept for "never". When the person starts that activity later, the agent asks
+for its tag first.
 
 And two habits: after the person reacts ("love this", "not now", a skip it sees in `now_playing`), record it
 with `like_song` or `tag_songs`; and prefer songs tagged for the task over guessing from features, so the

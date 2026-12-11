@@ -552,7 +552,7 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 		if t := m.selected(); t.ID != "" {
 			m.pending = t
 			m.mode = tagging
-			m.input.Prompt = "Tags for " + t.Title + " (+add -remove): "
+			m.input.Prompt = "Tags for " + t.Title + " (+add -remove not:avoid): "
 			m.input.SetValue("")
 			return m.input.Focus()
 		}

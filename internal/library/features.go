@@ -67,19 +67,45 @@ func (l *Library) UpdateTrack(id string, change func(*Track) error) (Track, erro
 	return t, err
 }
 
-// NormalizeTag lowercases a tag and joins its words with "-"; it is empty when nothing is left.
+// AvoidPrefix marks a tag that keeps a song away from an activity: a song tagged
+// "not:debugging" is left out whenever songs tagged "debugging" are asked for.
+const AvoidPrefix = "not:"
+
+// NormalizeTag lowercases a tag and joins its words with "-", keeping an avoid tag's prefix;
+// it is empty when nothing is left.
 func NormalizeTag(tag string) string {
-	return strings.Join(strings.Fields(strings.ToLower(strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(tag, "+"), "#")))), "-")
+	tag = strings.ToLower(strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(tag), "+"), "#")))
+	if rest, ok := strings.CutPrefix(tag, AvoidPrefix); ok {
+		if rest = NormalizeTag(rest); rest == "" || strings.HasPrefix(rest, AvoidPrefix) {
+			return ""
+		}
+		return AvoidPrefix + rest
+	}
+	return strings.Join(strings.Fields(tag), "-")
 }
 
-// Retag adds and removes tags, keeping them sorted and at most maxTags.
+// opposite is the avoid tag for a tag, and the tag for an avoid tag.
+func opposite(tag string) string {
+	if rest, ok := strings.CutPrefix(tag, AvoidPrefix); ok {
+		return rest
+	}
+	return AvoidPrefix + tag
+}
+
+// Retag adds and removes tags, keeping them sorted and at most maxTags. A tag and its avoid
+// tag can't both stand: adding one drops the other.
 func Retag(tags, add, remove []string) ([]string, error) {
 	out := slices.Clone(tags)
 	for _, r := range remove {
 		out = slices.DeleteFunc(out, func(t string) bool { return t == NormalizeTag(r) })
 	}
 	for _, a := range add {
-		if n := NormalizeTag(a); n != "" && !slices.Contains(out, n) {
+		n := NormalizeTag(a)
+		if n == "" {
+			continue
+		}
+		out = slices.DeleteFunc(out, func(t string) bool { return t == opposite(n) })
+		if !slices.Contains(out, n) {
 			out = append(out, n)
 		}
 	}
@@ -102,6 +128,12 @@ func SetDescription(t *Track, text string) error {
 
 // HasTag reports whether t carries tag.
 func (t Track) HasTag(tag string) bool { return slices.Contains(t.Tags, NormalizeTag(tag)) }
+
+// Avoids reports whether t is kept away from tag's activity.
+func (t Track) Avoids(tag string) bool {
+	n := NormalizeTag(tag)
+	return n != "" && !strings.HasPrefix(n, AvoidPrefix) && slices.Contains(t.Tags, AvoidPrefix+n)
+}
 
 // IsInstrumental is the song's instrumental flag: an "instrumental" or "vocals" tag wins
 // over the measure, which may not be known (ok false).

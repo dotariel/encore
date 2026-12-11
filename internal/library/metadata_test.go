@@ -143,3 +143,49 @@ func TestSettingsDefaultsEnvironmentAndPermissions(t *testing.T) {
 		t.Errorf("mode %v enrich %v key %q env %v", info.Mode().Perm(), l.Settings().EnrichOn(), key, fromEnv)
 	}
 }
+
+func TestAvoidTagsNormalizeAndReplaceTheirOpposite(t *testing.T) {
+	testCases := []struct {
+		have, add []string
+		want      string
+	}{
+		{nil, []string{"Not: Code Review"}, "not:code-review"},
+		{[]string{"debugging"}, []string{"not:debugging"}, "not:debugging"},
+		{[]string{"not:debugging", "focus"}, []string{"debugging"}, "debugging,focus"},
+		{nil, []string{"not:", "not:not:x"}, ""},
+	}
+
+	for _, tc := range testCases {
+		got, err := Retag(tc.have, tc.add, nil)
+		if err != nil || strings.Join(got, ",") != tc.want {
+			t.Errorf("Retag(%v, %v) = %v, %v; want %q", tc.have, tc.add, got, err, tc.want)
+		}
+	}
+}
+
+func TestAskingForAnActivityLeavesOutSongsKeptAwayFromIt(t *testing.T) {
+	tracks := []Track{
+		{ID: "a", Title: "A", Tags: []string{"debugging", "focus"}},
+		{ID: "b", Title: "B", Tags: []string{"focus", "not:debugging"}},
+		{ID: "c", Title: "C", Tags: []string{"not:debugging"}},
+	}
+	testCases := []struct {
+		q    Query
+		want string
+	}{
+		{Query{Tags: []string{"debugging"}}, "a"},
+		{Query{AnyTags: []string{"debugging", "focus"}}, "a"},
+		{Query{Tags: []string{"focus"}}, "a,b"},
+		{Query{}, "a,b,c"},
+	}
+
+	for _, tc := range testCases {
+		var ids []string
+		for _, tr := range Filter(tracks, nil, tc.q) {
+			ids = append(ids, tr.ID)
+		}
+		if got := strings.Join(ids, ","); got != tc.want {
+			t.Errorf("%+v: got %q, want %q", tc.q, got, tc.want)
+		}
+	}
+}

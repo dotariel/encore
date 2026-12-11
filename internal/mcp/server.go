@@ -165,7 +165,7 @@ type (
 	}
 	tagIn struct {
 		Songs  []string `json:"songs" jsonschema:"songs, each a list number, an ID or text matching one song"`
-		Add    []string `json:"add,omitempty" jsonschema:"tags to add, such as deep-work or deploy-celebration"`
+		Add    []string `json:"add,omitempty" jsonschema:"tags to add, such as database-work, or not:debugging to keep the songs away from an activity"`
 		Remove []string `json:"remove,omitempty"`
 	}
 	lyricsIn struct {
@@ -242,7 +242,16 @@ Picking for a task: start from these list_songs filters and loosen them when too
 Prefer songs tagged for the task over guessing from how they sound.
 
 Learn from the person: when they react ("love this", "not now", "too much"), or now_playing shows they skipped
-what you picked, record it with like_song or tag_songs, so the next pick for that kind of work is better.`
+what you picked, record it with like_song or tag_songs, so the next pick for that kind of work is better.
+
+Activities: when the person ties a song to something they do ("I like this when I'm working on a database",
+"this one's great for code review"), tag it with that activity.
+- Call list_tags first and reuse the closest tag in use, so one activity keeps one tag: database-work, not also
+  databases and db. A new tag is the activity in a few words, lowercase, joined with -.
+- "Not this one when I'm debugging" is the avoid tag not:debugging. A song with it is left out whenever songs
+  tagged debugging are asked for; it stays fine for everything else. Use like_song false only for "never".
+- When they start that activity later ("working on the database again"), ask list_songs for its tag first and
+  fall back to the task filters when too few come back. Say which songs you picked because of the tag.`
 
 // NewServer builds the MCP server with every tool.
 func NewServer(lib, leaf *library.Library, f Fetcher, p Player, look lyrics.Looker, version string) *sdk.Server {
@@ -253,7 +262,7 @@ func NewServer(lib, leaf *library.Library, f Fetcher, p Player, look lyrics.Look
 
 	sdk.AddTool(s, &sdk.Tool{Name: "list_songs", Description: "Find songs by text, tags, genres, moods, how they sound (instrumental, tempo, energy, brightness, loudness range, key) and how the person has reacted (liked, skipped or played lately). Each song comes with everything known about it. Disliked songs are left out unless asked for.", Annotations: read}, t.listSongs)
 	sdk.AddTool(s, &sdk.Tool{Name: "like_song", Description: "Record that the person likes a song, dislikes it (agents then leave it out), or neither."}, t.likeSong)
-	sdk.AddTool(s, &sdk.Tool{Name: "tag_songs", Description: "Add or remove tags on songs, such as deep-work, debugging or deploy-celebration, so the next pick for that kind of work is better."}, t.tagSongs)
+	sdk.AddTool(s, &sdk.Tool{Name: "tag_songs", Description: "Add or remove tags on songs, such as deep-work, database-work or deploy-celebration, so the next pick for that kind of work is better. not:<tag> keeps a song away from that activity: it is left out whenever songs tagged <tag> are asked for. Call list_tags first to reuse a tag already in use."}, t.tagSongs)
 	sdk.AddTool(s, &sdk.Tool{Name: "list_tags", Description: "Every tag in use, with how many songs carry it.", Annotations: read}, t.listTags)
 	sdk.AddTool(s, &sdk.Tool{Name: "get_lyrics", Description: "A song's lyrics: the words, or with synced the LRC text with timings. Looked up on LRCLIB (sending the artist, title and length) the first time, then kept beside the song.", Annotations: &sdk.ToolAnnotations{OpenWorldHint: protocol.Bool(true)}}, t.getLyrics)
 	sdk.AddTool(s, &sdk.Tool{Name: "describe_song", Description: "Set a song's one-line description, for what its name can't say."}, t.describeSong)
