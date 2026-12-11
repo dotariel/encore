@@ -189,7 +189,11 @@ func printState(w io.Writer, st protocol.State) {
 	if st.Song.Artist != "" {
 		name = st.Song.Artist + " - " + name
 	}
-	fmt.Fprintf(w, "%s %s  %s / %s\n", icon, name, tui.FormatDuration(st.Position), tui.FormatDuration(st.Song.Duration))
+	muted := ""
+	if st.Muted {
+		muted = "  (muted)"
+	}
+	fmt.Fprintf(w, "%s %s  %s / %s%s\n", icon, name, tui.FormatDuration(st.Position), tui.FormatDuration(st.Song.Duration), muted)
 }
 
 // volumeRequest reads "+10", "-10" or "30" as percent.

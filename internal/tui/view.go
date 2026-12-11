@@ -306,6 +306,9 @@ func (m *Model) transport() string {
 		icon = "❚❚"
 	}
 	vol := fmt.Sprintf("vol %d%%", int(m.state.Volume*100+0.5))
+	if m.state.Muted {
+		vol = "muted"
+	}
 	var modes []string
 	if m.state.Shuffle {
 		modes = append(modes, "shuffle")

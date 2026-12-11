@@ -133,7 +133,7 @@ func TestEveryToolIsListedAndDeletesAreMarkedDestructive(t *testing.T) {
 	}
 	slices.Sort(names)
 	slices.Sort(destructive)
-	want := "add_song,add_to_playlist,clear_up_next,create_playlist,delete_playlist,delete_song,describe_song,enqueue,get_lyrics,import_files,import_from_leaf,like_song,list_playlists,list_songs,list_tags,next,now_playing,pause,play,previous,remove_from_playlist,rename_playlist,rename_song,resume,seek,set_shuffle,set_volume,show_playlist,stop,tag_songs"
+	want := "add_song,add_to_playlist,clear_up_next,create_playlist,delete_playlist,delete_song,describe_song,enqueue,get_lyrics,import_files,import_from_leaf,like_song,list_playlists,list_songs,list_tags,mute,next,now_playing,pause,play,previous,remove_from_playlist,rename_playlist,rename_song,resume,seek,set_shuffle,set_volume,show_playlist,stop,tag_songs"
 	if strings.Join(names, ",") != want || strings.Join(destructive, ",") != "delete_playlist,delete_song" {
 		t.Errorf("tools %v\ndestructive %v", names, destructive)
 	}
@@ -230,10 +230,11 @@ func TestSeekVolumeAndShuffleBecomeServerRequests(t *testing.T) {
 	call(t, s, "seek", map[string]any{"by": -10})
 	call(t, s, "set_volume", map[string]any{"percent": 40})
 	call(t, s, "set_shuffle", map[string]any{"on": true})
+	call(t, s, "mute", map[string]any{"on": true})
 	_, noArgs := call(t, s, "seek", map[string]any{})
 
 	r := p.requests
-	if *r[0].To != 90 || *r[1].By != -10 || *r[2].To != 0.4 || !*r[3].On || !noArgs {
+	if *r[0].To != 90 || *r[1].By != -10 || *r[2].To != 0.4 || !*r[3].On || r[4].Cmd != protocol.Mute || !*r[4].On || !noArgs {
 		t.Errorf("requests %+v; seek without args error %v", r, noArgs)
 	}
 }

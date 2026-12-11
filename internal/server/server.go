@@ -72,6 +72,9 @@ type Server struct {
 	queue     *queue
 	song      library.Track
 	startedAt time.Time
+	// muted holds the player at 0; unmuted is the volume it returns to.
+	muted   bool
+	unmuted float64
 	// listening is true while the song playing has a listen not yet recorded; listenBy is
 	// who started it, and startBy who is asking for the song about to start.
 	listening bool
@@ -303,7 +306,15 @@ func (s *Server) do(req protocol.Request) (protocol.Reply, error) {
 			return reply, s.player.Seek(*req.By)
 		}
 		return reply, errors.New("seek needs to or by")
+	case protocol.Mute:
+		on := !s.muted
+		if req.On != nil {
+			on = *req.On
+		}
+		s.setMutedLocked(on)
 	case protocol.Volume:
+		// A change of volume is a wish to hear it, so it unmutes first.
+		s.setMutedLocked(false)
 		target := s.player.Volume()
 		switch {
 		case req.To != nil:
@@ -661,10 +672,30 @@ func (s *Server) watchIdle() {
 	}
 }
 
+// setMutedLocked silences the player or brings it back to the volume it had.
+func (s *Server) setMutedLocked(on bool) {
+	switch {
+	case on && !s.muted:
+		s.unmuted = s.player.Volume()
+		s.player.ChangeVolume(-s.unmuted)
+	case !on && s.muted:
+		s.player.ChangeVolume(s.unmuted - s.player.Volume())
+	}
+	s.muted = on
+}
+
+func (s *Server) volumeLocked() float64 {
+	if s.muted {
+		return s.unmuted
+	}
+	return s.player.Volume()
+}
+
 func (s *Server) stateLocked() protocol.State {
 	st := protocol.State{
 		State:   s.player.State().String(),
-		Volume:  s.player.Volume(),
+		Volume:  s.volumeLocked(),
+		Muted:   s.muted,
 		Shuffle: s.queue.shuffle,
 		Queue: protocol.Queue{
 			Source: s.queue.source, Filter: s.queue.filter,

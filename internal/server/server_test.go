@@ -617,3 +617,28 @@ func TestEnrichRunsOnlyWhenTurnedOnAndNothingPlays(t *testing.T) {
 		t.Errorf("looked up %d songs while off and %d while playing", off, playing)
 	}
 }
+
+func TestMuteKeepsTheVolumeAndAVolumeChangeUnmutes(t *testing.T) {
+	s, p, lib := beforeEach(t)
+	do(t, s, protocol.Request{Cmd: protocol.Play, ID: "a"})
+	do(t, s, protocol.Request{Cmd: protocol.Volume, To: protocol.Float(0.6)})
+
+	muted := do(t, s, protocol.Request{Cmd: protocol.Mute})
+	silent := p.Volume()
+	unmuted := do(t, s, protocol.Request{Cmd: protocol.Mute})
+	do(t, s, protocol.Request{Cmd: protocol.Mute, On: protocol.Bool(true)})
+	louder := do(t, s, protocol.Request{Cmd: protocol.Volume, By: protocol.Float(0.1)})
+
+	if !muted.Muted || silent != 0 || muted.Volume < 0.59 || muted.Volume > 0.61 {
+		t.Errorf("muted %+v, player at %v", muted, silent)
+	}
+	if unmuted.Muted || p.Volume() < 0.59 {
+		t.Errorf("unmuted %+v", unmuted)
+	}
+	if louder.Muted || louder.Volume < 0.69 || louder.Volume > 0.71 {
+		t.Errorf("volume key while muted: %+v", louder)
+	}
+	if v := lib.Settings().Volume; v == nil || *v < 0.69 {
+		t.Errorf("saved volume %v, want the unmuted level kept", v)
+	}
+}

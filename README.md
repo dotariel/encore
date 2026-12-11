@@ -45,11 +45,11 @@ claude   ● encore - play (playlist: "Deep Work")
 claude mcp add --scope user encore -- encore mcp
 ```
 
-From then on an agent has 30 tools over your music. It can find songs by what they sound like and what
+From then on an agent has 31 tools over your music. It can find songs by what they sound like and what
 they're for (`list_songs`), read and change the library (`add_song`, `import_files`, `rename_song`,
 `delete_song`), learn from you (`like_song`, `tag_songs`, `describe_song`), read lyrics (`get_lyrics`), build playlists
 (`create_playlist`, `add_to_playlist` and the rest), and drive playback (`play`, `pause`, `next`,
-`enqueue`, `seek`, `set_volume`, `set_shuffle`, `now_playing`). Every result is JSON, so the agent works
+`enqueue`, `seek`, `set_volume`, `mute`, `set_shuffle`, `now_playing`). Every result is JSON, so the agent works
 from facts rather than screen text.
 
 ### How it picks the music
@@ -127,7 +127,8 @@ Run `encore` to open the player. Press `?` to see every key.
 | `space` | Pause or resume |
 | `←` `→` / `H` `L` | Seek 5 or 30 seconds |
 | `n` `p` | Next, previous |
-| `+` `-` | Volume |
+| `+` `-` | Volume (unmutes) |
+| `M` | Mute or unmute, keeping the volume |
 | `s` | Shuffle |
 | `e` / `E` | Play the selected song next / clear up next |
 | `/` | Filter the list as you type, `esc` clears it |
@@ -163,6 +164,7 @@ the music, and why an agent, a hotkey, a status bar or a script can all drive th
 encore toggle                 # play/pause; starts the library from the top if nothing is queued
 encore next | prev | stop
 encore volume 30              # or +10, -10
+encore mute                   # or mute on / mute off
 encore seek 1:30              # or +15, -15
 encore enqueue dai dai        # play it next
 encore status                 # ▶ Shakira - Dai Dai  1:12 / 3:43

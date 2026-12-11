@@ -128,3 +128,15 @@ func TestBHidesTheSongListAndTabBringsItBack(t *testing.T) {
 		t.Errorf("reopened hidden %v; after tab hidden %v saved %v", reopened.listHidden, m.listHidden, m.lib.Settings().HideList)
 	}
 }
+
+func TestCapitalMMutesAndTheControlsSaySo(t *testing.T) {
+	m, p, _ := beforeEach(t)
+	press(m, "enter", "M")
+	muted := ansi.Strip(m.transport())
+	silent := p.volume
+	press(m, "M")
+
+	if !strings.Contains(muted, "muted") || silent != 0 || m.state.Muted || !strings.Contains(ansi.Strip(m.transport()), "vol 50%") {
+		t.Errorf("muted controls %q, player %v; after M again %q", muted, silent, ansi.Strip(m.transport()))
+	}
+}

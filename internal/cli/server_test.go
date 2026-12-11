@@ -82,6 +82,7 @@ func TestPlaybackCommandsWithNoServerSayNothingIsPlaying(t *testing.T) {
 		{[]string{"pause"}, "Nothing playing.\n"},
 		{[]string{"next"}, "Nothing playing.\n"},
 		{[]string{"volume", "+10"}, "Nothing playing.\n"},
+		{[]string{"mute"}, "Nothing playing.\n"},
 		{[]string{"status"}, "stopped\n"},
 		{[]string{"status", "--json"}, `"state":"stopped"`},
 		{[]string{"server", "stop"}, "No server running.\n"},
@@ -222,5 +223,18 @@ func TestEnqueuePutsASongNext(t *testing.T) {
 	st := s.Do(protocol.Request{Cmd: protocol.GetState}).State
 	if r.code != 0 || len(st.Queue.UpNext) != 1 || st.Queue.UpNext[0].Title != "Dai Dai" {
 		t.Errorf("code %d err %q up next %+v", r.code, r.err, st.Queue.UpNext)
+	}
+}
+
+func TestMuteFromTheCommandLine(t *testing.T) {
+	lib, _ := beforeEach(t)
+	serving(t, lib)
+
+	on := runCLI("", "mute", "on")
+	toggled := runCLI("", "mute")
+	bad := runCLI("", "mute", "loud")
+
+	if !strings.Contains(on.out, "(muted)") || strings.Contains(toggled.out, "(muted)") || bad.code != 2 {
+		t.Errorf("on %q toggled %q bad %d", on.out, toggled.out, bad.code)
 	}
 }

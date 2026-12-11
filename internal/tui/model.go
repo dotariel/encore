@@ -541,6 +541,10 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 		m.request(protocol.Request{Cmd: protocol.Volume, By: protocol.Float(volumeStep)}, true)
 	case "-":
 		m.request(protocol.Request{Cmd: protocol.Volume, By: protocol.Float(-volumeStep)}, true)
+	case "M":
+		if m.request(protocol.Request{Cmd: protocol.Mute}, true) == nil {
+			m.status = map[bool]string{true: "Muted: M or a volume key brings it back", false: "Unmuted"}[m.state.Muted]
+		}
 	case "n":
 		m.request(protocol.Request{Cmd: protocol.Next}, true)
 	case "p":

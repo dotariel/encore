@@ -31,6 +31,8 @@ const (
 	Reload   = "reload"
 	Quit     = "quit"
 	Enqueue  = "enqueue"
+	// Mute silences the music without losing the volume: On sets it, none toggles it.
+	Mute = "mute"
 	// Dequeue removes a song from up next, or every song when ID is empty.
 	Dequeue = "dequeue"
 )
@@ -77,7 +79,9 @@ type State struct {
 	Position float64 `json:"position"`
 	Volume   float64 `json:"volume"`
 	Shuffle  bool    `json:"shuffle"`
-	Queue    Queue   `json:"queue"`
+	// Muted is true while the music is silenced; Volume is still the level it returns to.
+	Muted bool  `json:"muted"`
+	Queue Queue `json:"queue"`
 	// Library counts reloads, so a client that sees it change re-reads its own list.
 	Library int    `json:"library"`
 	Error   string `json:"error,omitempty"`

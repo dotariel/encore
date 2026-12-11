@@ -84,6 +84,7 @@ tool's structured content and as text. Tools that only read are annotated `readO
 | `seek` | `to` (`1:30` or seconds) or `by` (signed seconds) | The state |
 | `set_volume` | `percent` (0 to 100) | The state |
 | `set_shuffle` | `on` | The state |
+| `mute` | `on` | The state. Silences the music and keeps the volume; `on: false` brings it back. |
 | `enqueue` | `song` | The state. Adds the song to up next. |
 | `clear_up_next` | | The state. Empties up next. |
 | `stop` | | The state. Stops the music; the server stays up. |

@@ -87,6 +87,7 @@ type NowPlaying struct {
 	Position float64        `json:"position"`
 	Volume   float64        `json:"volume"`
 	Shuffle  bool           `json:"shuffle"`
+	Muted    bool           `json:"muted"`
 	Queue    protocol.Queue `json:"queue"`
 	Library  int            `json:"library"`
 	Error    string         `json:"error,omitempty"`
@@ -94,7 +95,7 @@ type NowPlaying struct {
 }
 
 func nowPlaying(st protocol.State) NowPlaying {
-	return NowPlaying{State: st.State, Song: st.Song, Position: st.Position, Volume: st.Volume, Shuffle: st.Shuffle,
+	return NowPlaying{State: st.State, Song: st.Song, Position: st.Position, Volume: st.Volume, Shuffle: st.Shuffle, Muted: st.Muted,
 		Queue: st.Queue, Library: st.Library, Error: st.Error}
 }
 
@@ -228,6 +229,7 @@ const Instructions = `encore plays music for the person while you work: you are 
 - Call now_playing before changing anything, so you know what is on and what is queued.
 - Pick from the library first: list_songs, show_playlist. Use add_song only when they ask for something it lacks.
 - Keep changes small and say what you changed in one line: "Skipped to Da Funk", "Volume down to 30%".
+- "I'm on a call" or "quiet for a minute": mute, then unmute when they're back; the volume is kept.
 - To play something after the current song, use enqueue rather than play.
 - The music keeps playing after your session ends. Use stop or pause only when asked.
 - Songs are named by list number, ID or text. A name matching several songs comes back as an error listing
@@ -291,6 +293,7 @@ func NewServer(lib, leaf *library.Library, f Fetcher, p Player, look lyrics.Look
 	sdk.AddTool(s, &sdk.Tool{Name: "seek", Description: "Move to a place in the song (to) or by some seconds (by)."}, t.seek)
 	sdk.AddTool(s, &sdk.Tool{Name: "set_volume", Description: "Set the volume in percent."}, t.setVolume)
 	sdk.AddTool(s, &sdk.Tool{Name: "set_shuffle", Description: "Turn shuffle on or off."}, t.setShuffle)
+	sdk.AddTool(s, &sdk.Tool{Name: "mute", Description: "Silence the music without losing the volume, or bring it back. Changing the volume also unmutes."}, t.mute)
 	return s
 }
 
@@ -679,6 +682,10 @@ func (t *tools) seek(_ context.Context, _ *sdk.CallToolRequest, in seekIn) (*sdk
 
 func (t *tools) setVolume(_ context.Context, _ *sdk.CallToolRequest, in volumeIn) (*sdk.CallToolResult, protocol.State, error) {
 	return t.send(protocol.Request{Cmd: protocol.Volume, To: protocol.Float(in.Percent / 100)})
+}
+
+func (t *tools) mute(_ context.Context, _ *sdk.CallToolRequest, in shuffleIn) (*sdk.CallToolResult, protocol.State, error) {
+	return t.send(protocol.Request{Cmd: protocol.Mute, On: protocol.Bool(in.On)})
 }
 
 func (t *tools) setShuffle(_ context.Context, _ *sdk.CallToolRequest, in shuffleIn) (*sdk.CallToolResult, protocol.State, error) {

@@ -102,6 +102,7 @@ adds shows up in an open TUI.
 | `seek` | `to` or `by` (seconds) | Clamped to the song, as `Player.Seek` does now. |
 | `volume` | `to` or `by` (0 to 1) | Clamped. Kept across songs, and saved to `settings.json` so the next server starts at it. |
 | `shuffle` | `on` | |
+| `mute` | `on?` | Silences the player and keeps the volume to return to; no `on` toggles. The state's `muted` says so while `volume` stays the level it returns to. A `volume` request unmutes first. Not saved: a new server starts unmuted. |
 | `stop` | | Stops playing; the queue stays. |
 | `enqueue` | `id` | Adds the song to up next: it plays after the current one, before the queue goes on. Several play in the order queued. The song must be in the library; it need not be in the queue. |
 | `dequeue` | `id?` | Takes the song's first place out of up next, or empties up next without `id`. |

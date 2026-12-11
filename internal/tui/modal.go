@@ -18,7 +18,7 @@ type keyGroup struct {
 // helpGroups are laid out three columns wide when the window has room, else two.
 var helpGroups = [][]keyGroup{
 	{
-		{"Playback", [][2]string{{"enter", "play"}, {"space", "pause"}, {"←/→", "seek 5s"}, {"H/L", "seek 30s"}, {"n/p", "next, previous"}, {"s", "shuffle"}, {"+/-", "volume"}, {"e", "play next"}, {"E", "clear up next"}, {"N", "leveling"}}},
+		{"Playback", [][2]string{{"enter", "play"}, {"space", "pause"}, {"←/→", "seek 5s"}, {"H/L", "seek 30s"}, {"n/p", "next, previous"}, {"s", "shuffle"}, {"+/-", "volume"}, {"M", "mute"}, {"e", "play next"}, {"E", "clear up next"}, {"N", "leveling"}}},
 		{"Song info", [][2]string{{"m", "everything about it"}, {"f", "like"}, {"F", "dislike"}, {"t", "tags"}}},
 	},
 	{
