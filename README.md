@@ -131,6 +131,7 @@ Run `encore` to open the player. Press `?` to see every key.
 | `M` | Mute or unmute, keeping the volume; the visualizer keeps moving in grey while muted |
 | `s` | Shuffle |
 | `e` / `E` | Play the selected song next / clear up next |
+| `u` | The queue: what's playing, what's queued next (`x` removes one), and what follows |
 | `/` | Filter the list as you type, `esc` clears it |
 | `tab` | Switch between All songs and your playlists |
 | `o` | Add the selected song to a playlist |

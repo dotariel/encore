@@ -67,7 +67,7 @@ Music plays in a background server that the first client starts (`encore server`
 
 Quote a playlist name with spaces when more arguments follow it.
 
-Player keys: `enter` play, `space` pause, `←/→` 5s, `H/L` 30s, `+/-` volume, `M` mute, `n/p` next/previous, `s` shuffle, `e` play next, `E` clear up next, `N` leveling, `c` captions, `f` like, `F` dislike, `t` tags, `m` song info, `b` song list, `,` settings, `v` visualizer (waveform, spectrum, off), `T` theme picker (`enter` keeps, `esc` cancels), `/` filter, `esc` clear, `a` add, `r` rename, `d` delete, `i` import, `R` reload, `?` keys (`esc` closes), `q` quit (the music plays on), `Q` stop the music and the server.
+Player keys: `enter` play, `space` pause, `←/→` 5s, `H/L` 30s, `+/-` volume, `M` mute, `n/p` next/previous, `s` shuffle, `e` play next, `E` clear up next, `u` queue, `N` leveling, `c` captions, `f` like, `F` dislike, `t` tags, `m` song info, `b` song list, `,` settings, `v` visualizer (waveform, spectrum, off), `T` theme picker (`enter` keeps, `esc` cancels), `/` filter, `esc` clear, `a` add, `r` rename, `d` delete, `i` import, `R` reload, `?` keys (`esc` closes), `q` quit (the music plays on), `Q` stop the music and the server.
 
 Playlists: `tab` picks All songs or a playlist (`n` new, `r` rename, `d` delete in the picker), `o` adds the selected song to a playlist or a new one, and inside a playlist `x` removes a song and `J`/`K` move it.
 

@@ -162,7 +162,9 @@ adds shows up in an open TUI.
   re-reads its own list whenever the state's `library` count moves, so changes made elsewhere show up.
 - `q` detaches. `Q` sends `quit`, then exits.
 - `e` adds the selected song to up next and `E` empties it; the stage shows `up next` and the queued
-  titles under the transport, as many as fit, then `+N`.
+  titles under the transport, as many as fit, then `+N`. `u` opens the queue: the song playing, every song in
+  up next (`j`/`k` pick one, `x` removes it with `dequeue`, `E` clears them), and the next 8 songs of the list
+  the music plays from, wrapping as the server does, or "shuffling from" it when shuffle is on.
 
 ### Command line
 

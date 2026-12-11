@@ -48,6 +48,8 @@ func (m *Model) View() string {
 		overlay(lines, m.settingsBox(), m.width)
 	case songInfo:
 		overlay(lines, m.infoBox(time.Now()), m.width)
+	case queueOpen:
+		overlay(lines, m.queueBox(), m.width)
 	case tagging:
 		if m.afterTag == songInfo {
 			overlay(lines, m.infoBox(time.Now()), m.width)

@@ -62,6 +62,7 @@ const (
 	editingSetting
 	tagging
 	songInfo
+	queueOpen
 )
 
 type (
@@ -139,6 +140,8 @@ type Model struct {
 	afterTag mode
 	// listHidden gives the stage the whole width; b toggles it.
 	listHidden bool
+	// queueCursor picks an up-next song in the queue modal.
+	queueCursor int
 }
 
 // New builds the model. leaf is leaf's own cache, the source for import.
@@ -493,6 +496,8 @@ func (m *Model) key(msg tea.KeyMsg) tea.Cmd {
 		return m.tagPromptKey(msg)
 	case songInfo:
 		return m.infoKey(msg)
+	case queueOpen:
+		return m.queueKey(msg)
 	}
 	// Keys typed faster than a frame arrive as one message; each is its own command.
 	if msg.Type == tea.KeyRunes && len(msg.Runes) > 1 && !msg.Paste {
@@ -633,6 +638,8 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 		m.openPicker(pickSource)
 	case "b":
 		m.setListHidden(!m.listHidden)
+	case "u":
+		m.mode, m.queueCursor = queueOpen, 0
 	case "o":
 		if m.selected().ID != "" {
 			m.openPicker(pickAddTo)
