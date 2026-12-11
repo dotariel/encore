@@ -1,7 +1,7 @@
 # Song metadata: what an agent picks by
 
-Status: design, not built. When it lands, this becomes a durable spec, [analysis.md](analysis.md) and
-[mcp.md](mcp.md) take in the parts that change them, and the open questions come out.
+Status: design, not built. When it lands, this becomes a durable spec, and [analysis.md](analysis.md) and
+[mcp.md](mcp.md) take in the parts that change them.
 
 An agent asked for "something to focus to" today sees a title, an artist and a duration, so it guesses from
 names. This spec gives every song three more kinds of facts and one way to query them:
@@ -84,9 +84,11 @@ dropped as noise).
 
 ### The enrich pass
 
-For songs that never went through that (imported files, older downloads), and for moods, the server runs an
+For songs that never went through that (imported files, older downloads), and for moods, the server can run an
 enrich pass in the background, like the analysis pass: one song at a time, only while stopped, and only
-songs whose `enriched` stamp is missing or older than 90 days. It asks:
+songs whose `enriched` stamp is missing or older than 90 days. It is **off until the person turns it on**,
+because it sends each song's artist, title and length to outside services: `encore enrich --on` sets
+`"enrich": true` in `settings.json`, `--off` clears it. It asks:
 
 1. **LRCLIB** for the instrumental flag (and caches the lyrics it gets, as the TUI does).
 2. **MusicBrainz** (free, no key): a recording search on the cleaned artist and title
@@ -102,16 +104,19 @@ energetic, happy, melancholic, mellow, sad, upbeat, uplifting, aggressive, roman
 atmospheric, ...: kept in `internal/enrich/moods.go`) and into `genres` otherwise, at most 8 of each.
 
 Requests carry the User-Agent `encore/<version>`, with nothing about the person. MusicBrainz asks for contact
-details in it; `ENCORE_CONTACT`, when the person sets it, is appended in parentheses. Turning the pass off:
-`"enrich": false` in `settings.json`, or `encore enrich --off`.
+details in it; `ENCORE_CONTACT`, when the person sets it, is appended in parentheses.
 
-`encore enrich [--all]` runs it in the foreground for every song not enriched yet, or every song.
+`encore enrich [--all]` runs it once in the foreground, for every song not enriched yet or every song, whether
+or not the background pass is on: running it is the person asking. Until enrich has run, songs still have
+their audio features, history and tags; only `genres` and `moods` from outside, and `instrumental` for songs
+the TUI never looked up lyrics for, are missing.
 
 ## 3. Listening history
 
 The server knows every start and end, so it writes them.
 
-- **`history.jsonl`**, one line per finished listen:
+- **`history.jsonl`**, one line per finished listen (`skip` is drawn this way so a song left late, which
+  says "not now" more than "not this", doesn't teach the agent a dislike):
   `{"id","at","seconds","of","outcome","by","hour"}`. `outcome` is `full` (reached 90% of the song), `skip`
   (left before 30 seconds or before 25% of it, whichever is later) or `partial`. `by` is who started it:
   `person` (TUI or CLI), `agent` (MCP) or `queue` (the song before it ended). `hour` is the local hour,
@@ -123,7 +128,8 @@ The server knows every start and end, so it writes them.
 
 ## 4. Likes, tags and descriptions
 
-- **`liked`**: `true`, `false` (the person dislikes it) or absent. The TUI's `f` toggles like, `F` dislike;
+- **`liked`**: `true`, `false` (the person dislikes it) or absent. A disliked song means "don't pick this for
+  me": `list_songs` leaves it out unless asked for `liked: false`, and the person can still play it by hand. The TUI's `f` toggles like, `F` dislike;
   the list marks liked songs with `♥`. CLI: `encore like <song>`, `encore like --off <song>`,
   `encore dislike <song>`. MCP: `like_song {song, liked}` where `liked` may be null to clear it.
 - **`tags`**: lowercase, words joined with `-`, at most 20 a song. The TUI's `t` opens a prompt for the selected
@@ -210,11 +216,3 @@ library gets better at each kind of work.
 - AcousticBrainz: shut down in 2022.
 - Recommending songs that are not in the library, and any model running inside encore. The agent is the model.
 - Sharing history or stats anywhere off the machine.
-
-## Open questions
-
-1. Skips: is "before 30 seconds or before 25% of the song" the right line, or should any song cut short count?
-2. Should `liked: false` hide a song from `list_songs` by default, as written, or only rank it last?
-3. Enrich runs in the background over the network. On by default, as written, or off until the person turns it
-   on?
-4. `f`, `F` and `t` are free in the player today. Are those the keys you want for like, dislike and tags?
