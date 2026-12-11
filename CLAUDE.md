@@ -4,7 +4,7 @@ Turn your agents into your DJ: a music player that agents such as Claude Code dr
 
 ## Layout
 
-- `main.go`: calls `internal/cli`.
+- `cmd/encore`: the `encore` command; `main` locks itself to the main thread and calls `internal/cli`.
 - `internal/cli`: subcommands and the default directories.
 - `internal/library`: the on-disk library (load, find, delete, rename, import, `found.json`) and playlists (`playlist.go`).
 - `internal/fetch`: words or links to a saved song through yt-dlp; Spotify song links become a search. `local.go` imports files and folders from disk.

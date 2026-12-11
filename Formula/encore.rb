@@ -20,7 +20,7 @@ class Encore < Formula
 
   def install
     ENV["CGO_ENABLED"] = "0"
-    system "go", "build", *std_go_args(ldflags: "-s -w -X encore/internal/cli.version=v#{version}")
+    system "go", "build", *std_go_args(ldflags: "-s -w -X encore/internal/cli.version=v#{version}"), "./cmd/encore"
   end
 
   test do

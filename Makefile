@@ -3,7 +3,7 @@ BINDIR ?= $(HOME)/bin
 .PHONY: build test check install dist release screenshots
 
 build:
-	go build -o encore .
+	go build -o encore ./cmd/encore
 
 test:
 	go test -race ./...
@@ -19,7 +19,7 @@ check:
 
 install: test
 	mkdir -p $(BINDIR)
-	go build -o $(BINDIR)/encore .
+	go build -o $(BINDIR)/encore ./cmd/encore
 
 # dist cross-builds every released platform into dist/; VERSION defaults to git describe.
 dist:

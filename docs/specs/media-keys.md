@@ -58,7 +58,7 @@ everything that touches it runs on the main thread through `CFRunLoopPerformBloc
 | `internal/library/sidecar.go` | `CoverPath`, `CoverLookedUp`, `SaveCover` |
 | `internal/mediakeys/keys_other.go` | `Run` elsewhere: waits for the server to stop |
 | `internal/cli/server.go` | Starts `Serve` beside `mediakeys.Run` |
-| `main.go` | Locks the main goroutine to the main thread |
+| `cmd/encore/main.go` | Locks the main goroutine to the main thread |
 
 ## Testing
 

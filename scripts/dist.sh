@@ -20,7 +20,7 @@ for platform in "${platforms[@]}"; do
   [ "$os" = windows ] && binary="encore.exe"
   mkdir -p "$stage"
   (cd "$root" && CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath \
-    -ldflags "-s -w -X encore/internal/cli.version=$version" -o "$stage/$binary" .)
+    -ldflags "-s -w -X encore/internal/cli.version=$version" -o "$stage/$binary" ./cmd/encore)
   cp "$root/README.md" "$stage/"
   if [ "$os" = windows ]; then
     (cd "$dist" && zip -qr "$name.zip" "$name")
