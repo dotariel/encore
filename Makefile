@@ -1,6 +1,6 @@
 BINDIR ?= $(HOME)/bin
 
-.PHONY: build test check install dist release
+.PHONY: build test check install dist release screenshots
 
 build:
 	go build -o encore .
@@ -24,6 +24,10 @@ install: test
 # dist cross-builds every released platform into dist/; VERSION defaults to git describe.
 dist:
 	scripts/dist.sh $(VERSION)
+
+# screenshots redraws the README's images from a demo library: the real player, as SVG.
+screenshots:
+	ENCORE_SCREENSHOTS=$(CURDIR)/docs/screenshots go test -tags screenshots -count=1 -run TestScreenshots ./internal/tui/
 
 # release publishes VERSION, an existing tag, from this machine: tests, the dist archives,
 # then a GitHub release.

@@ -26,6 +26,7 @@ Turn your agents into your DJ: a music player that agents such as Claude Code dr
 make test      # go test -race ./...
 make install   # tests, then builds ~/bin/encore (BINDIR=... to change)
 make check     # vet (also for Windows), tests, and a build of every platform
+make screenshots  # redraws docs/screenshots (README images) from a demo library, via internal/tui/screenshots_test.go
 make dist      # scripts/dist.sh: darwin, linux, windows on amd64 and arm64 into dist/, with checksums
 ```
 

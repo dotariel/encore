@@ -37,6 +37,17 @@ claude   ● encore - play (playlist: "Deep Work")
   enter play   / filter                 │  space play   ←/→ seek   c captions
 ```
 
+
+![The player: the song list, the spectrum, lyrics and what's up next](docs/screenshots/player.svg)
+
+| Agents (`A`): who connected and what they did | Song info (`m`): sound, tags and history |
+|---|---|
+| ![The Agents box](docs/screenshots/agents.svg) | ![The Song info box](docs/screenshots/song-info.svg) |
+
+The queue (`u`): what's playing, what's queued next, and what follows.
+
+![The queue](docs/screenshots/queue.svg)
+
 ## Giving your agents the controls
 
 `encore mcp` is an MCP server. Register it once for every project:
@@ -239,6 +250,7 @@ make test           # go test -race ./...
 make build
 make check          # vet (here and for Windows), the tests, and a build of every platform
 make dist           # every released platform into dist/, with checksums
+make screenshots    # redraws docs/screenshots from a demo library
 make release VERSION=v0.1.0   # tests, builds and publishes that tag as a GitHub release
 ```
 
