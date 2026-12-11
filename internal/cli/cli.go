@@ -21,7 +21,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-const usage = `encore: your agents' DJ. A music player your agents run while they work, with its own library.
+const usage = `encore: turn your agents into your DJ. A music player your agents run while they work, with its own library.
 
 Usage:
   encore                          open the player

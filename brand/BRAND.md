@@ -1,6 +1,6 @@
 # encore: brand and identity
 
-> **Your agents' DJ.**
+> **Turn your agents into your DJ.**
 > This file, [`tokens.json`](./tokens.json) and [`assets/`](./assets) are the source of truth for the encore
 > identity. Open [`preview.html`](./preview.html) to see it all in one place.
 
@@ -9,8 +9,8 @@
 | | |
 |---|---|
 | Name | `encore`, always lowercase, one word |
-| Tagline | Your agents' DJ. |
-| Positioning | A music player your agents run while they work |
+| Tagline | Turn your agents into your DJ. |
+| Positioning | The music player that makes the agents you work with your DJ |
 | Mark | *Spectrum*: five bars, the middle one lit, with the reflection the player draws |
 | Brand pair | `ink` (the bars, the stage) + `amber` (the light on them) |
 | Type | IBM Plex Sans + IBM Plex Mono (OFL-1.1), the same faces as deepspan and forge |
@@ -23,13 +23,15 @@
 - The wordmark splits in two colors at the seam between **n** and **c**: `en` in ink, `core` in amber. Same face
   and weight for both, color alone carries the split. "core" is the part that comes back, the way the lit bar is
   the one that stands out.
-- Tagline: *Your agents' DJ.* Use it whole, with the apostrophe after the s: it is the agents' DJ, plural.
+- Tagline: *Turn your agents into your DJ.* Use it whole. The DJ is your agent, not encore: encore is what
+  makes it one.
 
 ## 2. Positioning
 
-encore is a music player built for agents to drive. An agent such as Claude Code gets the controls through
-MCP and plays, queues, skips and turns the music down while it works on something else; the person listens and
-watches the player. Everything about encore follows from that:
+encore turns the agents a person already works with into their DJ. The agent, such as Claude Code, is the DJ:
+it gets the controls through MCP and picks, plays, queues, skips and turns the music down while it works on
+something else, learning what the person likes as it goes. encore is the decks and the record crate; the person
+listens and watches the player. Everything about encore follows from that:
 
 - **It plays in the background.** The music outlives the window and the agent's session, so an agent can start
   it and move on.
@@ -39,6 +41,8 @@ watches the player. Everything about encore follows from that:
 
 How to talk about it:
 
+- The agent is the DJ, never encore. Say "your agent picks the music", not "encore picks the music" or "encore
+  is your DJ".
 - Lead with what the agent does with the music, in a sentence a person would say to their agent: "put on
   something to focus to", "turn it down, I'm on a call", "queue Danger Zone for when the deploy finishes".
 - Name the agent plainly ("your agent", "Claude Code"). No robot or AI imagery, no "smart", "intelligent" or
@@ -153,10 +157,12 @@ Don't:
 - **Name, `encore`.** After leaf-audio and tapedeck. Chosen from musical nouns for being a real word, short to
   type and about what the player does: the music comes back, including after you close the window, and an agent
   can call for one more.
-- **Positioning, an agents' DJ.** encore started as a terminal player. Once the background server and the MCP
-  tools existed, the player that agents can drive while they work was the part no other player had, so the
-  brand leads with it. Chosen over "Music your agents can play" (literal but flat), "A soundtrack for agents at
-  work" and "Let your agents pick the music" (both longer).
+- **Positioning, your agents as your DJ.** encore started as a terminal player. Once the background server and
+  the MCP tools existed, the player that agents can drive while they work was the part no other player had, so
+  the brand leads with it. The first tagline, "Your agents' DJ.", read as encore being the DJ; the DJ is the
+  agent, and encore is what turns it into one, so it became "Turn your agents into your DJ." Chosen over "Music
+  your agents can play" (literal but flat), "A soundtrack for agents at work" and "Let your agents pick the
+  music" (both longer).
 - **Mark, *Spectrum*.** Chosen over *Replay disc* (a record with a returning arrow), *Curtain call* (a spotlight on
   a note) and *Waveform loop* (the song's outline as a ring). The bars are what you see in the player, and the
   reflection makes them encore's rather than any equalizer's.

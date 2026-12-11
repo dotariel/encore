@@ -2,12 +2,12 @@
   <img src="brand/assets/banner.svg" alt="encore" width="420">
 </p>
 
-<p align="center"><em>Your agents' DJ.</em></p>
+<p align="center"><em>Turn your agents into your DJ.</em></p>
 
-encore is a music player your agents can run while they work. It plays in the background, keeps its
-own library, and gives an agent such as Claude Code the controls through MCP: it can find a song, queue
-the next one, build a playlist, turn it down, skip, or tell you what's on, without stopping what it's
-doing. You get a terminal player to watch it all, with a spectrum, synced lyrics and a seek bar shaped
+encore turns the agents you already work with into your DJ. It is a music player that keeps its own
+library and plays in the background, and it hands an agent such as Claude Code the controls through
+MCP: while it works on your code, the agent picks the music for the job, queues the next song, builds a
+playlist, turns it down, skips, or tells you what's on, and learns what you like as it goes. You get a terminal player to watch it all, with a spectrum, synced lyrics and a seek bar shaped
 like the song.
 
 ```
