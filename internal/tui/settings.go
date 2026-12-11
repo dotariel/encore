@@ -58,6 +58,11 @@ var settingRows = []settingRow{
 	{"Playback", "Visualizer", "Waveform, spectrum or none. v steps through them too.",
 		func(m *Model, _ library.Settings) string { return vizNames[m.viz] },
 		func(m *Model) tea.Cmd { m.stepVisualizer(); return nil }},
+	{"Playback", "Song list", "Hide it to give the stage the whole width. b shows and hides it too.",
+		func(m *Model, _ library.Settings) string {
+			return map[bool]string{true: "hidden", false: "shown"}[m.listHidden]
+		},
+		func(m *Model) tea.Cmd { m.setListHidden(!m.listHidden); return nil }},
 	{"Playback", "Theme", "Opens the theme picker.",
 		func(m *Model, _ library.Settings) string { return m.theme.name },
 		func(m *Model) tea.Cmd { m.openThemes(); return nil }},

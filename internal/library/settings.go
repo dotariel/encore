@@ -14,6 +14,8 @@ type Settings struct {
 	Theme      string   `json:"theme,omitempty"`
 	Volume     *float64 `json:"volume,omitempty"`
 	Visualizer string   `json:"visualizer,omitempty"`
+	// HideList hides the player's song list, giving the stage the whole width.
+	HideList bool `json:"hide_list,omitempty"`
 	// Level and Captions are on unless set false; Enrich is off unless set true, since it
 	// sends song names to outside services.
 	Level    *bool `json:"level,omitempty"`

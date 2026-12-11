@@ -16,7 +16,7 @@ func TestCommaOpensSettingsAndEnterChangesTheRow(t *testing.T) {
 
 	press(m, ",")
 	open := ansi.Strip(m.View())
-	press(m, "j", "j", "j", "j", "enter")
+	press(m, "j", "j", "j", "j", "j", "enter")
 	enrichOn := m.lib.Settings().EnrichOn()
 	press(m, "j", "j", "j", "enter")
 	idle := m.lib.Settings().Idle()
@@ -35,7 +35,7 @@ func TestCommaOpensSettingsAndEnterChangesTheRow(t *testing.T) {
 func TestATextSettingSavesCancelsAndMasksAKey(t *testing.T) {
 	m, _, _ := beforeEach(t)
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
-	press(m, ",", "j", "j", "j", "j", "j", "j", "enter")
+	press(m, ",", "j", "j", "j", "j", "j", "j", "j", "enter")
 	typeText(m, "abcdef9876")
 	press(m, "enter")
 	masked := ansi.Strip(m.View())
@@ -56,7 +56,7 @@ func TestARowSetByTheEnvironmentIsNotEdited(t *testing.T) {
 	m, _, _ := beforeEach(t)
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 
-	press(m, ",", "j", "j", "j", "j", "j", "enter")
+	press(m, ",", "j", "j", "j", "j", "j", "j", "enter")
 
 	if m.mode != settingsOpen || !strings.Contains(m.status, "ENCORE_CONTACT") || !strings.Contains(ansi.Strip(m.View()), "(from ENCORE_CONTACT)") {
 		t.Errorf("mode %v status %q", m.mode, m.status)
@@ -108,5 +108,23 @@ func TestFoundLyricsMarkTheSongAsHavingWords(t *testing.T) {
 	a, _ := m.lib.Get("a")
 	if v, ok := a.IsInstrumental(); !ok || v {
 		t.Errorf("instrumental %v known %v, want known and false", v, ok)
+	}
+}
+
+func TestBHidesTheSongListAndTabBringsItBack(t *testing.T) {
+	m, _, f := beforeEach(t)
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
+
+	press(m, "b")
+	hidden := ansi.Strip(m.View())
+	stage := m.stageWidth()
+	reopened := New(m.lib, m.leaf, m.server, f, &fakeLyrics{})
+	pressTab(m)
+
+	if strings.Contains(hidden, "All songs") || strings.Contains(hidden, "│") || stage != 120 {
+		t.Errorf("stage width %d; hidden view:\n%s", stage, hidden)
+	}
+	if !reopened.listHidden || m.listHidden || m.lib.Settings().HideList {
+		t.Errorf("reopened hidden %v; after tab hidden %v saved %v", reopened.listHidden, m.listHidden, m.lib.Settings().HideList)
 	}
 }

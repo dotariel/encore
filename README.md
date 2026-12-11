@@ -134,6 +134,7 @@ Run `encore` to open the player. Press `?` to see every key.
 | `tab` | Switch between All songs and your playlists |
 | `o` | Add the selected song to a playlist |
 | `a` `r` `d` | Add, rename, delete |
+| `b` | Hide or show the song list (the stage takes the whole width) |
 | `v` | Waveform, spectrum, or no visualizer |
 | `f` / `F` | Like / dislike the selected song (a disliked song is one agents won't pick) |
 | `t` | Tag the selected song: `+focus -party not:debugging` |

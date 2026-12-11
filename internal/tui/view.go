@@ -33,6 +33,10 @@ func (m *Model) View() string {
 	sep := m.st.line.Render("│")
 	lines := make([]string, m.height)
 	for i := range lines {
+		if m.listHidden {
+			lines[i] = stage[i]
+			continue
+		}
 		lines[i] = left[i] + strings.Repeat(" ", max(lw-lipgloss.Width(left[i]), 0)) + sep + stage[i]
 	}
 	switch m.mode {
@@ -56,10 +60,16 @@ func (m *Model) View() string {
 }
 
 func (m *Model) listWidth() int {
+	if m.listHidden {
+		return 0
+	}
 	return min(listPanelWidth, max(m.width/3, 24))
 }
 
 func (m *Model) stageWidth() int {
+	if m.listHidden {
+		return max(m.width, 10)
+	}
 	return max(m.width-m.listWidth()-1, 10)
 }
 

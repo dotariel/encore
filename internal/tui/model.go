@@ -137,6 +137,8 @@ type Model struct {
 	settingSet    func(*library.Settings, string)
 	// afterTag is the mode the tag prompt returns to: the song info box when it opened it.
 	afterTag mode
+	// listHidden gives the stage the whole width; b toggles it.
+	listHidden bool
 }
 
 // New builds the model. leaf is leaf's own cache, the source for import.
@@ -150,6 +152,7 @@ func New(lib, leaf *library.Library, srv Server, f Fetcher, lf LyricsFetcher) *M
 	m.useTheme(themeNamed(settings.Theme))
 	m.captions = settings.CaptionsOn()
 	m.viz = vizNamed(settings.Visualizer)
+	m.listHidden = settings.HideList
 	m.reload()
 	m.request(protocol.Request{Cmd: protocol.GetState}, true)
 	m.reattach()
@@ -398,6 +401,21 @@ func (m *Model) frame() {
 	m.request(protocol.Request{Cmd: protocol.Frame, Samples: samples}, false)
 }
 
+// setListHidden shows or hides the song list and remembers the choice.
+func (m *Model) setListHidden(hidden bool) {
+	m.listHidden = hidden
+	m.lib.UpdateSettings(func(s *library.Settings) { s.HideList = hidden })
+	m.status = map[bool]string{true: "Song list hidden: b shows it", false: "Song list shown"}[hidden]
+	m.listen()
+}
+
+// showList brings the list back for the keys that need it, such as the playlist picker.
+func (m *Model) showList() {
+	if m.listHidden {
+		m.setListHidden(false)
+	}
+}
+
 func (m *Model) toggleCaptions() {
 	m.captions = !m.captions
 	on := m.captions
@@ -560,6 +578,7 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 	case "t":
 		return m.startTagging()
 	case "/":
+		m.showList()
 		m.mode = filtering
 		m.input.Prompt = "/"
 		m.input.SetValue(m.filter)
@@ -604,7 +623,10 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 	case "?":
 		m.mode = helping
 	case "tab":
+		m.showList()
 		m.openPicker(pickSource)
+	case "b":
+		m.setListHidden(!m.listHidden)
 	case "o":
 		if m.selected().ID != "" {
 			m.openPicker(pickAddTo)
