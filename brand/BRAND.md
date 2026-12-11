@@ -85,7 +85,8 @@ Clear space is one bar width (11 units) on every side. Below 32 px always use th
   `#F59E0B` for keys, the cursor, progress and the spectrum's low end, pale amber `#FDE68A` at its high end and
   for peak caps). `encore-light` is the same on the light ground, with `amber-text` `#B45309` for keys.
 - App icon: [`icon-dark.svg`](./assets/icon-dark.svg) (primary) and [`icon-light.svg`](./assets/icon-light.svg),
-  with rasterized `favicon-16.png`, `favicon-32.png` and `icon-512.png`.
+  with rasterized `favicon-16.png`, `favicon-32.png`, `icon-512.png`, and `mark-512.png` and
+  `mark-reversed-512.png` (copied into `internal/mediakeys` as the Now Playing fallback artwork).
 
 ## 4. Color: *Stage*
 

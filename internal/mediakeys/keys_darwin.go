@@ -33,7 +33,7 @@ type macos struct {
 	keys                       map[string]objc.ID
 	title, artist, duration    objc.ID
 	elapsed, rate, artwork     objc.ID
-	mark                       objc.ID
+	marks                      map[bool]objc.ID
 	poolPush                   func() uintptr
 	poolPop                    func(uintptr)
 	mainLoop, commonModes      uintptr
@@ -61,7 +61,7 @@ func open() (*macos, error) {
 		}
 		return **(**uintptr)(unsafe.Pointer(&p)), nil
 	}
-	m := &macos{sel: objc.RegisterName}
+	m := &macos{sel: objc.RegisterName, marks: map[bool]objc.ID{}}
 	var getMain func() uintptr
 	purego.RegisterLibFunc(&getMain, cf, "CFRunLoopGetMain")
 	purego.RegisterLibFunc(&m.runLoopRun, cf, "CFRunLoopRun")
@@ -216,8 +216,14 @@ func (m *macos) str(s string) objc.ID {
 	return objc.ID(objc.GetClass("NSString")).Send(m.sel("stringWithUTF8String:"), s)
 }
 
-//go:embed mark.png
-var markPNG []byte
+// The encore mark, for songs without a cover: light bars for dark mode, dark for light.
+// brand/tools/build.py renders both.
+var (
+	//go:embed mark-dark-mode.png
+	markDarkMode []byte
+	//go:embed mark-light-mode.png
+	markLightMode []byte
+)
 
 type cgSize struct{ Width, Height float64 }
 
@@ -229,11 +235,16 @@ func (m *macos) artworkFor(cover string) objc.ID {
 		image = objc.ID(objc.GetClass("NSImage")).Send(m.sel("alloc")).Send(m.sel("initWithContentsOfFile:"), m.str(cover))
 	}
 	if image == 0 {
-		if m.mark == 0 {
-			data := objc.ID(objc.GetClass("NSData")).Send(m.sel("dataWithBytes:length:"), unsafe.Pointer(&markPNG[0]), len(markPNG))
-			m.mark = objc.ID(objc.GetClass("NSImage")).Send(m.sel("alloc")).Send(m.sel("initWithData:"), data)
+		dark := m.darkMode()
+		if m.marks[dark] == 0 {
+			png := markLightMode
+			if dark {
+				png = markDarkMode
+			}
+			data := objc.ID(objc.GetClass("NSData")).Send(m.sel("dataWithBytes:length:"), unsafe.Pointer(&png[0]), len(png))
+			m.marks[dark] = objc.ID(objc.GetClass("NSImage")).Send(m.sel("alloc")).Send(m.sel("initWithData:"), data)
 		}
-		image = m.mark.Send(m.sel("retain"))
+		image = m.marks[dark].Send(m.sel("retain"))
 	}
 	if image == 0 {
 		return 0
@@ -243,6 +254,13 @@ func (m *macos) artworkFor(cover string) objc.ID {
 	art := objc.ID(objc.GetClass("MPMediaItemArtwork")).Send(m.sel("alloc")).Send(m.sel("initWithBoundsSize:requestHandler:"), size, handler)
 	handler.Release()
 	return art
+}
+
+// darkMode reports whether macOS is set to dark appearance, read at each publish.
+func (m *macos) darkMode() bool {
+	defaults := objc.ID(objc.GetClass("NSUserDefaults")).Send(m.sel("standardUserDefaults"))
+	style := defaults.Send(m.sel("stringForKey:"), m.str("AppleInterfaceStyle"))
+	return style != 0 && objc.Send[bool](style, m.sel("isEqualToString:"), m.str("Dark"))
 }
 
 func (m *macos) clear() {

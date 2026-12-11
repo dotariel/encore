@@ -161,9 +161,15 @@ for name, content in assets.items():
 # ---- PNGs ----
 if shutil.which("rsvg-convert"):
     for src, out, size in [("favicon.svg", "favicon-16.png", 16), ("favicon.svg", "favicon-32.png", 32),
-                           ("icon-dark.svg", "icon-512.png", 512)]:
+                           ("icon-dark.svg", "icon-512.png", 512), ("mark.svg", "mark-512.png", 512),
+                           ("mark-reversed.svg", "mark-reversed-512.png", 512)]:
         subprocess.run(["rsvg-convert", "-w", str(size), "-h", str(size), os.path.join(OUT, src),
                         "-o", os.path.join(OUT, out)], check=True)
+    # The player's Now Playing artwork, when a song has no cover: bars on nothing, dark
+    # for light mode and light for dark mode.
+    keys = os.path.join(os.path.dirname(OUT), "..", "internal", "mediakeys")
+    for src, out in [("mark-512.png", "mark-light-mode.png"), ("mark-reversed-512.png", "mark-dark-mode.png")]:
+        shutil.copyfile(os.path.join(OUT, src), os.path.join(keys, out))
 else:
     print("rsvg-convert not found: SVGs built, PNGs skipped")
 print("built", len(assets), "SVGs in", OUT)
