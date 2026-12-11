@@ -27,38 +27,46 @@ func TestEachKeyAsksTheServerForItsCommandAsThePerson(t *testing.T) {
 	}
 }
 
-func TestTheDisplayIsUpdatedOnlyWhenWhatItShowsChanges(t *testing.T) {
+func TestTheDisplayShowsEncoreFromTheStartAndUpdatesOnlyOnChanges(t *testing.T) {
 	song := &protocol.Song{ID: "a", Artist: "Abba", Title: "Waterloo", Duration: 168}
 	playing := func(at float64) protocol.State {
 		return protocol.State{State: protocol.Playing, Song: song, Position: at}
 	}
 	start := time.Now()
 	cases := []struct {
-		name           string
-		state          protocol.State
-		cover          string
-		after          time.Duration
-		publish, clear bool
+		name    string
+		state   protocol.State
+		cover   string
+		after   time.Duration
+		publish bool
 	}{
-		{"a song starts", playing(0), "", 0, true, false},
-		{"it plays on as expected", playing(5), "", 5 * time.Second, false, false},
-		{"its cover arrives", playing(5.5), "/lib/a.jpg", 5500 * time.Millisecond, true, false},
-		{"it's seeked", playing(60), "/lib/a.jpg", 6 * time.Second, true, false},
-		{"it's paused", protocol.State{State: protocol.Paused, Song: song, Position: 61}, "/lib/a.jpg", 7 * time.Second, true, false},
-		{"it stays paused", protocol.State{State: protocol.Paused, Song: song, Position: 61}, "/lib/a.jpg", 30 * time.Second, false, false},
-		{"another song starts", protocol.State{State: protocol.Playing, Song: &protocol.Song{ID: "b", Title: "Call Me", Duration: 210}}, "", 31 * time.Second, true, false},
-		{"the music stops", protocol.State{State: protocol.Stopped}, "", 32 * time.Second, false, true},
-		{"it stays stopped", protocol.State{State: protocol.Stopped}, "", 40 * time.Second, false, false},
+		{"a song starts", playing(0), "", 0, true},
+		{"it plays on as expected", playing(5), "", 5 * time.Second, false},
+		{"its cover arrives", playing(5.5), "/lib/a.jpg", 5500 * time.Millisecond, true},
+		{"it's seeked", playing(60), "/lib/a.jpg", 6 * time.Second, true},
+		{"it's paused", protocol.State{State: protocol.Paused, Song: song, Position: 61}, "/lib/a.jpg", 7 * time.Second, true},
+		{"it stays paused", protocol.State{State: protocol.Paused, Song: song, Position: 61}, "/lib/a.jpg", 30 * time.Second, false},
+		{"another song starts", protocol.State{State: protocol.Playing, Song: &protocol.Song{ID: "b", Title: "Call Me", Duration: 210}}, "", 31 * time.Second, true},
+		{"the music stops", protocol.State{State: protocol.Stopped}, "", 32 * time.Second, true},
+		{"it stays stopped", protocol.State{State: protocol.Stopped}, "", 40 * time.Second, false},
 	}
 	var tr tracker
+	if _, publish := tr.update(protocol.State{State: protocol.Stopped}, "", start); !publish {
+		t.Errorf("a server with nothing loaded doesn't claim Now Playing")
+	}
 
 	for _, c := range cases {
-		info, publish, clear := tr.update(c.state, c.cover, start.Add(c.after))
-		if publish != c.publish || clear != c.clear {
-			t.Errorf("%s: publish %v clear %v, want %v %v", c.name, publish, clear, c.publish, c.clear)
+		info, publish := tr.update(c.state, c.cover, start.Add(c.after))
+		if publish != c.publish {
+			t.Errorf("%s: publish %v, want %v", c.name, publish, c.publish)
 		}
-		if publish && (info.Title != c.state.Song.Title || info.Playing != (c.state.State == protocol.Playing) || info.Cover != c.cover) {
-			t.Errorf("%s: shows %+v", c.name, info)
+		want := Idle
+		if c.state.Song != nil {
+			want = Info{Title: c.state.Song.Title, Artist: c.state.Song.Artist, Duration: c.state.Song.Duration,
+				Elapsed: c.state.Position, Playing: c.state.State == protocol.Playing, Cover: c.cover}
+		}
+		if publish && info != want {
+			t.Errorf("%s: shows %+v, want %+v", c.name, info, want)
 		}
 	}
 }

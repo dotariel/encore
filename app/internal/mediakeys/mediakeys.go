@@ -69,16 +69,18 @@ type tracker struct {
 	at    time.Time
 }
 
-// update says what to send for the server's state: publish with the info, clear when
-// nothing is loaded, or neither when the display is already right.
-func (t *tracker) update(st protocol.State, cover string, now time.Time) (info Info, publish, clear bool) {
+// Idle is what the display shows while nothing is loaded, so encore holds Now Playing, and
+// the play key, from the moment its server starts.
+var Idle = Info{Title: "encore", Artist: "Nothing playing"}
+
+// update says what to send for the server's state, and whether the display needs it.
+func (t *tracker) update(st protocol.State, cover string, now time.Time) (info Info, publish bool) {
 	if st.Song == nil || st.State == protocol.Stopped {
-		was := t.shown
-		t.shown = false
-		return Info{}, false, was
+		info = Idle
+	} else {
+		info = Info{Title: st.Song.Title, Artist: st.Song.Artist, Duration: st.Song.Duration,
+			Elapsed: st.Position, Playing: st.State == protocol.Playing, Cover: cover}
 	}
-	info = Info{Title: st.Song.Title, Artist: st.Song.Artist, Duration: st.Song.Duration,
-		Elapsed: st.Position, Playing: st.State == protocol.Playing, Cover: cover}
 	expected := t.last.Elapsed
 	if t.last.Playing {
 		expected += now.Sub(t.at).Seconds()
@@ -87,8 +89,8 @@ func (t *tracker) update(st protocol.State, cover string, now time.Time) (info I
 		info.Duration == t.last.Duration && info.Playing == t.last.Playing && info.Cover == t.last.Cover &&
 		math.Abs(info.Elapsed-expected) < drift
 	if same {
-		return info, false, false
+		return info, false
 	}
 	t.shown, t.last, t.at = true, info, now
-	return info, true, false
+	return info, true
 }

@@ -133,12 +133,8 @@ func (m *macos) follow(do Doer, enabled func() bool, covers Covers, done <-chan 
 				if reply.State.Song != nil {
 					cover = covers(reply.State.Song.ID)
 				}
-				info, publish, clear := t.update(*reply.State, cover, time.Now())
-				switch {
-				case publish:
+				if info, publish := t.update(*reply.State, cover, time.Now()); publish {
 					m.onMain(func() { m.publish(info) })
-				case clear:
-					m.onMain(m.clear)
 				}
 			}
 		}

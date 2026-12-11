@@ -22,7 +22,9 @@ macOS only so far.
   | Next, previous | `next`, `previous` |
   | Dragging Now Playing's position | `seek` to that time |
 
-- When the music stops, the Now Playing tile is cleared.
+- From the moment the server starts, and whenever nothing is loaded, Now Playing shows an idle card: "encore",
+  "Nothing playing", the mark, paused. So encore holds Now Playing and the play key as soon as its server runs,
+  and play starts the library. The card is cleared only when the `media_keys` setting goes off.
 - macOS gives the keys to whichever app played most recently: start Music or a browser video after encore and
   the keys go there until encore plays again. When the server isn't running (it exits when idle), nothing claims
   them and macOS opens Music.
@@ -63,8 +65,8 @@ everything that touches it runs on the main thread through `CFRunLoopPerformBloc
 ## Testing
 
 - `mediakeys`: each key asks for its request as the person, a seek carries its time; the display updates when a
-  song starts, when its cover arrives, on a seek, on pause and on a new song, not while a song plays on as expected or stays paused, and
-  clears once when the music stops.
+  song starts, when its cover arrives, on a seek, on pause and on a new song, not while a song plays on as expected or stays paused;
+  a server with nothing loaded shows the idle card at once, and again when the music stops.
 - `cover`: YouTube IDs have covers and local file IDs don't; a letterboxed thumbnail becomes its middle square
   without the bars; a missing one is `ErrNone`.
 - `server`: covers are fetched for YouTube songs only, the playing song first, each once; a missing cover is
