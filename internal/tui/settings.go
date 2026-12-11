@@ -103,6 +103,12 @@ var settingRows = []settingRow{
 			next := library.IdleChoices[(i+1)%len(library.IdleChoices)]
 			return m.saveSetting(func(s *library.Settings) { s.IdleMinutes = &next }, "Server exits when idle after "+idleLabel(next))
 		}},
+	{"Server", "Media keys", "Play/pause, next and previous keys, headphone buttons and Control Center's Now Playing drive encore while its server runs (macOS).",
+		func(_ *Model, s library.Settings) string { return onOff(s.MediaKeysOn()) },
+		func(m *Model) tea.Cmd {
+			on := !m.lib.Settings().MediaKeysOn()
+			return m.saveSetting(func(s *library.Settings) { s.MediaKeys = &on }, "Media keys: "+onOff(on))
+		}},
 }
 
 func onOff(v bool) string { return map[bool]string{true: "on", false: "off"}[v] }

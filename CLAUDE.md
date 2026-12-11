@@ -18,7 +18,7 @@ Turn your agents into your DJ: a music player that agents such as Claude Code dr
 
 ## Specs
 
-`docs/specs/<topic>.md`, one per subsystem or feature: `server.md` (the playback server, its protocol, its queue and up next, and its clients), `mcp.md` (the MCP tools), `analysis.md` (leveling and the song outline), `lyrics.md` (captions), `import-files.md` (adding songs from disk), `song-metadata.md` (what agents pick by: features, history, tags, filters), `settings.md` (the settings modal and `encore config`) and `agent-log.md` (who connected and what they did). A change to specified behavior updates its spec in the same commit.
+`docs/specs/<topic>.md`, one per subsystem or feature: `server.md` (the playback server, its protocol, its queue and up next, and its clients), `mcp.md` (the MCP tools), `analysis.md` (leveling and the song outline), `lyrics.md` (captions), `import-files.md` (adding songs from disk), `song-metadata.md` (what agents pick by: features, history, tags, filters), `settings.md` (the settings modal and `encore config`), `media-keys.md` (the keyboard's media keys and Now Playing, macOS) and `agent-log.md` (who connected and what they did). A change to specified behavior updates its spec in the same commit.
 
 ## Build and test
 

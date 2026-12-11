@@ -223,7 +223,7 @@ artist, title and length out, so it's off until you turn it on: `,` in the playe
 | `f` / `F` | Like / dislike the selected song (a disliked song is one agents won't pick) |
 | `t` | Tag the selected song: `+focus -party not:debugging` |
 | `m` | Everything known about the selected song: sound, words, genres, moods, tags, likes, listens, file |
-| `,` | Settings: leveling, captions, visualizer, theme, online lookups, server idle time |
+| `,` | Settings: leveling, captions, visualizer, theme, online lookups, server idle time, media keys |
 | `c` | Synced lyrics on or off |
 | `N` | Loudness leveling on or off |
 | `T` | Pick a theme |
@@ -231,6 +231,10 @@ artist, title and length out, so it's off until you turn it on: `,` in the playe
 | `Q` | Stop the music and quit |
 
 </details>
+
+Your keyboard's play/pause, next and previous keys, headphone buttons and Control Center's Now Playing control
+encore while its server runs (macOS), and show what's playing. Turn that off in settings (`,`) if you'd rather
+they stay with Music.
 
 A song that ends plays the next one in the list you played it from, so a playlist keeps its order and
 a filtered list stays filtered. Synced lyrics come from [LRCLIB](https://lrclib.net) and are cached

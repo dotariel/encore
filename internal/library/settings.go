@@ -26,6 +26,9 @@ type Settings struct {
 	LastfmKey string `json:"lastfm_key,omitempty"`
 	// IdleMinutes is how long a stopped server with no client waits before exiting; 0 is never.
 	IdleMinutes *int `json:"idle_minutes,omitempty"`
+	// MediaKeys gives the system's media keys and Now Playing display to the server; on
+	// unless set false.
+	MediaKeys *bool `json:"media_keys,omitempty"`
 }
 
 // DefaultIdleMinutes is used until the person picks another.
@@ -39,6 +42,8 @@ func (s Settings) LevelOn() bool { return s.Level == nil || *s.Level }
 func (s Settings) CaptionsOn() bool { return s.Captions == nil || *s.Captions }
 
 func (s Settings) EnrichOn() bool { return s.Enrich != nil && *s.Enrich }
+
+func (s Settings) MediaKeysOn() bool { return s.MediaKeys == nil || *s.MediaKeys }
 
 func (s Settings) Idle() int {
 	if s.IdleMinutes == nil {

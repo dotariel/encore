@@ -1,0 +1,89 @@
+// Package mediakeys gives the system's media keys (play/pause, next, previous, headphone
+// buttons) and its Now Playing display to the playback server while the server runs.
+package mediakeys
+
+import (
+	"math"
+	"time"
+
+	"encore/internal/protocol"
+)
+
+// Doer answers a request the way the server does for its clients.
+type Doer func(protocol.Request) protocol.Reply
+
+// Command is a media key, or a seek from the Now Playing display.
+type Command int
+
+const (
+	Play Command = iota
+	Pause
+	Toggle
+	Next
+	Previous
+	SeekTo
+)
+
+// request is what a media key asks the server for. Keys are pressed by the person, so
+// the history records them as theirs.
+func request(c Command, position float64) protocol.Request {
+	r := protocol.Request{From: "person"}
+	switch c {
+	case Play:
+		r.Cmd = protocol.Resume
+	case Pause:
+		r.Cmd = protocol.Pause
+	case Toggle:
+		r.Cmd = protocol.Toggle
+	case Next:
+		r.Cmd = protocol.Next
+	case Previous:
+		r.Cmd = protocol.Previous
+	case SeekTo:
+		r.Cmd, r.To = protocol.Seek, &position
+	}
+	return r
+}
+
+// Info is what the Now Playing display shows. The system moves Elapsed along by itself
+// while Playing, so it only needs sending again when something else changes.
+type Info struct {
+	Title, Artist     string
+	Duration, Elapsed float64
+	Playing           bool
+}
+
+// drift is how far the position may wander from where the display thinks it is before
+// it's corrected, as after a seek.
+const drift = 2.0
+
+// tracker decides when the display needs new information.
+type tracker struct {
+	shown bool
+	last  Info
+	at    time.Time
+}
+
+// update says what to send for the server's state: publish with the info, clear when
+// nothing is loaded, or neither when the display is already right.
+func (t *tracker) update(st protocol.State, now time.Time) (info Info, publish, clear bool) {
+	if st.Song == nil || st.State == protocol.Stopped {
+		was := t.shown
+		t.shown = false
+		return Info{}, false, was
+	}
+	info = Info{Title: st.Song.Title, Artist: st.Song.Artist, Duration: st.Song.Duration,
+		Elapsed: st.Position, Playing: st.State == protocol.Playing}
+	expected := t.last.Elapsed
+	if t.last.Playing {
+		expected += now.Sub(t.at).Seconds()
+	}
+	same := t.shown && info.Title == t.last.Title && info.Artist == t.last.Artist &&
+		info.Duration == t.last.Duration && info.Playing == t.last.Playing &&
+		math.Abs(info.Elapsed-expected) < drift
+	if same {
+		return info, false, false
+	}
+	t.shown, t.last, t.at = true, info, now
+	return info, true, false
+}

@@ -47,7 +47,7 @@ Song info (what agents pick by):
                                     the words, from LRCLIB (cached beside the song)
   encore enrich [--all|--on|--off]  look up genres and moods online (off in the background until --on)
   encore config [name [value]]      every setting: level captions visualizer theme enrich contact
-                                    lastfm_key idle_minutes
+                                    lastfm_key idle_minutes media_keys
 
 Playlists (quote a name with spaces when more follows it):
   encore playlist                 list playlists

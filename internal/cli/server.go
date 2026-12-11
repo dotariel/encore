@@ -21,6 +21,7 @@ import (
 	"encore/internal/fetch"
 	"encore/internal/library"
 	"encore/internal/mcp"
+	"encore/internal/mediakeys"
 	"encore/internal/player"
 	"encore/internal/protocol"
 	"encore/internal/server"
@@ -129,7 +130,14 @@ func serve(lib *library.Library, stdio IO) error {
 		<-signals
 		s.Close()
 	}()
-	return s.Serve(ln)
+	served := make(chan error, 1)
+	done := make(chan struct{})
+	go func() {
+		served <- s.Serve(ln)
+		close(done)
+	}()
+	mediakeys.Run(s.Do, func() bool { return lib.Settings().MediaKeysOn() }, done)
+	return <-served
 }
 
 // openLog opens the server log for appending, first cutting it to its last logLimit bytes.

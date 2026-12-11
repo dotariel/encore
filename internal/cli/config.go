@@ -24,7 +24,7 @@ var (
 	timeNow = time.Now
 )
 
-var configKeys = []string{"level", "captions", "visualizer", "theme", "enrich", "contact", "lastfm_key", "idle_minutes"}
+var configKeys = []string{"level", "captions", "visualizer", "theme", "enrich", "contact", "lastfm_key", "idle_minutes", "media_keys"}
 
 func onOff(v bool) string { return map[bool]string{true: "on", false: "off"}[v] }
 
@@ -47,6 +47,8 @@ func configValue(s library.Settings, key string) string {
 	case "lastfm_key":
 		v, env := s.LastfmKeyValue()
 		return shown(v, env, "ENCORE_LASTFM_KEY", true)
+	case "media_keys":
+		return onOff(s.MediaKeysOn())
 	case "idle_minutes":
 		if s.Idle() == 0 {
 			return "never"
@@ -105,6 +107,8 @@ func config(lib *library.Library, args []string, out io.Writer) error {
 		err = onoff(func(s *library.Settings, v bool) { s.Captions = &v })
 	case "enrich":
 		err = onoff(func(s *library.Settings, v bool) { s.Enrich = &v })
+	case "media_keys":
+		err = onoff(func(s *library.Settings, v bool) { s.MediaKeys = &v })
 	case "visualizer":
 		if !slices.Contains(tui.VisualizerNames(), value) {
 			return fmt.Errorf("visualizer is one of %s", strings.Join(tui.VisualizerNames(), ", "))

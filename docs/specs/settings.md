@@ -25,6 +25,7 @@ modals: a framed box centered on the screen, in groups.
 │                                                            │
 │   Server                                                   │
 │   Exit when idle after           30 min                    │
+│   Media keys                     on                        │
 │                                                            │
 │   Sends each song's artist, title and length to            │
 │   MusicBrainz and LRCLIB, and Last.fm if keyed.            │
@@ -52,6 +53,7 @@ modals: a framed box centered on the screen, in groups.
 | Contact for MusicBrainz | `contact` | text, up to 100 characters | none | the next request |
 | Last.fm API key | `lastfm_key` | text | none | the next background pass |
 | Exit when idle after | `idle_minutes` | 10, 30, 60, 120, never | 30 | the server's next idle check |
+| Media keys | `media_keys` | on, off | on | within a second, without a restart ([media keys](media-keys.md)) |
 | Volume | `volume` | set with `+`/`-`, not in the modal | 100% | at once |
 
 - Environment variables win over the file when set (`ENCORE_LASTFM_KEY`, `ENCORE_CONTACT`), and the modal shows
@@ -89,6 +91,7 @@ that thinks one should change says so.
 | `internal/tui/settings.go` | The modal: rows, groups, the explanation line, the text prompt; `VisualizerNames`, `ThemeNames` for the CLI |
 | `internal/cli/config.go` | `encore config` |
 | `internal/server/server.go` | Reads `level`, `enrich`, `idle_minutes` and the lookup keys at use |
+| `internal/cli/server.go` | Hands `media_keys` to `mediakeys.Run`, which reads it each second |
 
 ## Testing
 
