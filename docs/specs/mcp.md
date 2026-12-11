@@ -58,6 +58,7 @@ tool's structured content and as text. Tools that only read are annotated `readO
 | `tag_songs` | `songs`, `add?`, `remove?` | the songs | Every song is resolved before any change, so a bad name changes nothing. |
 | `list_tags` | | `{tags: [{tag, songs}]}` | Most used first. |
 | `describe_song` | `song`, `description` | the song | One line, at most 200 characters; empty clears it. |
+| `get_lyrics` | `song`, `synced?`, `refresh?` | `{song, lyrics, timed}` | The words, or the LRC text with `synced`; looked up on LRCLIB once, then cached ([lyrics.md](lyrics.md)). No lyrics is an error. |
 | `add_song` | `request` (words or a link) | the saved song | Runs yt-dlp and returns once the file is saved, so `play` can follow straight away and a failure is this tool's error. Can take a minute; when the call carries a progress token it sends a progress notification every 5 seconds, and it honors cancellation through the request context. |
 | `rename_song` | `song`, `artist`, `title` | the renamed song | |
 | `delete_song` | `song` | `{deleted}` | Annotated `destructiveHint`. Also removes it from every playlist, as `library.Delete` does. |
