@@ -4,11 +4,11 @@
 
 <p align="center"><em>Turn your agents into your DJ.</em></p>
 
-encore turns the agents you already work with into your DJ. It is a music player that keeps its own
-library and plays in the background, and it hands an agent such as Claude Code the controls through
-MCP: while it works on your code, the agent picks the music for the job, queues the next song, builds a
-playlist, turns it down, skips, or tells you what's on, and learns what you like as it goes. You get a terminal player to watch it all, with a spectrum, synced lyrics and a seek bar shaped
-like the song.
+encore is a terminal music player with its own library that plays in the background. It gives an agent
+like Claude Code the controls through MCP, so while it works on your code it picks music for the job,
+queues the next song, turns it down when you're on a call, and learns what you like.
+
+![The player: the song list, the spectrum, lyrics and what's up next](docs/screenshots/player.svg)
 
 ```
 you      Put on something to focus to while you work through these failing tests.
@@ -21,129 +21,170 @@ claude   ● encore - play (playlist: "Deep Work")
          Queued Victory Lap to play next.
 ```
 
+## Contents
+
+- [Quick start](#quick-start)
+- [Your agent as DJ](#your-agent-as-dj): [a day of work](#a-day-of-work-with-it), [how it works](#how-it-works)
+- [The player](#the-player)
+- [Adding music](#adding-music)
+- [From the shell](#from-the-shell)
+- [Where things live](#where-things-live)
+- [Development](#development)
+
+## Quick start
+
+1. **Install yt-dlp and ffmpeg.** `brew install yt-dlp ffmpeg` on a Mac, your package manager
+   elsewhere. Linux also needs ALSA's `libasound2`, which most desktops have.
+2. **Install encore.** Download the archive for your platform from [releases](../../releases)
+   (macOS, Linux and Windows, amd64 and arm64) and put `encore` on your `PATH`. The binaries aren't
+   signed: on macOS run `xattr -d com.apple.quarantine encore` once. Or build from source with Go 1.27+:
+   `make install` puts it in `~/bin`.
+3. **Add some music.** `encore add daft punk one more time`, or a folder: `encore add ~/Music/Albums`.
+4. **Hand your agent the controls.**
+   ```
+   claude mcp add --scope user encore -- encore mcp
+   ```
+5. **Open the player** with `encore`. Press `?` for every key.
+
+## Your agent as DJ
+
+With `encore mcp` registered, an agent gets 31 tools over your music: search by sound and purpose,
+playback, the queue, playlists, likes and tags, lyrics, and the library itself. Every result is JSON, so
+it works from facts, not screen text. You talk to it the way you'd talk to someone sitting next to you,
+in the same session you're coding in.
+
+### A day of work with it
+
+**Starting the day.** You open a session to triage last night's alerts.
+
 ```
-                                        │
-  All songs                         10  │                   Dai Dai
-                                        │                Shakira, Burna Boy
-  Waterloo                              │
-  Abba                            3:20  │      ▃ ▅ ▆ █ ▇ ▅ ▃     ▂ ▅ ▇ █ ▆ ▄
-▎ ♪ Dai Dai                             │    ▂ █ █ █ █ █ █ █ ▆ ▄ █ █ █ █ █ █ ▃
-▎ Shakira, Burna Boy              3:43  │    ▀ ▀ ▀ ▀ ▀ ▀ ▀ ▀ ▀ ▀ ▀ ▀ ▀ ▀ ▀ ▀ ▀
-  Danger Zone                           │
-  Kenny Loggins                   3:35  │      Oh, yeah, oh, yeah, oh, yeah
-                                        │   ▃▅▅▄▄▆▅▆▆▆▅▅▅▆▆▆█▅▅▅▅▆▅▆▆▅▅▄▄▄▅▄▅▃▁
-                                        │   0:06                          -3:36
-                                        │        vol 80%   «   ❚❚   »   level
-  enter play   / filter                 │  space play   ←/→ seek   c captions
+you      Morning. Something easy while I go through these alerts, nothing with words.
+claude   ● encore - list_songs (instrumental: true, energy_max: 0.5, skipped_within_days: 7, sort: "random")
+         ● encore - create_playlist (name: "Morning", songs: [12 songs])
+         ● encore - play (playlist: "Morning")
+         Playing 12 calm instrumentals, starting with Juniper Vale - Glass Bridge.
 ```
 
+**Heads-down work.** The agent picks by what the task needs, and remembers what worked.
 
-![The player: the song list, the spectrum, lyrics and what's up next](docs/screenshots/player.svg)
+```
+you      I'm about to refactor the billing module, this is going to take a while.
+claude   ● encore - show_playlist (name: "Deep Work")
+         ● encore - set_shuffle (on: true)
+         ● encore - play (playlist: "Deep Work")
+         Deep Work on shuffle, 41 songs, about 2h40m. I'll leave it alone unless you ask.
+```
 
-| Agents (`A`): who connected and what they did | Song info (`m`): sound, tags and history |
+**Teaching it your taste.** Say what a song is for, or what it isn't.
+
+```
+you      This one is perfect for database work.
+claude   ● encore - now_playing
+         ● encore - tag_songs (songs: ["glass bridge"], add: ["database-work"])
+         Tagged Glass Bridge database-work. I'll reach for it next time we're in the schema.
+
+you      Skip, and never this one while I'm debugging.
+claude   ● encore - tag_songs (songs: ["paper planet"], add: ["not:debugging"])
+         ● encore - next
+         Kept it out of debugging music. Now playing Kestrel Bay - North Current.
+```
+
+**Interruptions.** Calls, pairing and screen shares.
+
+```
+you      Jumping on a call.
+claude   ● encore - mute (on: true)
+         Muted. It keeps your volume at 60% for when you're back.
+
+you      Back. Something more upbeat, this review is dragging.
+claude   ● encore - mute (on: false)
+         ● encore - list_songs (energy_min: 0.6, liked: true, sort: "random", limit: 5)
+         ● encore - play (song: "copperfield")
+         ● encore - enqueue (song: "low tide runs")
+         Copperfield now, Low Tide Runs after.
+```
+
+**Wiring music to the work itself.** The agent knows when the tests pass or the deploy lands.
+
+```
+you      Run the full suite, and if it's green put on something to celebrate.
+claude   ● Bash (make test)
+         All 412 tests pass.
+         ● encore - enqueue (song: "copperfield")
+         ● encore - next
+         Green. Playing Copperfield.
+```
+
+**Curating along the way.**
+
+```
+you      Make a playlist of the songs I liked and played this week that have no words.
+claude   ● encore - list_songs (liked: true, instrumental: true, played_within_days: 7)
+         ● encore - create_playlist (name: "Week 50 focus", songs: [9 songs])
+         Made Week 50 focus: 9 songs, 38 minutes.
+
+you      Grab that album I keep mentioning, the Tycho one, and tag it deep-work.
+claude   ● encore - add_song (request: "tycho awake")
+         ● encore - tag_songs (songs: ["awake"], add: ["deep-work"])
+```
+
+**Wrapping up.**
+
+```
+you      What was that song an hour ago with the piano intro?
+claude   ● encore - list_songs (played_within_days: 1, sort: "last_played", limit: 10)
+         That was Ana Teodoro - Slow Signals, around 2:40pm. Want me to like it?
+
+you      Yes, and stop the music, I'm done for the day.
+claude   ● encore - like_song (song: "slow signals")
+         ● encore - stop
+```
+
+More things to ask for:
+
+- "Turn it down, I'm thinking." / "A bit louder."
+- "What's this song?" / "Show me the lyrics."
+- "Play something like this, but faster."
+- "Tag everything by this artist focus."
+- "Shuffle my liked songs, skip anything I've heard today."
+- "Import ~/Downloads/new-album and tell me what you got."
+
+### How it works
+
+**How it picks.** encore measures every song once: whether it has words, tempo, energy, brightness,
+loudness range, key and how it opens. It also records what you do with each song: full listens, early
+skips, likes, and whether you or the agent started it. "Something to focus to" becomes one call:
+instrumental, 60 to 115 BPM, even dynamics, nothing you skipped this week, `deep-work` songs first.
+
+**It learns.** "I like this one when I'm on the database" tags the song `database-work`, and next time
+you're on the database those come first. "Not this one when I'm debugging" tags it `not:debugging`,
+which keeps it out of debugging music without hiding it anywhere else.
+
+**You see what it did.** Each change an agent makes shows in the player's status line
+("claude-code 5436f97d: skipped to Da Funk"). `A` lists every session: which agent, its session ID,
+the project it's working in, whether it's still connected, and its last few actions. `encore agents`
+prints the same from a shell, and `encore agents --log` prints every action.
+
+![The Agents box](docs/screenshots/agents.svg)
+
+**You stay in charge.** Claude Code asks before each tool call unless you allow it. `delete_song` and
+`delete_playlist` are marked destructive. Playback tools start the server when it isn't running, and
+music an agent starts keeps playing after its session ends.
+
+Genres and moods can come from MusicBrainz (and Last.fm with your API key). That sends each song's
+artist, title and length out, so it's off until you turn it on: `,` in the player, or
+`encore enrich --on`. Agents that aren't on MCP can use the shell commands below.
+
+## The player
+
+`encore` opens the player. `q` closes it and the music keeps going; `Q` stops it.
+
+| Song info (`m`) | The queue (`u`) |
 |---|---|
-| ![The Agents box](docs/screenshots/agents.svg) | ![The Song info box](docs/screenshots/song-info.svg) |
+| ![The Song info box](docs/screenshots/song-info.svg) | ![The queue](docs/screenshots/queue.svg) |
 
-The queue (`u`): what's playing, what's queued next, and what follows.
-
-![The queue](docs/screenshots/queue.svg)
-
-## Giving your agents the controls
-
-`encore mcp` is an MCP server. Register it once for every project:
-
-```
-claude mcp add --scope user encore -- encore mcp
-```
-
-From then on an agent has 31 tools over your music. It can find songs by what they sound like and what
-they're for (`list_songs`), read and change the library (`add_song`, `import_files`, `rename_song`,
-`delete_song`), learn from you (`like_song`, `tag_songs`, `describe_song`), read lyrics (`get_lyrics`), build playlists
-(`create_playlist`, `add_to_playlist` and the rest), and drive playback (`play`, `pause`, `next`,
-`enqueue`, `seek`, `set_volume`, `mute`, `set_shuffle`, `now_playing`). Every result is JSON, so the agent works
-from facts rather than screen text.
-
-### How it picks the music
-
-Every song gets measured once: whether it has words, its tempo, energy, brightness, loudness range, key and
-how it starts. encore also records what you do with each song: full listens, skips in the first 30 seconds,
-likes, and whether you or the agent started it. The agent filters on all of it, so "something to focus to" is
-one call: instrumental, 60 to 115 BPM, even dynamics, nothing you skipped this week, songs tagged
-`deep-work` first. When you react ("love this", "not now"), it records that with a like or a tag, and the
-next pick for that kind of work is better.
-
-Tell it what a song is for and it remembers: "I like this one when I'm working on a database" tags the
-song `database-work`, and the next time you're on the database it reaches for those songs first. "Not
-this one when I'm debugging" tags it `not:debugging`, which keeps it out of your debugging music without
-hiding it anywhere else.
-
-Genres and moods can come from MusicBrainz (and Last.fm, with your API key). That sends each song's artist,
-title and length out, so it stays off until you turn it on: `,` in the player, or `encore enrich --on`.
-
-Things to ask for:
-
-- "Put on something to focus to while you refactor this."
-- "Turn it down, I'm on a call," then later "back up."
-- "Queue Danger Zone for when the deploy finishes."
-- "Make a playlist of everything I added this week."
-- "What's this song?"
-- "Import ~/Downloads/new-album."
-
-The agent can start the music from nothing: playback tools start the server when it isn't running.
-Claude Code asks before each tool call unless you allow it, so you decide how much it can do on its own;
-`delete_song` and `delete_playlist` are marked destructive for clients that treat those differently. Music
-an agent starts keeps playing after the session ends.
-
-You can always see what they did. While the player is open, each change an agent makes shows in its status
-line ("claude-code: skipped to Da Funk"), and `A` lists every agent session: which client, from which project
-folder, whether it's still connected, and its last few actions. `encore agents` prints the same, and
-`encore agents --log` every action. The log stays in your library.
-
-Agents that aren't on MCP can use the same controls from a shell, such as `encore next`,
-`encore volume 30` or `encore status --json` (see below).
-
-## Install
-
-encore needs yt-dlp and ffmpeg on your `PATH` (`brew install yt-dlp ffmpeg` on a Mac; your package
-manager elsewhere). On Linux it also needs ALSA's `libasound2`, which most desktops have.
-
-**From a release.** Each [release](../../releases) has an archive for macOS, Linux and Windows on
-amd64 and arm64, and `checksums.txt`. Unpack it and put `encore` (`encore.exe`) on your `PATH`. The
-binaries aren't signed: on macOS run `xattr -d com.apple.quarantine encore` once, and on Windows allow it
-past SmartScreen.
-
-**From source,** with Go 1.27 or later:
-
-```
-make install        # runs the tests, then builds ~/bin/encore
-```
-
-`make install BINDIR=/usr/local/bin` puts it somewhere else. Make sure that folder is on your `PATH`.
-`encore version` says which build you have.
-
-## Getting songs in
-
-```
-encore add daft punk one more time               # YouTube Music first, then YouTube
-encore add https://youtu.be/CG2Kyq8llOw          # YouTube, SoundCloud, Bandcamp
-encore add https://open.spotify.com/track/...    # a Spotify link becomes a search
-encore add ~/Music/Old\ Albums                   # files or folders from disk
-encore import                                    # songs leaf already saved
-```
-
-Files from disk can be MP3, FLAC, WAV, OGG, AAC or anything else ffmpeg reads. encore copies them
-and converts anything that isn't AAC, and it never touches the originals. Importing the same file twice
-does nothing, because a song's ID comes from the file's contents. In the player, press `a` and drop a
-file or folder on the terminal.
-
-Each new song gets measured once. Its loudness levels it, so a quiet 1970s master and a loud 2020s
-single play at about the same level (-14 LUFS); its outline becomes the seek bar; and its tempo, energy,
-brightness, loudness range and key are what agents pick by. Songs that came in some other way get
-measured in the background while nothing is playing, or all at once with `encore analyze`.
-
-## Playing
-
-Run `encore` to open the player. Press `?` to see every key.
+<details>
+<summary><b>Every key</b></summary>
 
 | Key | Does |
 |---|---|
@@ -173,53 +214,67 @@ Run `encore` to open the player. Press `?` to see every key.
 | `q` | Close the player, music keeps playing |
 | `Q` | Stop the music and quit |
 
-A song that ends plays the next one in the list you played it from, so a playlist plays in its own
-order and a filtered list stays filtered. Lyrics come from [LRCLIB](https://lrclib.net), are cached next
-to the song, and show one line at a time under the visualizer. `encore lyrics <song>` prints them
-(`--synced` keeps the timings), and agents read them with `get_lyrics`.
+</details>
 
-There are twelve themes: encore (the default) and encore-light in the brand's colors, plus deck-dark,
-deepspan, synthwave, tape-amber, catppuccin-mocha, tokyo-night and more. `T` previews each one as you move through the list.
+A song that ends plays the next one in the list you played it from, so a playlist keeps its order and
+a filtered list stays filtered. Synced lyrics come from [LRCLIB](https://lrclib.net) and are cached
+with the song. Twelve themes: `encore` (the default) and `encore-light` in the brand colors, plus
+deck-dark, synthwave, tape-amber, catppuccin-mocha, tokyo-night and more. `T` previews them.
 
-## Controlling it from the shell
-
-Playback runs in a small background server that the first command starts. That's why `q` doesn't stop
-the music, and why an agent, a hotkey, a status bar or a script can all drive the same player:
+## Adding music
 
 ```
-encore toggle                 # play/pause; starts the library from the top if nothing is queued
+encore add daft punk one more time               # YouTube Music first, then YouTube
+encore add https://youtu.be/CG2Kyq8llOw          # YouTube, SoundCloud, Bandcamp
+encore add https://open.spotify.com/track/...    # a Spotify link becomes a search
+encore add ~/Music/Old\ Albums                   # files or folders: MP3, FLAC, WAV, anything ffmpeg reads
+```
+
+encore copies files and converts what isn't AAC; it never touches the originals. Adding the same file
+twice does nothing, because a song's ID comes from its contents. In the player, press `a` and drop a
+file or folder on the terminal.
+
+Each new song gets measured once. Its loudness levels it, so a quiet 1970s master and a loud 2020s
+single play at about the same level (-14 LUFS); its outline becomes the seek bar; and its sound is what
+agents pick by. `encore analyze` measures any backlog at once.
+
+## From the shell
+
+Playback runs in a small background server that the first command starts. That's why `q` doesn't stop
+the music, and why an agent, a hotkey or a status bar can all drive the same player.
+
+```
+encore toggle                 # play/pause
 encore next | prev | stop
-encore volume 30              # or +10, -10
-encore mute                   # or mute on / mute off
+encore volume 30              # or +10, -10; encore mute
 encore seek 1:30              # or +15, -15
 encore enqueue dai dai        # play it next
 encore status                 # ▶ Shakira - Dai Dai  1:12 / 3:43
 encore status --json          # never starts the server, safe to poll
-encore server status | stop
-encore list --tag focus --instrumental --bpm 70-110 --long
+encore list --tag focus --instrumental --bpm 70-110
 encore tag danger zone +deploy-celebration
-encore like 3                   # or dislike, or like --off
-encore lyrics danger zone       # the words; --synced for timings
-encore config                   # every setting; encore config enrich on
+encore like danger zone       # or dislike
+encore lyrics danger zone     # --synced keeps the timings
+encore agents                 # who connected and what they did
+encore config                 # every setting; encore config theme encore
 ```
 
-The server exits on its own after 30 minutes with nothing playing and nobody connected. It logs to
-`~/Library/Logs/encore/server.log`. After `make install`, run `encore server stop` so the next start
-uses the new build.
-
-## Playlists
+Playlists:
 
 ```
 encore playlist                          # list them
 encore playlist new "Road Trip"
 encore playlist add "Road Trip" danger zone
-encore playlist show "Road Trip"
-encore playlist play "Road Trip"         # open the player on it
-encore playlist remove | rename | delete ...
+encore playlist play "Road Trip"
+encore playlist show | remove | rename | delete ...
 ```
 
-In the player, `tab` opens the playlist picker, `o` adds the selected song to one, and inside a playlist
-`x` removes a song and `J`/`K` move it.
+In the player, `tab` switches playlists, `o` adds the selected song to one, and inside a playlist `x`
+removes a song and `J`/`K` move it.
+
+The server exits after 30 minutes with nothing playing and nobody connected, and logs to
+`~/Library/Logs/encore/server.log`. `encore server stop` restarts it on the next command, which you
+want after upgrading.
 
 ## Where things live
 
@@ -232,35 +287,29 @@ In the player, `tab` opens the playlist picker, `o` adds the selected song to on
 | Settings | `settings.json` (theme, volume, visualizer, captions, leveling, lookups, idle time), readable only by you; change them with `,` or `encore config` |
 | Listening history | `history.jsonl` and `stats.json` |
 | Server socket | `$TMPDIR/encore-<uid>.sock`, or `ENCORE_SOCKET` |
+| Agent log | `agents.jsonl` |
 
-The library uses the same layout as [leaf](https://github.com/DeepanshuMishraa/leaf), which encore
-started out as a companion to, so `encore import` can copy leaf's cache straight in. If you used
-it back when it was called tapedeck or leaf-audio, the first run moves `~/Music/tapedeck` or
-`~/Music/leaf-audio` over for you.
-
-## Brand
-
-The mark, wordmark, colors and type are in [`brand/`](brand/), with the rules in
-[`brand/BRAND.md`](brand/BRAND.md) and every asset rebuilt by `brand/tools/build.py`.
+The library layout matches [leaf](https://github.com/DeepanshuMishraa/leaf)'s, so `encore import` copies
+leaf's cache straight in. A library from encore's earlier names (`~/Music/tapedeck`,
+`~/Music/leaf-audio`) moves over on first run.
 
 ## Development
 
 ```
 make test           # go test -race ./...
-make build
-make check          # vet (here and for Windows), the tests, and a build of every platform
-make dist           # every released platform into dist/, with checksums
+make check          # vet (also for Windows), tests, and a build of every platform
 make screenshots    # redraws docs/screenshots from a demo library
-make release VERSION=v0.1.0   # tests, builds and publishes that tag as a GitHub release
+make dist           # every platform into dist/, with checksums
 ```
 
-Releases are cut from a machine, not CI: tag, push the tag, then `make release`.
+The tests never open an audio device, start a real server or touch the network; a few use the real
+ffmpeg and skip without it. How each part works is in [`docs/specs/`](docs/specs/), starting with
+`server.md`. The brand (mark, colors, type) is in [`brand/`](brand/BRAND.md).
+
+**Releasing.** There's no CI; releases are cut from a machine:
 
 ```
+make check
 git tag -a v0.2.0 -m "encore v0.2.0" && git push origin v0.2.0
 make release VERSION=v0.2.0
 ```
-
-The tests never open an audio device, never start a real server and never touch the network. A few use
-the real ffmpeg and skip themselves when it isn't installed. How each part works is in `docs/specs/`,
-starting with `server.md`.
