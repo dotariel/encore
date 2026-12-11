@@ -1,8 +1,8 @@
 # Browsing the library
 
 As a library grows past a screenful, `tab` opens a browser in place of the song list, to show a part of it: a
-**view**. A view is a source like a playlist: the list shows its songs, `/` filters inside it, and a song played
-from it plays on within it.
+**view**. A view is a source like a playlist: the list shows its songs, `/` filters inside it, and `P` plays
+them all as the queue.
 
 ## The browser
 
@@ -41,9 +41,10 @@ from it plays on within it.
 ## Views as sources
 
 A view is written as a queue source with an `@`: `@liked`, `@recent`, `@top`, `@artist:<name>`, `@genre:<name>`,
-`@tag:<name>`, `@decade:<1980>`. Playlist names can't start with `@`, so the two never collide. The player sends
-the view as `source` in `play`; the server resolves it with the same code (`library.View.Songs`), so the queue
-matches the list. Recently added and Most played are worked out when the queue is built or reloaded.
+`@tag:<name>`, `@decade:<1980>`. Playlist names can't start with `@`, so the two never collide. `P` sends the view
+as `source` in `play_list`; the server resolves it with the same code (`library.View.Songs`), so the queue
+matches the list. The queue is fixed once made: Recently added and Most played are worked out then, and a later
+listen that reorders Most played doesn't touch it.
 
 Agents play views through the `play` tool's `view` argument (`liked`, `recent`, `top`, `artist:<name>`,
 `genre:<name>`, `tag:<name>`, `decade:<1980>`), with or without a `song`; anything else is an error listing these.
@@ -63,7 +64,7 @@ Agents play views through the `play` tool's `view` argument (`liked`, `recent`, 
 - `library`: each view's songs and order, its name and source; only view sources parse as views; groups count
   songs per value ignoring case; a playlist can't be named like a view.
 - `tui`: `tab` shows Library and Browse; Artists opens A to Z; choosing one shows its songs under its name and
-  playing sends the view as the queue's source; `tab` reopens on it and `esc` goes back to Artists; Liked appears
+  `P` queues them; `tab` reopens on it and `esc` goes back to Artists; Liked appears
   once a song is liked.
-- `server`: playing a view queues only its songs and `next` stays within it.
+- `server`: playing a view queues only its songs.
 - `mcp`: `play` with a view, with and without a song; an unknown view is an error.

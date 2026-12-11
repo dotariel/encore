@@ -69,7 +69,7 @@ func serving(t *testing.T, lib string) *server.Server {
 	}
 	go s.Serve(ln)
 	t.Cleanup(s.Close)
-	s.Do(protocol.Request{Cmd: protocol.Play, ID: "aaaaaaaaaaa"})
+	s.Do(protocol.Request{Cmd: protocol.PlayList, ID: "aaaaaaaaaaa"})
 	return s
 }
 
@@ -214,15 +214,16 @@ func TestAnalyzeMeasuresSongsWithoutAGainAndTellsTheServer(t *testing.T) {
 	}
 }
 
-func TestEnqueuePutsASongNext(t *testing.T) {
+func TestEnqueueAddsASongToTheEndOfTheQueue(t *testing.T) {
 	lib, _ := beforeEach(t)
 	s := serving(t, lib)
+	before := len(s.Do(protocol.Request{Cmd: protocol.GetState}).State.Queue.UpNext)
 
 	r := runCLI("", "enqueue", "shakira")
 
-	st := s.Do(protocol.Request{Cmd: protocol.GetState}).State
-	if r.code != 0 || len(st.Queue.UpNext) != 1 || st.Queue.UpNext[0].Title != "Dai Dai" {
-		t.Errorf("code %d err %q up next %+v", r.code, r.err, st.Queue.UpNext)
+	up := s.Do(protocol.Request{Cmd: protocol.GetState}).State.Queue.UpNext
+	if r.code != 0 || len(up) != before+1 || up[len(up)-1].Title != "Dai Dai" {
+		t.Errorf("code %d err %q up next %+v", r.code, r.err, up)
 	}
 }
 

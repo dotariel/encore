@@ -95,33 +95,33 @@ adds shows up in an open TUI.
 | `hello` | | Returns `version` with the state. The first call on a connection. |
 | `state` | | Nothing. |
 | `frame` | `samples` | The state, plus the last `samples` mono samples heard (at most 4096), as base64 little-endian int16. The TUI calls it every tick for the visualizer. |
-| `play` | `id`, `source?`, `filter?` | Builds the queue from `source` (a [view](browse.md) such as `@liked` or `@artist:Abba`, a playlist name, or All songs when absent) narrowed by `filter` (the TUI's `/` text, matched as `library.Find` does), and plays `id` from it. `id` must be in that queue. |
-| `play_list` | `source` | Plays a playlist or a view from its first song (a random one when shuffle is on). |
-| `pause`, `resume`, `toggle` | | `resume` (and `toggle` when stopped) restarts the queue's song, or with no queue yet plays All songs from the top, so a hotkey bound to `toggle` starts music from nothing. |
-| `next`, `previous` | | Moves through the queue, wrapping at both ends, as `n`/`p` do now. |
+| `play` | `id` | Plays the song now: it goes into the queue right after the current song (or at the end once the queue ended) and becomes current, so what was coming still follows it. |
+| `play_list` | `source?`, `filter?`, `id?` | Replaces the whole queue with a [view](browse.md) (`@liked`, `@artist:Abba`), a playlist, or All songs when absent, narrowed by `filter` (the TUI's `/` text), in its order (mixed when shuffle is on), and plays from its first song, or from `id`, which must be in it. A source with no songs is an error. |
+| `pause`, `resume`, `toggle` | | `resume` (and `toggle` when stopped) plays the queue's current song, or its first when nothing has played yet. With nothing left to play it is an error: `the queue is empty: play a song, or add one with e`. |
+| `next`, `previous` | | Moves through the queue. `next` past the last song stops the music; `previous` on the first replays it. |
 | `seek` | `to` or `by` (seconds) | Clamped to the song, as `Player.Seek` does now. |
 | `volume` | `to` or `by` (0 to 1) | Clamped. Kept across songs, and saved to `settings.json` so the next server starts at it. |
 | `shuffle` | `on` | |
 | `mute` | `on?` | Silences the player and keeps the volume to return to; no `on` toggles. The state's `muted` says so while `volume` stays the level it returns to. A `volume` request unmutes first. Not saved: a new server starts unmuted. The TUI keeps its visualizer moving while muted but draws it, its peak caps and the lyrics line in the theme's muted grey, so the music is visibly carrying on without sound. |
 | `stop` | | Stops playing; the queue stays. |
-| `enqueue` | `id` | Adds the song to up next: it plays after the current one, before the queue goes on. Several play in the order queued. The song must be in the library; it need not be in the queue. |
-| `dequeue` | `id?` | Takes the song's first place out of up next, or empties up next without `id`. |
-| `reload` | `source?` | Re-reads the queue's source from disk: deleted songs leave the queue (the current one stops and the next plays), renamed ones update, new ones join a filtered or playlist queue that now includes them. A deleted playlist leaves the queue in All songs, still playing. `source` renames the queue's playlist first, sent by a client that just renamed it. Bumps `library`. |
+| `enqueue` | `id` | Adds the song to the end of the queue. The song must be in the library. |
+| `dequeue` | `id?` | Takes the song's first coming place out of the queue, or every coming song without `id`; the current song keeps playing. |
+| `move` | `id`, `by` | Moves the song's first coming place `by` places later (negative: earlier), staying among the coming songs. |
+| `reload` | | Takes songs no longer in the library out of the queue (a deleted current song gives way to the next) and picks up renames. The queue doesn't follow its source: songs added to the library or to a playlist that is playing join only when it is played again. Bumps `library`. |
 | `quit` | | Stops and exits. Replies before it goes. |
 
 ### The queue
 
-- The queue is the list of song IDs the TUI showed when `play` was sent: the source, narrowed by the
-  filter, in the source's order. It is kept by source and filter, not as the client's copy, so `reload`
-  can rebuild it.
-- **Up next** is a short list ahead of the queue. `next`, and a song ending, play its first song; once
-  it is empty the queue goes on from the place it was at, as if up next had not been there. A new
-  `play` keeps it. `reload` drops songs no longer in the library from it, and when the playing song was
-  deleted, up next plays before the queue does. The state lists it as `queue.up_next`.
-- `previous` goes back through the songs actually played (up to 100, including up next's), and only
-  when there are none moves one place back in the queue.
-- Shuffle picks the next song at random from the queue without repeating the current one.
-- A song ending plays the next one in the queue; the last one wraps to the first.
+- The queue is the songs asked for, in play order: those played, the current one, then those to come.
+  It starts empty and holds only what was put in it: `play` puts a song in after the current one,
+  `enqueue` at the end, `play_list` replaces it all. When its last song ends, the music stops; nothing
+  plays on its own.
+- It is kept in `queue.json` in the library (the songs and the current place) after every change, so
+  a restarted server has it, stopped, ready for `resume`. Songs deleted meanwhile are dropped on load.
+- The state's `queue` holds `index` (the current song's place: -1 before the first, `length` once the
+  last ended), `length`, and `up_next`: the songs to come, at most 200.
+- Shuffle mixes the songs to come when it is turned on, and the songs of each `play_list` after; the
+  queue then plays straight through in that order.
 - A song that fails to start, or ends within a second of starting (what ffmpeg does with a file it
   cannot decode), is logged and skipped, with the reason in the state's `error`. Three failures in a
   row stop playback with `stopped after 3 songs failed in a row` in `error`, so a broken library does
@@ -154,17 +154,18 @@ adds shows up in an open TUI.
 - Connects at start (starting the server if needed), and on each 50ms tick sends `frame` with as many
   samples as the visualizer needs. The reply's state replaces `m.player.State()`, `Position()` and
   `Volume()` in the view.
-- Opening the TUI while music plays shows the queue's source and filter on the left, with the cursor
-  on the playing song, so the list is what plays next. The song is on the stage.
+- Opening the TUI while music plays puts the cursor on the playing song. The song is on the stage.
 - `frame` never starts a server. When the server goes away (it was stopped elsewhere, or crashed), the
   stage says `Server stopped` and the next playback key starts a new one.
 - After changing the library (add, rename, delete, import, any playlist edit) it sends `reload`, and it
   re-reads its own list whenever the state's `library` count moves, so changes made elsewhere show up.
 - `q` detaches. `Q` sends `quit`, then exits.
-- `e` adds the selected song to up next and `E` empties it; the stage shows `up next` and the queued
-  titles under the transport, as many as fit, then `+N`. `u` opens the queue: the song playing, every song in
-  up next (`j`/`k` pick one, `x` removes it with `dequeue`, `E` clears them), and the next 8 songs of the list
-  the music plays from, wrapping as the server does, or "shuffling from" it when shuffle is on.
+- `enter` plays the selected song now (`play`); `P` plays the whole list as shown, the view or playlist
+  narrowed by the filter, as the queue (`play_list`); `e` adds the selected song to the end (`enqueue`) and
+  `E` clears what's coming. The stage shows `up next` and the coming titles under the transport, as many
+  as fit, then `+N`. `u` opens the queue: the song playing and every song to come (`j`/`k` pick one, `J`/`K`
+  move it with `move`, `x` removes it with `dequeue`, `E` clears them), noting when it's shuffled and that the
+  music stops after the last.
 
 ### Command line
 
@@ -174,7 +175,7 @@ adds shows up in an open TUI.
 | `encore status [--json]` | `▶ Artist - Title  1:12 / 3:32`, or the state JSON. Never starts the server: with none, it prints `stopped` and exits 0, which suits a status bar polling it. |
 | `encore volume <+n\|-n\|n>` | Percent. |
 | `encore seek <+s\|-s\|m:ss\|s>` | Signed moves by seconds; unsigned is a place in the song. |
-| `encore enqueue <n\|id\|text>` | Adds the song to up next. |
+| `encore enqueue <n\|id\|text>` | Adds the song to the end of the queue. |
 | `encore server stop`, `encore server status` | Stop it; or print its PID, version, start time, socket and log path. Both print `No server running.` when none answers. |
 
 `add`, `delete`, `rename`, `import` and the playlist edits send `reload` to a running server once they
@@ -189,12 +190,13 @@ server to play first and then attaching.
 
 ## Testing
 
-- `app/internal/server/queue_test.go`: next and previous with wrap, shuffle never repeats, history for
-  `previous`, up next playing first and the queue resuming after it, `replace` keeping or moving past
-  the current song and dropping deleted songs from up next.
+- `app/internal/server/queue_test.go`: playing now keeps what was coming; the queue ends instead of
+  wrapping; adding appends and a stopped queue starts at its first song; previous stays on the first;
+  replacing; removing, moving and clearing only coming songs; shuffle mixes only what's coming; dropping
+  deleted songs keeps the place or moves past a deleted current one.
 - `app/internal/server/server_test.go`: every command against a fake player and a temp library; songs
-  following each other; skipping and the failure limit; reload after delete, rename and playlist
-  changes; two connections over a real socket; stale and running sockets; quit; idle exit and a paused
+  following each other and the last stopping the music; skipping and the failure limit; reload after
+  delete and rename, and a queue outliving its playlist; the queue surviving a restart; two connections over a real socket; stale and running sockets; quit; idle exit and a paused
   server staying up.
 - `app/internal/client`: against a scripted fake server on a socket, with `Start` swapped so no test forks a
   process: hello once per connection, starting and waiting, refused requests, a timeout and the redial

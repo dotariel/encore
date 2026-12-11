@@ -116,7 +116,7 @@ func New(lib *library.Library, p Player, version string) *Server {
 		noCover:      map[string]bool{},
 		lib:          lib,
 		player:       p,
-		queue:        newQueue(),
+		queue:        loadQueue(lib),
 		version:      version,
 		started:      time.Now(),
 		conns:        map[net.Conn]bool{},
@@ -238,6 +238,11 @@ func (s *Server) Do(req protocol.Request) protocol.Reply {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	reply, err := s.do(req)
+	switch req.Cmd {
+	case protocol.GetState, protocol.Frame, protocol.Hello:
+	default:
+		s.saveQueueLocked()
+	}
 	if err != nil {
 		return protocol.Reply{Error: err.Error()}
 	}
@@ -271,21 +276,22 @@ func (s *Server) do(req protocol.Request) (protocol.Reply, error) {
 			reply.Samples = protocol.EncodeSamples(s.player.Samples(min(max(req.Samples, 0), protocol.MaxSamples)))
 		}
 	case protocol.Play:
+		if _, err := s.lib.Get(req.ID); err != nil {
+			return reply, err
+		}
+		s.queue.playNow(req.ID)
+		return reply, s.startLocked(req.ID)
+	case protocol.PlayList:
 		ids, err := s.ids(req.Source, req.Filter)
 		if err != nil {
 			return reply, err
 		}
-		if err := s.queue.set(req.Source, req.Filter, ids, req.ID); err != nil {
-			return reply, err
+		if len(ids) == 0 {
+			return reply, fmt.Errorf("%s has no songs", sourceName(req.Source))
 		}
-		return reply, s.startLocked(req.ID)
-	case protocol.PlayList:
-		ids, err := s.ids(req.Source, "")
-		if err != nil {
-			return reply, err
-		}
-		if err := s.queue.start(req.Source, ids); err != nil {
-			return reply, err
+		s.queue.replace(ids)
+		if req.ID != "" && !s.queue.startAt(req.ID) {
+			return reply, fmt.Errorf("%s is not in %s", req.ID, sourceName(req.Source))
 		}
 		return reply, s.startLocked(s.queue.current())
 	case protocol.Pause:
@@ -304,6 +310,8 @@ func (s *Server) do(req protocol.Request) (protocol.Reply, error) {
 		if id := s.queue.next(); id != "" {
 			return reply, s.startLocked(id)
 		}
+		s.endListenLocked(s.player.Position())
+		s.player.Stop()
 	case protocol.Previous:
 		if id := s.queue.previous(); id != "" {
 			return reply, s.startLocked(id)
@@ -339,10 +347,11 @@ func (s *Server) do(req protocol.Request) (protocol.Reply, error) {
 			s.Logf("saving volume: %v", err)
 		}
 	case protocol.Shuffle:
-		s.queue.shuffle = !s.queue.shuffle
+		on := !s.queue.shuffle
 		if req.On != nil {
-			s.queue.shuffle = *req.On
+			on = *req.On
 		}
+		s.queue.setShuffle(on)
 	case protocol.Stop:
 		s.endListenLocked(s.player.Position())
 		s.player.Stop()
@@ -350,13 +359,15 @@ func (s *Server) do(req protocol.Request) (protocol.Reply, error) {
 		if _, err := s.lib.Get(req.ID); err != nil {
 			return reply, err
 		}
-		s.queue.enqueue(req.ID)
+		s.queue.add(req.ID)
 	case protocol.Dequeue:
-		s.queue.dequeue(req.ID)
-	case protocol.Reload:
-		if req.Source != "" {
-			s.queue.source = req.Source
+		s.queue.remove(req.ID)
+	case protocol.Move:
+		if req.By == nil {
+			return reply, errors.New("move needs by")
 		}
+		s.queue.move(req.ID, int(*req.By))
+	case protocol.Reload:
 		s.reloadLocked()
 	default:
 		return reply, fmt.Errorf("unknown command %q", req.Cmd)
@@ -397,17 +408,10 @@ func (s *Server) resumeLocked() error {
 	case s.player.State() == player.Paused:
 		s.player.TogglePause()
 	case s.player.State() == player.Playing:
-	case s.queue.current() != "":
+	case s.queue.startable() != "":
 		return s.startLocked(s.queue.current())
 	default:
-		ids, err := s.ids("", "")
-		if err != nil {
-			return err
-		}
-		if err := s.queue.start("", ids); err != nil {
-			return err
-		}
-		return s.startLocked(s.queue.current())
+		return errors.New("the queue is empty: play a song, or add one with e")
 	}
 	return nil
 }
@@ -423,10 +427,12 @@ func (s *Server) startLocked(id string) error {
 		s.failures++
 		s.Logf("skipping %s: %v", id, err)
 		s.err = err.Error()
-		if s.failures >= failLimit || len(s.queue.ids) < 2 {
+		if s.failures >= failLimit {
 			return s.giveUpLocked()
 		}
-		id = s.queue.next()
+		if id = s.queue.next(); id == "" {
+			return s.giveUpLocked()
+		}
 	}
 }
 
@@ -493,34 +499,30 @@ func (s *Server) followPlayer() {
 		} else {
 			s.failures = 0
 		}
-		if s.failures >= failLimit {
+		switch id := s.queue.next(); {
+		case s.failures >= failLimit:
 			s.giveUpLocked()
-		} else if id := s.queue.next(); id != "" {
+		case id != "":
 			if err := s.startLocked(id); err != nil {
 				s.Logf("%v", err)
 			}
+		default:
+			s.player.Stop()
 		}
+		s.saveQueueLocked()
 		s.mu.Unlock()
 	}
 }
 
-// reloadLocked re-reads the queue's songs: a deleted current song gives way to the next,
-// and a deleted playlist leaves the queue in All songs.
+// reloadLocked takes deleted songs out of the queue: a deleted current song gives way to
+// the next.
 func (s *Server) reloadLocked() {
 	s.reloads++
-	ids, err := s.ids(s.queue.source, s.queue.filter)
-	if errors.Is(err, library.ErrPlaylistNotFound) && s.queue.source != "" {
-		s.queue.source = ""
-		ids, err = s.ids("", s.queue.filter)
-	}
-	if err != nil {
-		s.Logf("reload: %v", err)
-	}
 	if !s.lib.Has(s.song.ID) {
 		// The song playing was deleted: nothing about it is left to record.
 		s.listening = false
 	}
-	if !s.queue.replace(ids, s.lib.Has) {
+	if !s.queue.keep(s.lib.Has) {
 		if t, err := s.lib.Get(s.queue.current()); err == nil {
 			s.song = t
 		}
@@ -772,14 +774,11 @@ func (s *Server) stateLocked() protocol.State {
 		Volume:  s.volumeLocked(),
 		Muted:   s.muted,
 		Shuffle: s.queue.shuffle,
-		Queue: protocol.Queue{
-			Source: s.queue.source, Filter: s.queue.filter,
-			Index: s.queue.index, Length: len(s.queue.ids),
-		},
+		Queue:   protocol.Queue{Index: s.queue.index, Length: len(s.queue.ids)},
 		Library: s.reloads,
 		Error:   s.err,
 	}
-	for _, id := range s.queue.upNext {
+	for _, id := range s.queue.coming()[:min(len(s.queue.coming()), protocol.UpNextShown)] {
 		if t, err := s.lib.Get(id); err == nil {
 			st.Queue.UpNext = append(st.Queue.UpNext, protocol.Song{ID: t.ID, Artist: t.Artist, Title: t.Title, Duration: t.Duration})
 		}
@@ -789,4 +788,21 @@ func (s *Server) stateLocked() protocol.State {
 		st.Song = &protocol.Song{ID: s.song.ID, Artist: s.song.Artist, Title: s.song.Title, Duration: s.song.Duration}
 	}
 	return st
+}
+
+func sourceName(source string) string {
+	if v, ok := library.ParseView(source); ok {
+		return v.Name()
+	}
+	if source == "" {
+		return "All songs"
+	}
+	return source
+}
+
+// saveQueueLocked keeps the queue in the library, so a restarted server has it.
+func (s *Server) saveQueueLocked() {
+	if err := s.lib.SaveQueue(library.SavedQueue{IDs: s.queue.ids, Index: s.queue.index}); err != nil {
+		s.Logf("saving the queue: %v", err)
+	}
 }

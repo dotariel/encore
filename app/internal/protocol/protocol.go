@@ -33,8 +33,10 @@ const (
 	Enqueue  = "enqueue"
 	// Mute silences the music without losing the volume: On sets it, none toggles it.
 	Mute = "mute"
-	// Dequeue removes a song from up next, or every song when ID is empty.
+	// Dequeue removes a coming song from the queue, or every coming song when ID is empty.
 	Dequeue = "dequeue"
+	// Move shifts a coming song By places in the queue.
+	Move = "move"
 )
 
 const (
@@ -96,14 +98,17 @@ type Song struct {
 
 // Queue says where the playing song came from: a playlist, or All songs when Source is
 // empty, narrowed by Filter.
+// Queue is where the music is in the songs asked for: Index is the current song's place
+// (-1 before the first, Length once the last ended), UpNext the songs after it, at most
+// UpNextShown of them.
 type Queue struct {
-	Source string `json:"source,omitempty"`
-	Filter string `json:"filter,omitempty"`
 	Index  int    `json:"index"`
 	Length int    `json:"length"`
-	// UpNext plays before the queue goes on, first song first.
 	UpNext []Song `json:"up_next,omitempty"`
 }
+
+// UpNextShown caps the songs a state lists after the current one.
+const UpNextShown = 200
 
 func Float(v float64) *float64 { return &v }
 

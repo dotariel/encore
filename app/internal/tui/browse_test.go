@@ -9,7 +9,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-func TestTabBrowsesByArtistAndPlaysWithinIt(t *testing.T) {
+func TestTabBrowsesByArtistAndPQueuesItsSongs(t *testing.T) {
 	m, _, _ := beforeEach(t)
 
 	pressTab(m)
@@ -21,8 +21,8 @@ func TestTabBrowsesByArtistAndPlaysWithinIt(t *testing.T) {
 	artists := ansi.Strip(m.View())
 	press(m, "j", "enter")
 	shown, heading := visibleIDs(m), m.sourceName()
-	press(m, "enter")
-	source := m.state.Queue.Source
+	press(m, "P")
+	queued := m.state.Queue
 	pressTab(m)
 	reopened := m.browseRows()[m.picker.cursor]
 	press(m, "esc")
@@ -36,8 +36,8 @@ func TestTabBrowsesByArtistAndPlaysWithinIt(t *testing.T) {
 	if !strings.Contains(artists, "Abba") || strings.Index(artists, "Blondie") > strings.Index(artists, "Cher") {
 		t.Errorf("artists A to Z:\n%s", artists)
 	}
-	if shown != "b" || heading != "Artist · Blondie" || source != "@artist:Blondie" {
-		t.Errorf("shown %s heading %q queue source %q", shown, heading, source)
+	if shown != "b" || heading != "Artist · Blondie" || queued.Length != 1 || m.playingID() != "b" {
+		t.Errorf("shown %s heading %q queue %+v playing %q", shown, heading, queued, m.playingID())
 	}
 	if reopened.view == nil || reopened.view.Value != "Blondie" || back.kind != library.Artist {
 		t.Errorf("tab reopens on %+v, esc goes back to %+v", reopened, back)

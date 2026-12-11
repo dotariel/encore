@@ -232,11 +232,7 @@ func (m *Model) playlistPromptKey(msg tea.KeyMsg) tea.Cmd {
 		}
 		m.loadPlaylists()
 		m.status = "Renamed to " + renamed.Name
-		if !m.serverGone && m.state.Queue.Source == m.picker.target.Name {
-			m.request(protocol.Request{Cmd: protocol.Reload, Source: renamed.Name}, false)
-		} else {
-			m.changed()
-		}
+		m.changed()
 		return nil
 	}
 	p, err := m.lib.CreatePlaylist(name)

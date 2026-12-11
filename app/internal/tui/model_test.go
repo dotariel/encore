@@ -242,17 +242,17 @@ func TestPlaybackKeysReachThePlayer(t *testing.T) {
 	}
 }
 
-func TestNextAndPreviousWrapAroundTheList(t *testing.T) {
+func TestNextAndPreviousMoveThroughTheQueue(t *testing.T) {
 	m, p, _ := beforeEach(t)
-	press(m, "G", "enter")
+	press(m, "P")
 
 	press(m, "n", "p", "p")
 
-	if strings.Join(p.played, ",") != "c.m4a,a.m4a,c.m4a,b.m4a" {
-		t.Errorf("played %v", p.played)
+	if strings.Join(p.played, ",") != "a.m4a,b.m4a,a.m4a,a.m4a" {
+		t.Errorf("played %v, want a, b, back to a, and a again at the start", p.played)
 	}
-	if m.selected().ID != "b" {
-		t.Errorf("cursor on %s, want b", m.selected().ID)
+	if m.selected().ID != "a" {
+		t.Errorf("cursor on %s, want a", m.selected().ID)
 	}
 }
 
@@ -341,7 +341,7 @@ func TestFailedAddShowsTheReason(t *testing.T) {
 
 func TestDeletingThePlayingSongMovesTheServerToTheNext(t *testing.T) {
 	m, p, _ := beforeEach(t)
-	press(m, "enter", "d")
+	press(m, "P", "d")
 
 	if !strings.Contains(m.View(), "Delete Abba - Waterloo from the library? y/n") {
 		t.Fatalf("no confirmation:\n%s", m.View())
@@ -417,7 +417,7 @@ func TestPlayErrorShowsInTheStatusLine(t *testing.T) {
 	m, p, _ := beforeEach(t)
 	p.PlayFunc = func(string, float64) error { return errors.New("ffmpeg missing") }
 
-	press(m, "enter")
+	press(m, "P")
 
 	if m.playingID() != "" || !strings.Contains(m.status, "stopped after 3 songs failed") || !strings.Contains(m.status, "ffmpeg missing") {
 		t.Errorf("playing %q, status %q", m.playingID(), m.status)
@@ -451,18 +451,15 @@ func TestQLeavesTheMusicPlayingAndCapitalQStopsTheServer(t *testing.T) {
 	}
 }
 
-func TestReopeningShowsThePlayingQueueWithTheCursorOnTheSong(t *testing.T) {
+func TestReopeningPutsTheCursorOnThePlayingSong(t *testing.T) {
 	m, p, f := beforeEach(t)
-	mix, _ := m.lib.CreatePlaylist("Mix")
-	mix, _, _ = m.lib.AddToPlaylist(mix, "c")
-	m.lib.AddToPlaylist(mix, "b")
 	srv := m.server
-	srv.Do(protocol.Request{Cmd: protocol.Play, ID: "b", Source: "Mix"}, true)
+	srv.Do(protocol.Request{Cmd: protocol.Play, ID: "b"}, true)
 
 	again := New(m.lib, m.leaf, srv, f, &fakeLyrics{})
 
-	if again.playlist == nil || again.playlist.Name != "Mix" || again.selected().ID != "b" || len(p.played) != 1 {
-		t.Errorf("playlist %v selected %s played %v", again.playlist, again.selected().ID, p.played)
+	if again.selected().ID != "b" || len(p.played) != 1 {
+		t.Errorf("selected %s played %v", again.selected().ID, p.played)
 	}
 }
 
@@ -686,19 +683,20 @@ func TestAFailedLyricsLookupIsNotCached(t *testing.T) {
 	}
 }
 
-func TestEQueuesTheSelectedSongToPlayNextAndShowsIt(t *testing.T) {
+func TestEAddsTheSelectedSongToTheQueueAndShowsIt(t *testing.T) {
 	m, p, _ := beforeEach(t)
 	press(m, "enter", "G", "e")
 	queued := ansi.Strip(m.View())
 	status := m.status
 
 	press(m, "n")
+	end := m.state.State
 
-	if !strings.Contains(queued, "up next  Believe") || status != "Up next: Cher - Believe (1 queued)" {
+	if !strings.Contains(queued, "up next  Believe") || status != "Added Cher - Believe to the queue (1 to come)" {
 		t.Errorf("status %q view:\n%s", status, queued)
 	}
-	if strings.Join(p.played, ",") != "a.m4a,c.m4a" {
-		t.Errorf("played %v, want the queued song next", p.played)
+	if strings.Join(p.played, ",") != "a.m4a,c.m4a" || end != protocol.Playing {
+		t.Errorf("played %v state %s, want the queued song next", p.played, end)
 	}
 }
 

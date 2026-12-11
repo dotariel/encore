@@ -149,33 +149,35 @@ func do(t *testing.T, s *Server, req protocol.Request) protocol.State {
 	return *reply.State
 }
 
-func TestPlayBuildsTheQueueFromTheSourceAndFilter(t *testing.T) {
+func TestPlayPlaysTheSongNowAndKeepsWhatWasComing(t *testing.T) {
 	s, p, _ := beforeEach(t)
+	do(t, s, protocol.Request{Cmd: protocol.PlayList})
 
-	st := do(t, s, protocol.Request{Cmd: protocol.Play, ID: "b", Filter: "o"})
-	do(t, s, protocol.Request{Cmd: protocol.Next})
+	st := do(t, s, protocol.Request{Cmd: protocol.Play, ID: "c"})
 	do(t, s, protocol.Request{Cmd: protocol.Next})
 
-	if st.State != protocol.Playing || st.Song.Title != "Call Me" || st.Queue.Length != 2 || st.Queue.Index != 1 {
-		t.Errorf("state %+v song %+v", st, st.Song)
+	if st.Song.ID != "c" || st.Queue.Length != 5 || st.Queue.Index != 1 || len(st.Queue.UpNext) != 3 {
+		t.Errorf("song %v queue %+v", st.Song, st.Queue)
 	}
-	if p.playedIDs() != "b,a,b" {
-		t.Errorf("played %s, want b,a,b: the filter keeps Blondie and Abba", p.playedIDs())
+	if p.playedIDs() != "a,c,b" {
+		t.Errorf("played %s, want a, then c, then b where the queue was", p.playedIDs())
 	}
 }
 
-func TestPlayListPlaysAPlaylistInItsOwnOrder(t *testing.T) {
+func TestPlayListReplacesTheQueueAndStopsAfterItsLastSong(t *testing.T) {
 	s, p, _ := beforeEach(t)
+	do(t, s, protocol.Request{Cmd: protocol.Play, ID: "d"})
 
 	st := do(t, s, protocol.Request{Cmd: protocol.PlayList, Source: "Mix"})
 	do(t, s, protocol.Request{Cmd: protocol.Next})
+	end := do(t, s, protocol.Request{Cmd: protocol.Next})
 
-	if p.playedIDs() != "c,a" || st.Queue.Source != "Mix" {
-		t.Errorf("played %s source %q", p.playedIDs(), st.Queue.Source)
+	if p.playedIDs() != "d,c,a" || st.Queue.Length != 2 || end.State != protocol.Stopped {
+		t.Errorf("played %s queue %+v, then %s", p.playedIDs(), st.Queue, end.State)
 	}
 }
 
-func TestPlayingAViewKeepsPlayWithinIt(t *testing.T) {
+func TestPlayingAViewQueuesItsSongs(t *testing.T) {
 	s, p, lib := beforeEach(t)
 	for _, id := range []string{"a", "c"} {
 		lib.UpdateTrack(id, func(t *library.Track) error { t.Liked = protocol.Bool(true); return nil })
@@ -184,8 +186,8 @@ func TestPlayingAViewKeepsPlayWithinIt(t *testing.T) {
 	st := do(t, s, protocol.Request{Cmd: protocol.PlayList, Source: "@liked"})
 	do(t, s, protocol.Request{Cmd: protocol.Next})
 
-	if p.playedIDs() != "a,c" || st.Queue.Source != "@liked" || st.Queue.Length != 2 {
-		t.Errorf("played %s source %q queue %+v", p.playedIDs(), st.Queue.Source, st.Queue)
+	if p.playedIDs() != "a,c" || st.Queue.Length != 2 {
+		t.Errorf("played %s queue %+v", p.playedIDs(), st.Queue)
 	}
 }
 
@@ -196,7 +198,7 @@ func TestRequestsTheServerCannotHonorAreErrors(t *testing.T) {
 		want string
 	}{
 		{protocol.Request{Cmd: "dance"}, `unknown command "dance"`},
-		{protocol.Request{Cmd: protocol.Play, ID: "d", Source: "Mix"}, "d is not in Mix"},
+		{protocol.Request{Cmd: protocol.Resume}, "the queue is empty"},
 		{protocol.Request{Cmd: protocol.PlayList, Source: "Nope"}, "no playlist"},
 		{protocol.Request{Cmd: protocol.Seek}, "seek needs to or by"},
 		{protocol.Request{Cmd: protocol.Hello, Library: "/elsewhere"}, "the server plays from"},
@@ -244,25 +246,34 @@ func TestSeekAndVolumeAndTheVolumeIsSaved(t *testing.T) {
 	}
 }
 
-func TestASongEndingPlaysTheNextOne(t *testing.T) {
+func TestASongEndingPlaysTheNextOneAndTheLastStopsTheMusic(t *testing.T) {
 	s, p, _ := beforeEach(t)
 	ln, _ := Listen(sockPath(t))
 	go s.Serve(ln)
 	do(t, s, protocol.Request{Cmd: protocol.Play, ID: "c"})
-	s.mu.Lock()
-	s.startedAt = time.Now().Add(-time.Minute)
-	s.mu.Unlock()
+	do(t, s, protocol.Request{Cmd: protocol.Enqueue, ID: "d"})
+	ended := func() {
+		s.mu.Lock()
+		s.startedAt = time.Now().Add(-time.Minute)
+		s.mu.Unlock()
+		p.done <- struct{}{}
+	}
 
-	p.done <- struct{}{}
-
+	ended()
 	waitFor(t, func() bool { return p.playedIDs() == "c,d" })
+	ended()
+
+	waitFor(t, func() bool { return p.State() == player.Stopped })
+	if p.playedIDs() != "c,d" {
+		t.Errorf("played %s, want c then d and nothing after", p.playedIDs())
+	}
 }
 
 func TestSongsThatEndAtOnceAreSkippedThenPlaybackStops(t *testing.T) {
 	s, p, _ := beforeEach(t)
 	ln, _ := Listen(sockPath(t))
 	go s.Serve(ln)
-	do(t, s, protocol.Request{Cmd: protocol.Play, ID: "a"})
+	do(t, s, protocol.Request{Cmd: protocol.PlayList})
 
 	for range failLimit {
 		p.done <- struct{}{}
@@ -285,7 +296,7 @@ func TestPlayErrorsSkipToTheNextSong(t *testing.T) {
 		return nil
 	}
 
-	st := do(t, s, protocol.Request{Cmd: protocol.Play, ID: "a"})
+	st := do(t, s, protocol.Request{Cmd: protocol.PlayList})
 
 	if st.Song.ID != "b" || !strings.Contains(st.Error, "ffmpeg missing") {
 		t.Errorf("song %v error %q, want b and the skip reason", st.Song, st.Error)
@@ -294,7 +305,8 @@ func TestPlayErrorsSkipToTheNextSong(t *testing.T) {
 
 func TestReloadMovesPastADeletedSongAndCountsReloads(t *testing.T) {
 	s, p, lib := beforeEach(t)
-	do(t, s, protocol.Request{Cmd: protocol.Play, ID: "b"})
+	do(t, s, protocol.Request{Cmd: protocol.PlayList})
+	do(t, s, protocol.Request{Cmd: protocol.Next})
 	b, _ := lib.Get("b")
 	if err := lib.Delete(b); err != nil {
 		t.Fatal(err)
@@ -302,7 +314,7 @@ func TestReloadMovesPastADeletedSongAndCountsReloads(t *testing.T) {
 
 	st := do(t, s, protocol.Request{Cmd: protocol.Reload})
 
-	if st.Song.ID != "c" || p.playedIDs() != "b,c" || st.Library != 1 || st.Queue.Length != 3 {
+	if st.Song.ID != "c" || p.playedIDs() != "a,b,c" || st.Library != 1 || st.Queue.Length != 3 {
 		t.Errorf("song %v played %s library %d length %d", st.Song, p.playedIDs(), st.Library, st.Queue.Length)
 	}
 }
@@ -475,31 +487,31 @@ func sockPath(t *testing.T) string {
 	return filepath.Join(dir, "s.sock")
 }
 
-func TestReloadFollowsARenamedPlaylistAndLeavesADeletedOne(t *testing.T) {
+func TestAPlayingQueueOutlivesItsPlaylist(t *testing.T) {
 	s, _, lib := beforeEach(t)
 	do(t, s, protocol.Request{Cmd: protocol.PlayList, Source: "Mix"})
 	mix, _ := lib.Playlist("Mix")
-	party, _ := lib.RenamePlaylist(mix, "Party")
+	lib.DeletePlaylist(mix)
 
-	renamed := do(t, s, protocol.Request{Cmd: protocol.Reload, Source: "Party"})
-	lib.DeletePlaylist(party)
-	deleted := do(t, s, protocol.Request{Cmd: protocol.Reload})
+	st := do(t, s, protocol.Request{Cmd: protocol.Reload})
 
-	if renamed.Queue.Source != "Party" || renamed.Queue.Length != 2 {
-		t.Errorf("after rename: %+v", renamed.Queue)
-	}
-	if deleted.Queue.Source != "" || deleted.Queue.Length != 4 || deleted.Song.ID != "c" {
-		t.Errorf("after delete: %+v song %v, want All songs still on c", deleted.Queue, deleted.Song)
+	if st.Queue.Length != 2 || st.Song.ID != "c" || st.State != protocol.Playing {
+		t.Errorf("queue %+v song %v state %s", st.Queue, st.Song, st.State)
 	}
 }
 
-func TestResumeWithNoQueuePlaysAllSongsFromTheTop(t *testing.T) {
-	s, p, _ := beforeEach(t)
+func TestTheQueueSurvivesARestart(t *testing.T) {
+	s, _, lib := beforeEach(t)
+	do(t, s, protocol.Request{Cmd: protocol.PlayList, Source: "Mix"})
+	do(t, s, protocol.Request{Cmd: protocol.Next})
 
-	st := do(t, s, protocol.Request{Cmd: protocol.Toggle})
+	again := New(lib, &fakePlayer{volume: 1, done: make(chan struct{}, 1)}, "test")
+	again.Logf = func(string, ...any) {}
+	before := do(t, again, protocol.Request{Cmd: protocol.GetState})
+	st := do(t, again, protocol.Request{Cmd: protocol.Toggle})
 
-	if st.State != protocol.Playing || p.playedIDs() != "a" || st.Queue.Length != 4 {
-		t.Errorf("state %s played %s queue %+v", st.State, p.playedIDs(), st.Queue)
+	if before.Queue.Length != 2 || before.Queue.Index != 1 || st.Song.ID != "a" {
+		t.Errorf("restarted queue %+v, then played %v", before.Queue, st.Song)
 	}
 }
 
@@ -545,20 +557,25 @@ func TestLevelingOffPlaysAtTheSongsOwnLoudness(t *testing.T) {
 	}
 }
 
-func TestUpNextIsInTheStateAndPlaysBeforeTheQueue(t *testing.T) {
+func TestAddedSongsPlayInOrderAndCanBeMovedOrRemoved(t *testing.T) {
 	s, p, _ := beforeEach(t)
 	do(t, s, protocol.Request{Cmd: protocol.Play, ID: "a"})
 
-	queued := do(t, s, protocol.Request{Cmd: protocol.Enqueue, ID: "d"})
+	do(t, s, protocol.Request{Cmd: protocol.Enqueue, ID: "d"})
+	do(t, s, protocol.Request{Cmd: protocol.Enqueue, ID: "b"})
+	queued := do(t, s, protocol.Request{Cmd: protocol.Enqueue, ID: "c"})
 	bad := s.Do(protocol.Request{Cmd: protocol.Enqueue, ID: "zz"})
+	do(t, s, protocol.Request{Cmd: protocol.Move, ID: "c", By: protocol.Float(-2)})
+	do(t, s, protocol.Request{Cmd: protocol.Dequeue, ID: "b"})
 	do(t, s, protocol.Request{Cmd: protocol.Next})
 	do(t, s, protocol.Request{Cmd: protocol.Next})
+	end := do(t, s, protocol.Request{Cmd: protocol.Next})
 
-	if len(queued.Queue.UpNext) != 1 || queued.Queue.UpNext[0].Title != "Da Funk" || bad.OK {
+	if len(queued.Queue.UpNext) != 3 || queued.Queue.UpNext[0].Title != "Da Funk" || bad.OK {
 		t.Errorf("up next %+v, unknown id ok %v", queued.Queue.UpNext, bad.OK)
 	}
-	if p.playedIDs() != "a,d,b" {
-		t.Errorf("played %s, want a, then d from up next, then b", p.playedIDs())
+	if p.playedIDs() != "a,c,d" || end.State != protocol.Stopped {
+		t.Errorf("played %s then %s, want a, c moved first, d, b removed, then stop", p.playedIDs(), end.State)
 	}
 }
 
@@ -567,7 +584,7 @@ func TestListensAreRecordedWithWhoStartedThem(t *testing.T) {
 	ln, _ := Listen(sockPath(t))
 	go s.Serve(ln)
 
-	do(t, s, protocol.Request{Cmd: protocol.Play, ID: "a", From: library.ByAgent})
+	do(t, s, protocol.Request{Cmd: protocol.PlayList, From: library.ByAgent})
 	p.Seek(5)
 	do(t, s, protocol.Request{Cmd: protocol.Next})
 	s.mu.Lock()

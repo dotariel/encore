@@ -173,15 +173,6 @@ func (m *Model) reattach() {
 	if m.playingID() == "" {
 		return
 	}
-	if v, ok := library.ParseView(m.state.Queue.Source); ok {
-		m.showView(v)
-	} else if src := m.state.Queue.Source; src != "" {
-		if p, err := m.lib.Playlist(src); err == nil {
-			m.show(&p)
-		}
-	}
-	m.filter = m.state.Queue.Filter
-	m.applyFilter()
 	m.selectID(m.playingID())
 }
 
@@ -580,12 +571,14 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 		m.status = map[bool]string{true: "Leveling on, from the next song", false: "Leveling off, from the next song"}[on]
 	case "e":
 		if t := m.selected(); t.ID != "" && m.request(protocol.Request{Cmd: protocol.Enqueue, ID: t.ID}, true) == nil {
-			m.status = fmt.Sprintf("Up next: %s (%d queued)", t.Name(), len(m.state.Queue.UpNext))
+			m.status = fmt.Sprintf("Added %s to the queue (%d to come)", t.Name(), len(m.state.Queue.UpNext))
 		}
 	case "E":
 		if m.request(protocol.Request{Cmd: protocol.Dequeue}, false) == nil {
-			m.status = "Cleared up next"
+			m.status = "Cleared what was coming in the queue"
 		}
+	case "P":
+		m.playShown()
 	case "v":
 		m.stepVisualizer()
 	case ",":
@@ -810,9 +803,19 @@ func (m *Model) importLeaf() tea.Cmd {
 	}
 }
 
-// play asks the server to play t from the list as shown: this view, playlist or All songs,
-// narrowed by the filter, so a song ending plays the next one shown.
+// play plays t now: it goes into the queue after the current song, and what was queued
+// still follows it.
 func (m *Model) play(t library.Track) error {
+	return m.request(protocol.Request{Cmd: protocol.Play, ID: t.ID}, true)
+}
+
+// playShown makes the list as shown, this view, playlist or All songs narrowed by the
+// filter, the whole queue, from its first song.
+func (m *Model) playShown() {
+	if len(m.visible) == 0 {
+		m.status = "Nothing to play here"
+		return
+	}
 	source := ""
 	switch {
 	case m.view != nil:
@@ -820,7 +823,17 @@ func (m *Model) play(t library.Track) error {
 	case m.playlist != nil:
 		source = m.playlist.Name
 	}
-	return m.request(protocol.Request{Cmd: protocol.Play, ID: t.ID, Source: source, Filter: m.filter}, true)
+	if m.request(protocol.Request{Cmd: protocol.PlayList, Source: source, Filter: m.filter}, true) == nil {
+		m.status = fmt.Sprintf("Playing %s: %d songs queued", m.shownName(), len(m.visible))
+	}
+}
+
+// shownName names the list as shown, with its filter.
+func (m *Model) shownName() string {
+	if m.filter != "" {
+		return m.sourceName() + " /" + m.filter
+	}
+	return m.sourceName()
 }
 
 func (m *Model) seek(by float64) {

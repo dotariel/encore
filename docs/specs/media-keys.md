@@ -16,7 +16,7 @@ macOS only so far.
 
   | Key or control | Request |
   |---|---|
-  | Play | `resume` (starts the library from the top when nothing is queued) |
+  | Play | `resume` (plays the queue; with nothing queued the key does nothing) |
   | Pause | `pause` |
   | Play/pause | `toggle` |
   | Next, previous | `next`, `previous` |

@@ -210,10 +210,10 @@ func TestPlayResolvesSongsAndPlaylistsAndStartsTheServer(t *testing.T) {
 	}{
 		{map[string]any{"song": "blondie"}, protocol.Request{Cmd: protocol.Play, ID: "bbbbbbbbbbb"}},
 		{map[string]any{"playlist": "mix"}, protocol.Request{Cmd: protocol.PlayList, Source: "Mix"}},
-		{map[string]any{"song": "3", "playlist": "Mix"}, protocol.Request{Cmd: protocol.Play, ID: "ccccccccccc", Source: "Mix"}},
+		{map[string]any{"song": "3", "playlist": "Mix"}, protocol.Request{Cmd: protocol.PlayList, ID: "ccccccccccc", Source: "Mix"}},
 		{map[string]any{}, protocol.Request{Cmd: protocol.Resume}},
 		{map[string]any{"view": "artist:Abba"}, protocol.Request{Cmd: protocol.PlayList, Source: "@artist:Abba"}},
-		{map[string]any{"song": "blondie", "view": "liked"}, protocol.Request{Cmd: protocol.Play, ID: "bbbbbbbbbbb", Source: "@liked"}},
+		{map[string]any{"song": "blondie", "view": "liked"}, protocol.Request{Cmd: protocol.PlayList, ID: "bbbbbbbbbbb", Source: "@liked"}},
 	}
 
 	for _, tc := range testCases {
@@ -263,18 +263,14 @@ func TestNowPlayingWithNoServerIsStoppedAndStartsNothing(t *testing.T) {
 	}
 }
 
-func TestRenamingThePlayingPlaylistMovesTheQueueWithIt(t *testing.T) {
+func TestRenamingAPlaylistReloadsTheServer(t *testing.T) {
 	s, p, _, lib := beforeEach(t)
 	lib.CreatePlaylist("Mix")
-	p.DoFunc = func(req protocol.Request, _ bool) (protocol.Reply, error) {
-		return protocol.Reply{OK: true, State: &protocol.State{State: protocol.Playing, Queue: protocol.Queue{Source: "Mix"}}}, nil
-	}
 
 	call(t, s, "rename_playlist", map[string]any{"name": "mix", "new_name": "Party"})
 
-	last := p.requests[len(p.requests)-1]
-	if last.Cmd != protocol.Reload || last.Source != "Party" {
-		t.Errorf("last request %+v, want reload with source Party", last)
+	if last := p.requests[len(p.requests)-1]; last.Cmd != protocol.Reload {
+		t.Errorf("last request %+v, want a reload", last)
 	}
 }
 

@@ -55,15 +55,15 @@ func TestTabShowsAPlaylistInItsOwnOrder(t *testing.T) {
 	}
 }
 
-func TestNextStaysInsideThePlaylist(t *testing.T) {
+func TestCapitalPPlaysTheShownPlaylistAsTheQueue(t *testing.T) {
 	m, p := beforeEachWithPlaylist(t)
 	pressTab(m)
-	press(m, "G", "enter", "enter")
+	press(m, "G", "enter", "P")
 
 	press(m, "n", "n")
 
-	if strings.Join(p.played, ",") != "c.m4a,a.m4a,c.m4a" {
-		t.Errorf("played %v, want c a c", p.played)
+	if strings.Join(p.played, ",") != "c.m4a,a.m4a" || m.state.State != "stopped" {
+		t.Errorf("played %v state %s, want c, a, then nothing", p.played, m.state.State)
 	}
 }
 

@@ -208,9 +208,9 @@ type (
 		NewName string `json:"new_name"`
 	}
 	playIn struct {
-		Song     string `json:"song,omitempty" jsonschema:"the song to play; with no song and no playlist, play resumes"`
-		Playlist string `json:"playlist,omitempty" jsonschema:"the playlist to play from its first song, or the one the song plays in"`
-		View     string `json:"view,omitempty" jsonschema:"instead of a playlist, a view of the library to play from its first song, or the one the song plays in, so play continues within it: liked, recent (added in the last 30 days), top (most played), artist:<name>, genre:<name>, tag:<name> or decade:<1980>"`
+		Song     string `json:"song,omitempty" jsonschema:"the song to play now; with a playlist or view, the song in it to start from"`
+		Playlist string `json:"playlist,omitempty" jsonschema:"a playlist whose songs become the whole queue"`
+		View     string `json:"view,omitempty" jsonschema:"instead of a playlist, a view of the library whose songs become the whole queue: liked, recent (added in the last 30 days), top (most played), artist:<name>, genre:<name>, tag:<name> or decade:<1980>"`
 	}
 	seekIn struct {
 		To string   `json:"to,omitempty" jsonschema:"a place in the song: seconds (90) or minutes and seconds (1:30)"`
@@ -234,7 +234,9 @@ what they mean or reaching for another music app.
 - Pick from the library first: list_songs, show_playlist. Use add_song only when they ask for something it lacks.
 - Keep changes small and say what you changed in one line: "Skipped to Da Funk", "Volume down to 30%".
 - "I'm on a call" or "quiet for a minute": mute, then unmute when they're back; the volume is kept.
-- To play something after the current song, use enqueue rather than play.
+- The queue holds only what is asked for, and the music stops when it runs out. play plays a song now (what was
+  queued still follows it); enqueue adds a song to the end; play with a playlist or view replaces the queue with
+  its songs. To set a mood, play a view or playlist, or pick songs with list_songs and enqueue them.
 - The music keeps playing after your session ends. Use stop or pause only when asked.
 - Songs are named by list number, ID or text. A name matching several songs comes back as an error listing
   them: pick one or ask, never guess.
@@ -290,14 +292,14 @@ func NewServer(lib, leaf *library.Library, f Fetcher, p Player, look lyrics.Look
 	sdk.AddTool(s, &sdk.Tool{Name: "import_from_leaf", Description: "Copy the songs leaf play saved into this library."}, t.importFromLeaf)
 
 	sdk.AddTool(s, &sdk.Tool{Name: "now_playing", Description: "What is playing: the song and everything known about it, position, volume, shuffle, the queue it plays from and the songs up next.", Annotations: read}, t.nowPlaying)
-	sdk.AddTool(s, &sdk.Tool{Name: "play", Description: "Play a song (in All songs, or in the playlist or view given), or a playlist or view from its first song. With none, resume. A view keeps play within liked songs, recent additions, the most played, or one artist, genre, tag or decade."}, t.play)
+	sdk.AddTool(s, &sdk.Tool{Name: "play", Description: "Play a song now: it goes into the queue after the current one, and what was queued still follows. Or replace the queue with a playlist or view (liked, recent, top, one artist, genre, tag or decade) and play it from its first song, or from the song given. With none, resume the queue."}, t.play)
 	sdk.AddTool(s, &sdk.Tool{Name: "pause", Description: "Pause the music."}, t.command(protocol.Pause))
 	sdk.AddTool(s, &sdk.Tool{Name: "resume", Description: "Resume the music, or start the library from the top when nothing was queued."}, t.command(protocol.Resume))
 	sdk.AddTool(s, &sdk.Tool{Name: "next", Description: "Play the next song in the queue."}, t.command(protocol.Next))
 	sdk.AddTool(s, &sdk.Tool{Name: "previous", Description: "Play the previous song in the queue."}, t.command(protocol.Previous))
 	sdk.AddTool(s, &sdk.Tool{Name: "stop", Description: "Stop the music. The queue stays for resume."}, t.command(protocol.Stop))
-	sdk.AddTool(s, &sdk.Tool{Name: "enqueue", Description: "Play a song next, after the one playing and before the queue goes on. Several queue up in order."}, t.enqueue)
-	sdk.AddTool(s, &sdk.Tool{Name: "clear_up_next", Description: "Empty the songs queued to play next."}, t.command(protocol.Dequeue))
+	sdk.AddTool(s, &sdk.Tool{Name: "enqueue", Description: "Add a song to the end of the play queue. The music stops when the queue runs out, so queue enough."}, t.enqueue)
+	sdk.AddTool(s, &sdk.Tool{Name: "clear_up_next", Description: "Take every song still to come out of the play queue; the current one keeps playing."}, t.command(protocol.Dequeue))
 	sdk.AddTool(s, &sdk.Tool{Name: "seek", Description: "Move to a place in the song (to) or by some seconds (by)."}, t.seek)
 	sdk.AddTool(s, &sdk.Tool{Name: "set_volume", Description: "Set the volume in percent."}, t.setVolume)
 	sdk.AddTool(s, &sdk.Tool{Name: "set_shuffle", Description: "Turn shuffle on or off."}, t.setShuffle)
@@ -592,11 +594,7 @@ func (t *tools) renamePlaylist(_ context.Context, _ *sdk.CallToolRequest, in ren
 	if err != nil {
 		return nil, Playlist{}, err
 	}
-	reload := protocol.Request{Cmd: protocol.Reload}
-	if st, err := t.player.Do(protocol.Request{Cmd: protocol.GetState, From: library.ByAgent}, false); err == nil && strings.EqualFold(st.State.Queue.Source, p.Name) {
-		reload.Source = renamed.Name
-	}
-	t.player.Do(reload, false)
+	t.player.Do(protocol.Request{Cmd: protocol.Reload}, false)
 	return nil, t.playlistOrEmpty(renamed), nil
 }
 
@@ -661,7 +659,11 @@ func (t *tools) play(_ context.Context, _ *sdk.CallToolRequest, in playIn) (*sdk
 		if err != nil {
 			return nil, protocol.State{}, err
 		}
-		req = protocol.Request{Cmd: protocol.Play, ID: track.ID, Source: req.Source}
+		if req.Cmd == protocol.PlayList {
+			req.ID = track.ID
+		} else {
+			req = protocol.Request{Cmd: protocol.Play, ID: track.ID}
+		}
 	}
 	return t.send(req)
 }

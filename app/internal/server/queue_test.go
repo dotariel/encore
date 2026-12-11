@@ -1,119 +1,138 @@
 package server
 
 import (
-	"slices"
 	"strings"
 	"testing"
 )
 
-func abcd(t *testing.T) *queue {
+func queueOf(ids ...string) *queue {
 	q := newQueue()
-	if err := q.set("", "", []string{"a", "b", "c", "d"}, "b"); err != nil {
-		t.Fatal(err)
+	q.ids, q.index = ids, 0
+	if len(ids) == 0 {
+		q.index = -1
 	}
 	return q
 }
 
-func TestQueueNextAndPreviousWrapAroundBothEnds(t *testing.T) {
-	q := abcd(t)
-
-	got := []string{q.next(), q.next(), q.next(), q.previous(), q.previous()}
-
-	if strings.Join(got, ",") != "c,d,a,d,c" {
-		t.Errorf("walked %v, want c,d,a,d,c", got)
-	}
+func show(q *queue) string {
+	return strings.Join(q.ids, ",") + " @" + q.current()
 }
 
-func TestQueueRefusesASongItDoesNotHold(t *testing.T) {
-	q := newQueue()
-
-	err := q.set("Party", "", []string{"a"}, "z")
-
-	if err == nil || err.Error() != "z is not in Party" {
-		t.Errorf("err = %v", err)
-	}
-}
-
-func TestShuffleNeverRepeatsAndPreviousRetracesIt(t *testing.T) {
-	q := abcd(t)
-	q.shuffle = true
-	var played []string
-	for range 50 {
-		before := q.current()
-		played = append(played, q.next())
-		if q.current() == before {
-			t.Fatalf("shuffle repeated %s", before)
-		}
-	}
-
-	back := []string{q.previous(), q.previous()}
-
-	if back[0] != played[len(played)-2] || back[1] != played[len(played)-3] {
-		t.Errorf("previous went to %v, want %v then %v", back, played[len(played)-2], played[len(played)-3])
-	}
-}
-
-func TestStartPlaysTheFirstSongOrARandomOneInShuffle(t *testing.T) {
-	q := newQueue()
-	q.start("Mix", []string{"a", "b", "c"})
-	first := q.current()
-	q.shuffle = true
-	q.pick = func(n int) int { return n - 1 }
-	q.start("Mix", []string{"a", "b", "c"})
-
-	if first != "a" || q.current() != "c" {
-		t.Errorf("start = %s, shuffled start = %s", first, q.current())
-	}
-	if err := q.start("Mix", nil); err == nil || err.Error() != "Mix has no songs" {
-		t.Errorf("empty start err = %v", err)
-	}
-}
-
-func TestReplaceKeepsTheCurrentSongOrMovesToTheOneInItsPlace(t *testing.T) {
-	testCases := []struct {
-		ids      []string
-		current  string
-		replaced bool
+func TestPlayNowPutsTheSongAfterTheCurrentOneAndKeepsWhatWasComing(t *testing.T) {
+	cases := []struct {
+		name string
+		q    *queue
+		want string
 	}{
-		{[]string{"a", "b", "c", "d", "e"}, "b", false},
-		{[]string{"a", "c", "d"}, "c", true},
-		{[]string{"a"}, "a", true},
-		{nil, "", true},
+		{"an empty queue", newQueue(), "x @x"},
+		{"while a song plays", queueOf("a", "b", "c"), "a,x,b,c @x"},
+		{"after the last song ended", func() *queue { q := queueOf("a"); q.next(); return q }(), "a,x @x"},
 	}
 
-	for _, tc := range testCases {
-		q := abcd(t)
-		ids := tc.ids
-		replaced := q.replace(ids, func(id string) bool { return slices.Contains(ids, id) })
-		if replaced != tc.replaced || q.current() != tc.current {
-			t.Errorf("replace(%v) = %v, current %q; want %v, %q", tc.ids, replaced, q.current(), tc.replaced, tc.current)
+	for _, c := range cases {
+		c.q.playNow("x")
+		if got := show(c.q); got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
 		}
 	}
 }
 
-func TestUpNextPlaysFirstThenTheQueueGoesOnFromWhereItWas(t *testing.T) {
-	q := abcd(t)
-	q.enqueue("d")
-	q.enqueue("a")
-	q.enqueue("c")
-	q.dequeue("c")
+func TestTheQueueEndsAfterItsLastSongInsteadOfWrapping(t *testing.T) {
+	q := queueOf("a", "b")
 
-	got := []string{q.next(), q.next(), q.next(), q.previous(), q.previous()}
+	second, after := q.next(), q.next()
+	again := q.next()
+	q.add("c")
+	resumed := q.startable()
 
-	if strings.Join(got, ",") != "d,a,c,a,d" {
-		t.Errorf("walked %v, want d,a then c after b, and back through a,d", got)
+	if second != "b" || after != "" || again != "" || resumed != "c" {
+		t.Errorf("next %q, past the end %q %q, after adding %q", second, after, again, resumed)
 	}
 }
 
-func TestReplaceDropsDeletedSongsFromUpNextAndPlaysItNext(t *testing.T) {
-	q := abcd(t)
-	q.enqueue("x")
-	q.enqueue("d")
-	library := []string{"a", "c", "d"}
+func TestAddAppendsAndAStoppedQueueStartsAtItsFirstSong(t *testing.T) {
+	q := newQueue()
 
-	replaced := q.replace(library, func(id string) bool { return slices.Contains(library, id) })
+	q.add("a")
+	q.add("b")
+	first := q.startable()
 
-	if !replaced || q.current() != "d" || len(q.upNext) != 0 {
-		t.Errorf("replaced %v current %q upNext %v", replaced, q.current(), q.upNext)
+	if first != "a" || show(q) != "a,b @a" {
+		t.Errorf("starts at %q, queue %s", first, show(q))
+	}
+}
+
+func TestPreviousStepsBackAndStaysOnTheFirst(t *testing.T) {
+	q := queueOf("a", "b", "c")
+	q.next()
+	q.next()
+
+	back, first, stays := q.previous(), q.previous(), q.previous()
+
+	if back != "b" || first != "a" || stays != "a" {
+		t.Errorf("previous %q %q %q", back, first, stays)
+	}
+}
+
+func TestReplaceMakesAListTheWholeQueue(t *testing.T) {
+	q := queueOf("a", "b")
+
+	q.replace([]string{"x", "y"})
+
+	if show(q) != "x,y @x" {
+		t.Errorf("queue %s", show(q))
+	}
+}
+
+func TestRemoveMoveAndClearOnlyTouchComingSongs(t *testing.T) {
+	q := queueOf("a", "b", "c", "d", "e")
+	q.next()
+
+	q.remove("a")
+	q.remove("c")
+	q.move("e", -1)
+	moved := show(q)
+	q.move("e", -5)
+	clamped := show(q)
+	q.remove("")
+
+	if moved != "a,b,e,d @b" || clamped != "a,b,e,d @b" || show(q) != "a,b @b" {
+		t.Errorf("after remove and move %s, clamped %s, cleared %s", moved, clamped, show(q))
+	}
+}
+
+func TestShuffleMixesOnlyTheComingSongs(t *testing.T) {
+	q := queueOf("a", "b", "c", "d")
+	q.pick = func(n int) int { return 0 }
+
+	q.setShuffle(true)
+
+	if q.ids[0] != "a" || q.current() != "a" || show(q) == "a,b,c,d @a" {
+		t.Errorf("shuffled %s", show(q))
+	}
+}
+
+func TestKeepDropsDeletedSongsAndMovesOnFromADeletedCurrentOne(t *testing.T) {
+	cases := []struct {
+		name, gone string
+		played     int
+		want       string
+		dropped    bool
+	}{
+		{"a played song", "a", 1, "b,c @b", false},
+		{"a coming song", "c", 1, "a,b @b", false},
+		{"the current song", "b", 1, "a,c @c", true},
+		{"the last song while current", "c", 2, "a,b @", true},
+	}
+
+	for _, c := range cases {
+		q := queueOf("a", "b", "c")
+		for range c.played {
+			q.next()
+		}
+		dropped := q.keep(func(id string) bool { return id != c.gone })
+		if show(q) != c.want || dropped != c.dropped {
+			t.Errorf("%s: %s dropped %v, want %s %v", c.name, show(q), dropped, c.want, c.dropped)
+		}
 	}
 }

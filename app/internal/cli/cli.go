@@ -67,7 +67,7 @@ Playback (the music plays in a background server; q in the player leaves it play
   encore volume <30|+10|-10>      percent
   encore mute [on|off]              silence it, keeping the volume; no argument toggles
   encore seek <+15|-15|1:30>
-  encore enqueue <n|id|text>      play a song next, before the queue goes on
+  encore enqueue <n|id|text>      add a song to the end of the play queue
   encore server stop | status
 
 Agents:

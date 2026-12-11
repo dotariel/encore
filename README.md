@@ -17,8 +17,8 @@ claude   ● encore - play (playlist: "Deep Work")
          ● encore - set_volume (percent: 30)
          ...
          All 14 tests pass now.
-         ● encore - enqueue (song: "victory lap")
-         Queued Victory Lap to play next.
+         ● encore - play (song: "victory lap")
+         Playing Victory Lap. Deep Work picks up after it.
 ```
 
 ## Contents
@@ -126,8 +126,7 @@ claude   ● encore - mute (on: false)
 you      Run the full suite, and if it's green put on something to celebrate.
 claude   ● Bash (make test)
          All 412 tests pass.
-         ● encore - enqueue (song: "copperfield")
-         ● encore - next
+         ● encore - play (song: "copperfield")
          Green. Playing Copperfield.
 ```
 
@@ -201,9 +200,8 @@ artist, title and length out, so it's off until you turn it on: `,` in the playe
 
 **Browsing** (`tab`): the left side becomes a browser. **Library** has All songs, Liked, Recently added
 (the last 30 days) and Most played; **Browse** opens every artist, genre, tag or decade, with how many songs
-each holds; then your **Playlists**. Pick one and the list shows just those songs. Play from it and encore
-keeps playing within it, the way it does for a playlist. Agents can play the same views ("play my liked
-songs", "something from the 80s").
+each holds; then your **Playlists**. Pick one and the list shows just those songs, and `P` plays them all.
+Agents can play the same views ("play my liked songs", "something from the 80s").
 
 ![The browser](docs/screenshots/browse.svg)
 
@@ -212,15 +210,16 @@ songs", "something from the 80s").
 
 | Key | Does |
 |---|---|
-| `enter` | Play the selected song |
+| `enter` | Play the selected song now; what was queued still follows |
 | `space` | Pause or resume |
 | `←` `→` / `H` `L` | Seek 5 or 30 seconds |
 | `n` `p` | Next, previous |
 | `+` `-` | Volume (unmutes) |
 | `M` | Mute or unmute, keeping the volume; the visualizer keeps moving in grey while muted |
 | `s` | Shuffle |
-| `e` / `E` | Play the selected song next / clear up next |
-| `u` | The queue: what's playing, what's queued next (`x` removes one), and what follows |
+| `P` | Play the whole list as shown (view, playlist or filter results) as the queue |
+| `e` / `E` | Add the selected song to the end of the queue / clear what's coming |
+| `u` | The queue: what's playing and everything to come (`J`/`K` move, `x` removes) |
 | `A` | Agents: who connected, from which folder, and what they did |
 | `/` | Filter the list as you type, `esc` clears it |
 | `tab` | Browse: All songs, Liked, Recently added, Most played, by artist, genre, tag or decade, and your playlists |
@@ -245,8 +244,10 @@ encore while its server runs (macOS), and show what's playing with the song's co
 the encore mark for songs from files). Turn that off in settings (`,`) if you'd rather
 they stay with Music.
 
-A song that ends plays the next one in the list you played it from, so a playlist keeps its order and
-a filtered list stays filtered. Synced lyrics come from [LRCLIB](https://lrclib.net) and are cached
+**The play queue** holds only what you ask for. `enter` plays a song now (whatever was queued still
+follows it), `e` adds a song to the end, and `P` plays the whole list on screen, a view, a playlist or
+your filter results, as the queue. When the queue runs out, the music stops. `u` shows it, `J`/`K`
+reorder it, and it's still there after a restart. Synced lyrics come from [LRCLIB](https://lrclib.net) and are cached
 with the song. Twelve themes: `encore` (the default) and `encore-light` in the brand colors, plus
 deck-dark, synthwave, tape-amber, catppuccin-mocha, tokyo-night and more. `T` previews them.
 
@@ -277,7 +278,7 @@ encore toggle                 # play/pause
 encore next | prev | stop
 encore volume 30              # or +10, -10; encore mute
 encore seek 1:30              # or +15, -15
-encore enqueue dai dai        # play it next
+encore enqueue dai dai        # add it to the end of the queue
 encore status                 # ▶ Shakira - Dai Dai  1:12 / 3:43
 encore status --json          # never starts the server, safe to poll
 encore list --tag focus --instrumental --bpm 70-110

@@ -79,15 +79,15 @@ tool's structured content and as text. Tools that only read are annotated `readO
 | Tool | Input | Result |
 |---|---|---|
 | `now_playing` | | The server's state: `{state, song, position, volume, shuffle, queue, ...}`, with `queue.up_next`, and `info`: everything the library knows of the song. Does not start a server; with none, `{state: "stopped"}`. |
-| `play` | `song?`, `playlist?` | The state after it starts. A playlist plays from its first song in its own order (server `play_list`); a song plays in All songs, or in `playlist` when both are given (server `play` with that source). Neither argument resumes. |
+| `play` | `song?`, `playlist?`, `view?` | The state after it starts. A song alone plays now, after the current one, with what was queued following (server `play`). A playlist or view replaces the queue and plays from its first song, or from `song` when given (server `play_list`). None resumes the queue. |
 | `pause` / `resume` | | The state |
 | `next` / `previous` | | The state |
 | `seek` | `to` (`1:30` or seconds) or `by` (signed seconds) | The state |
 | `set_volume` | `percent` (0 to 100) | The state |
 | `set_shuffle` | `on` | The state |
 | `mute` | `on` | The state. Silences the music and keeps the volume; `on: false` brings it back. |
-| `enqueue` | `song` | The state. Adds the song to up next. |
-| `clear_up_next` | | The state. Empties up next. |
+| `enqueue` | `song` | The state. Adds the song to the end of the queue. |
+| `clear_up_next` | | The state. Takes every coming song out of the queue. |
 | `stop` | | The state. Stops the music; the server stays up. |
 
 `encore mcp` resolves song text to an ID before it calls the server, which only takes IDs and

@@ -20,7 +20,7 @@ The Go module is `app/` (`go.mod` is there; the module is still named `encore`, 
 
 ## Specs
 
-`docs/specs/<topic>.md`, one per subsystem or feature: `server.md` (the playback server, its protocol, its queue and up next, and its clients), `mcp.md` (the MCP tools), `analysis.md` (leveling and the song outline), `lyrics.md` (captions), `import-files.md` (adding songs from disk), `song-metadata.md` (what agents pick by: features, history, tags, filters), `settings.md` (the settings modal and `encore config`), `media-keys.md` (the keyboard's media keys and Now Playing, macOS) and `agent-log.md` (who connected and what they did), `browse.md` (the `tab` browser and views as queue sources). A change to specified behavior updates its spec in the same commit.
+`docs/specs/<topic>.md`, one per subsystem or feature: `server.md` (the playback server, its protocol, its play queue, and its clients), `mcp.md` (the MCP tools), `analysis.md` (leveling and the song outline), `lyrics.md` (captions), `import-files.md` (adding songs from disk), `song-metadata.md` (what agents pick by: features, history, tags, filters), `settings.md` (the settings modal and `encore config`), `media-keys.md` (the keyboard's media keys and Now Playing, macOS) and `agent-log.md` (who connected and what they did), `browse.md` (the `tab` browser and views as queue sources). A change to specified behavior updates its spec in the same commit.
 
 ## Build and test
 
@@ -57,7 +57,7 @@ encore status [--json]            # never starts a server; for a status bar
 encore volume <30|+10|-10>
 encore mute [on|off]
 encore seek <+15|-15|1:30>
-encore enqueue <n|id|text>        # play next, before the queue goes on
+encore enqueue <n|id|text>        # add to the end of the play queue
 encore analyze [--all]            # loudness, outline, tempo, energy, key; the server also does this while stopped
 encore list --tag focus --instrumental --bpm 70-110 --long
 encore tag <n|id|text> +focus -party
@@ -74,11 +74,11 @@ Music plays in a background server that the first client starts (`encore server`
 
 Quote a playlist name with spaces when more arguments follow it.
 
-Player keys: `enter` play, `space` pause, `←/→` 5s, `H/L` 30s, `+/-` volume, `M` mute, `n/p` next/previous, `s` shuffle, `e` play next, `E` clear up next, `u` queue, `A` agents, `N` leveling, `c` captions, `f` like, `F` dislike, `t` tags, `m` song info, `b` song list, `,` settings, `v` visualizer (waveform, spectrum, off), `T` theme picker (`enter` keeps, `esc` cancels), `/` filter, `esc` clear, `a` add, `r` rename, `d` delete, `i` import, `R` reload, `?` keys (`esc` closes), `q` quit (the music plays on), `Q` stop the music and the server.
+Player keys: `enter` play, `space` pause, `←/→` 5s, `H/L` 30s, `+/-` volume, `M` mute, `n/p` next/previous, `s` shuffle, `P` play the list shown, `e` add to queue, `E` clear queue, `u` queue, `A` agents, `N` leveling, `c` captions, `f` like, `F` dislike, `t` tags, `m` song info, `b` song list, `,` settings, `v` visualizer (waveform, spectrum, off), `T` theme picker (`enter` keeps, `esc` cancels), `/` filter, `esc` clear, `a` add, `r` rename, `d` delete, `i` import, `R` reload, `?` keys (`esc` closes), `q` quit (the music plays on), `Q` stop the music and the server.
 
 Browsing and playlists: `tab` opens the browser (All songs, Liked, Recently added, Most played; Artists, Genres, Tags and Decades, each opening a list of groups; then playlists, with `n` new, `r` rename, `d` delete), `o` adds the selected song to a playlist or a new one, and inside a playlist `x` removes a song and `J`/`K` move it.
 
-A song ending plays the next one in the list that was shown when it started (the server keeps that queue), so a playlist plays in its own order. Text that matches more than one song in `delete` or `rename` changes nothing and lists the matches.
+The play queue is explicit: it starts empty, `enter` plays a song now (after the current one, keeping what was coming), `e` adds to the end, `P` plays the whole list as shown as the queue, and the music stops when the queue runs out. The server keeps it in `queue.json`, so it survives restarts. Text that matches more than one song in `delete` or `rename` changes nothing and lists the matches.
 
 ## Directories
 
