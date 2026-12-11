@@ -107,10 +107,10 @@ and converts anything that isn't AAC, and it never touches the originals. Import
 does nothing, because a song's ID comes from the file's contents. In the player, press `a` and drop a
 file or folder on the terminal.
 
-Each new song gets measured once for loudness, so a quiet 1970s master and a loud 2020s single play at
-about the same level (-14 LUFS). The same pass draws the song's outline for the seek bar. Songs that
-came in some other way get measured in the background while nothing is playing, or all at once with
-`encore analyze`.
+Each new song gets measured once. Its loudness levels it, so a quiet 1970s master and a loud 2020s
+single play at about the same level (-14 LUFS); its outline becomes the seek bar; and its tempo, energy,
+brightness, loudness range and key are what agents pick by. Songs that came in some other way get
+measured in the background while nothing is playing, or all at once with `encore analyze`.
 
 ## Playing
 
@@ -141,7 +141,8 @@ Run `encore` to open the player. Press `?` to see every key.
 
 A song that ends plays the next one in the list you played it from, so a playlist plays in its own
 order and a filtered list stays filtered. Lyrics come from [LRCLIB](https://lrclib.net), are cached next
-to the song, and show one line at a time under the visualizer.
+to the song, and show one line at a time under the visualizer. `encore lyrics <song>` prints them
+(`--synced` keeps the timings), and agents read them with `get_lyrics`.
 
 There are ten themes, including deck-dark (the default), deepspan, synthwave, tape-amber,
 catppuccin-mocha and tokyo-night. `T` previews each one as you move through the list.
@@ -191,9 +192,9 @@ In the player, `tab` opens the playlist picker, `o` adds the selected song to on
 |---|---|
 | Library | `~/Music/encore`, or `ENCORE_LIBRARY` |
 | Songs | `<id>.m4a` and `<id>.json` (title, artist, duration, gain, sound, genres, moods, tags, likes) |
-| Per-song extras | `<id>.outline` (seek bar shape), `<id>.lrc` (lyrics) |
+| Per-song extras | `<id>.outline` (seek bar shape), `<id>.lrc` (timed lyrics), `<id>.txt` (lyrics without timings), `<id>.nolyrics` (looked up, none found) |
 | Playlists | `playlists/<name>.json` |
-| Settings | `settings.json` (theme, volume, visualizer, captions, leveling, lookups, idle time) |
+| Settings | `settings.json` (theme, volume, visualizer, captions, leveling, lookups, idle time), readable only by you; change them with `,` or `encore config` |
 | Listening history | `history.jsonl` and `stats.json` |
 | Server socket | `$TMPDIR/encore-<uid>.sock`, or `ENCORE_SOCKET` |
 
