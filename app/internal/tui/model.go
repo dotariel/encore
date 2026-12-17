@@ -26,6 +26,10 @@ const (
 	volumeStep   = 0.1
 	// tickInterval is fast enough for the visualizer to move smoothly.
 	tickInterval = 50 * time.Millisecond
+	// A message fades in, holds, then fades out of the status line.
+	statusFadeIn  = 200 * time.Millisecond
+	statusHold    = 3 * time.Second
+	statusFadeOut = 800 * time.Millisecond
 )
 
 // Server is the playback server, through internal/client. With start set, a request
@@ -126,10 +130,17 @@ type Model struct {
 	captions bool
 	fetching []string
 	status   string
-	levels   []float64
-	peaks    []float64
-	title    string
-	theme    theme
+	// statusShown is the message the fade belongs to, statusAt when it appeared and
+	// statusFade how visible it is, from 0 to 1.
+	statusShown string
+	statusAt    time.Time
+	statusFade  float64
+	// statusStays is the message alert showed; while it is the status, it does not fade.
+	statusStays string
+	levels      []float64
+	peaks       []float64
+	title       string
+	theme       theme
 	// themeBefore is the theme to put back when the picker is cancelled.
 	themeBefore theme
 	themeCursor int
@@ -176,8 +187,12 @@ func (m *Model) reattach() {
 	m.selectID(m.playingID())
 }
 
-// Notify shows msg in the status line.
-func (m *Model) Notify(msg string) { m.status = msg }
+// Notify shows msg in the status line until the next key or message.
+func (m *Model) Notify(msg string) { m.alert(msg) }
+
+// alert shows msg in the status line until the next key or message instead of letting it fade, so an
+// error or a warning isn't missed by someone looking away.
+func (m *Model) alert(msg string) { m.status, m.statusStays = msg, msg }
 
 func (m *Model) PlayFirst(query string) error {
 	t, err := library.One(m.tracks, query)
@@ -210,7 +225,7 @@ func (m *Model) request(req protocol.Request, start bool) error {
 	case errors.Is(err, client.ErrNoServer):
 		m.serverGone, m.state, m.samples = true, protocol.State{State: protocol.Stopped}, nil
 	case err != nil:
-		m.status = err.Error()
+		m.alert(err.Error())
 	default:
 		m.serverGone = false
 	}
@@ -250,7 +265,7 @@ func (m *Model) changed() {
 func (m *Model) reload() {
 	tracks, err := m.lib.Load()
 	if err != nil {
-		m.status = err.Error()
+		m.alert(err.Error())
 	}
 	m.tracks = tracks
 	m.loadPlaylists()
@@ -322,6 +337,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.frame()
 		m.listen()
 		m.watchAgents()
+		m.ageStatus(time.Now())
 		return m, tea.Batch(tick(), m.windowTitle(), m.followSong())
 	case lyricsMsg:
 		m.gotLyrics(msg)
@@ -329,7 +345,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case importedFilesMsg:
 		m.fetching = slices.DeleteFunc(m.fetching, func(f string) bool { return f == msg.folder })
 		if msg.err != nil {
-			m.status = "Couldn't import " + filepath.Base(msg.folder) + ": " + msg.err.Error()
+			m.alert("Couldn't import " + filepath.Base(msg.folder) + ": " + msg.err.Error())
 		} else {
 			m.status = fmt.Sprintf("Imported %d songs from %s, %d already here, %d skipped", msg.added, filepath.Base(msg.folder), msg.kept, msg.skipped)
 		}
@@ -340,7 +356,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.fetched(msg)
 	case importedMsg:
 		if msg.err != nil {
-			m.status = "Import failed: " + msg.err.Error()
+			m.alert("Import failed: " + msg.err.Error())
 		} else {
 			m.status = fmt.Sprintf("Imported %d songs from leaf, %d already here", msg.copied, msg.skipped)
 		}
@@ -405,6 +421,30 @@ func (m *Model) frame() {
 	}
 	samples := map[visualizer]int{vizWave: waveSamples, vizSpectrum: spectrumSamples}[m.viz]
 	m.request(protocol.Request{Cmd: protocol.Frame, Samples: samples}, false)
+}
+
+// ageStatus fades the status line in when its message changes and, in the song list, out
+// again after a few seconds. A prompt, a box, progress ending in "…" or an alert holds the
+// message at its start, so it gets its full time once the song list is back.
+func (m *Model) ageStatus(now time.Time) {
+	if m.status != m.statusShown {
+		m.statusShown, m.statusAt = m.status, now
+	}
+	age := now.Sub(m.statusAt)
+	held := m.mode != normal || strings.HasSuffix(m.status, "…") || m.status == m.statusStays
+	if held && age > statusFadeIn {
+		m.statusAt, age = now.Add(-statusFadeIn), statusFadeIn
+	}
+	switch {
+	case age < statusFadeIn:
+		m.statusFade = float64(age) / float64(statusFadeIn)
+	case age < statusFadeIn+statusHold:
+		m.statusFade = 1
+	case age < statusFadeIn+statusHold+statusFadeOut:
+		m.statusFade = 1 - float64(age-statusFadeIn-statusHold)/float64(statusFadeOut)
+	default:
+		m.status, m.statusShown, m.statusFade = "", "", 0
+	}
 }
 
 // setListHidden shows or hides the song list and remembers the choice.
@@ -514,7 +554,7 @@ func (m *Model) key(msg tea.KeyMsg) tea.Cmd {
 }
 
 func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
-	m.status = ""
+	m.status, m.statusShown = "", ""
 	switch msg.String() {
 	case "q":
 		return tea.Quit
@@ -749,7 +789,7 @@ func (m *Model) fetched(msg fetchedMsg) tea.Cmd {
 		}
 	}
 	if msg.err != nil {
-		m.status = "Couldn't add " + msg.input + ": " + msg.err.Error()
+		m.alert("Couldn't add " + msg.input + ": " + msg.err.Error())
 		return nil
 	}
 	m.reload()
@@ -771,7 +811,7 @@ func (m *Model) rename(t library.Track, value string) {
 	}
 	renamed, err := m.lib.Rename(t, artist, title)
 	if err != nil {
-		m.status = "Couldn't rename: " + err.Error()
+		m.alert("Couldn't rename: " + err.Error())
 		return
 	}
 	m.reload()
@@ -783,7 +823,7 @@ func (m *Model) rename(t library.Track, value string) {
 // delete removes t from the library; the server, told of it, moves past t if it was playing.
 func (m *Model) delete(t library.Track) {
 	if err := m.lib.Delete(t); err != nil {
-		m.status = "Couldn't delete: " + err.Error()
+		m.alert("Couldn't delete: " + err.Error())
 		return
 	}
 	cursor := m.cursor

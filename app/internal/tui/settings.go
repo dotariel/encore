@@ -137,7 +137,7 @@ func shownValue(v string, fromEnv bool, env string, secret bool) string {
 
 func (m *Model) saveSetting(change func(*library.Settings), status string) tea.Cmd {
 	if err := m.lib.UpdateSettings(change); err != nil {
-		m.status = "Couldn't save: " + err.Error()
+		m.alert("Couldn't save: " + err.Error())
 		return nil
 	}
 	m.status = status
@@ -274,7 +274,7 @@ func (m *Model) tagPromptKey(msg tea.KeyMsg) tea.Cmd {
 			return err
 		})
 		if err != nil {
-			m.status = "Couldn't tag: " + err.Error()
+			m.alert("Couldn't tag: " + err.Error())
 			return nil
 		}
 		m.status = fmt.Sprintf("%s: %s", t.Name(), tagList(t.Tags))
@@ -309,7 +309,7 @@ func (m *Model) like(liked bool) {
 		return nil
 	})
 	if err != nil {
-		m.status = "Couldn't save: " + err.Error()
+		m.alert("Couldn't save: " + err.Error())
 		return
 	}
 	switch {

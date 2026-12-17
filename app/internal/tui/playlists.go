@@ -30,7 +30,7 @@ type picker struct {
 func (m *Model) loadPlaylists() {
 	playlists, err := m.lib.Playlists()
 	if err != nil {
-		m.status = err.Error()
+		m.alert(err.Error())
 	}
 	m.playlists = playlists
 	if m.playlist != nil {
@@ -189,7 +189,7 @@ func (m *Model) addTo(p library.Playlist) {
 	_, added, err := m.lib.AddToPlaylist(p, t.ID)
 	switch {
 	case err != nil:
-		m.status = "Couldn't add to " + p.Name + ": " + err.Error()
+		m.alert("Couldn't add to " + p.Name + ": " + err.Error())
 	case !added:
 		m.status = t.Name() + " is already in " + p.Name
 	default:
@@ -227,7 +227,7 @@ func (m *Model) playlistPromptKey(msg tea.KeyMsg) tea.Cmd {
 	if was == renamingPlaylist {
 		renamed, err := m.lib.RenamePlaylist(m.picker.target, name)
 		if err != nil {
-			m.status = "Couldn't rename: " + err.Error()
+			m.alert("Couldn't rename: " + err.Error())
 			return nil
 		}
 		m.loadPlaylists()
@@ -237,7 +237,7 @@ func (m *Model) playlistPromptKey(msg tea.KeyMsg) tea.Cmd {
 	}
 	p, err := m.lib.CreatePlaylist(name)
 	if err != nil {
-		m.status = "Couldn't create: " + err.Error()
+		m.alert("Couldn't create: " + err.Error())
 		return nil
 	}
 	if m.picker.purpose == pickAddTo {
@@ -259,7 +259,7 @@ func (m *Model) confirmDeletePlaylistKey(msg tea.KeyMsg) tea.Cmd {
 		return nil
 	}
 	if err := m.lib.DeletePlaylist(p); err != nil {
-		m.status = "Couldn't delete: " + err.Error()
+		m.alert("Couldn't delete: " + err.Error())
 		return nil
 	}
 	m.loadPlaylists()
@@ -290,7 +290,7 @@ func (m *Model) playlistEditKey(key string) tea.Cmd {
 		_, err = m.lib.MoveInPlaylist(*m.playlist, t.ID, -1)
 	}
 	if err != nil {
-		m.status = err.Error()
+		m.alert(err.Error())
 		return nil
 	}
 	cursor := m.cursor

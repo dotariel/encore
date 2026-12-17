@@ -159,6 +159,10 @@ adds shows up in an open TUI.
   stage says `Server stopped` and the next playback key starts a new one.
 - After changing the library (add, rename, delete, import, any playlist edit) it sends `reload`, and it
   re-reads its own list whenever the state's `library` count moves, so changes made elsewhere show up.
+- The status line fades a new message in, and in the song list fades it out after three seconds,
+  leaving the key hints. A prompt, a message shown while a box is open, or progress ending in "…" stays
+  while it waits, and gets its three seconds once the song list is back. An error, or the warning that
+  the server is from another build, stays until the next key or the next message. The `terminal` theme, which keeps the terminal's colors, shows the message without fading.
 - `q` detaches. `Q` sends `quit`, then exits.
 - `enter` plays the selected song now (`play`); `P` plays the whole list as shown, the view or playlist
   narrowed by the filter, as the queue (`play_list`); `e` adds the selected song to the end (`enqueue`) and

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"encore/internal/client"
 	"encore/internal/fetch"
@@ -742,5 +743,49 @@ func TestAddingAFolderImportsItsSongsWithoutPlaying(t *testing.T) {
 	want := "Imported 1 songs from " + filepath.Base(folder) + ", 1 already here, 1 skipped"
 	if !strings.Contains(importing, "finding 1…") || m.status != want || len(m.tracks) != 4 || len(p.played) != 0 {
 		t.Errorf("status %q tracks %d played %v", m.status, len(m.tracks), p.played)
+	}
+}
+
+func TestTheStatusLineFadesUnlessAPromptABoxOrAWarningHoldsIt(t *testing.T) {
+	m, _, _ := beforeEach(t)
+	start := time.Now()
+	press(m, "c")
+	m.ageStatus(start)
+	m.ageStatus(start.Add(statusFadeIn / 2))
+	fadingIn := m.statusFade
+	m.ageStatus(start.Add(statusFadeIn + statusHold + statusFadeOut/2))
+	fadingOut, held := m.statusFade, m.status
+	m.ageStatus(start.Add(statusFadeIn + statusHold + statusFadeOut))
+	gone := m.status
+
+	press(m, "d")
+	m.ageStatus(start)
+	m.ageStatus(start.Add(time.Minute))
+	prompt := m.status
+
+	press(m, "n", ",")
+	m.status = "Liked ABBA - Waterloo"
+	m.ageStatus(start)
+	m.ageStatus(start.Add(time.Minute))
+	press(m, "esc")
+	m.ageStatus(start.Add(time.Minute + tickInterval))
+	afterBox := m.status
+
+	m.Notify("The server is from another build of encore")
+	m.ageStatus(start)
+	m.ageStatus(start.Add(time.Minute))
+	warning := m.status
+
+	if fadingIn != 0.5 || fadingOut != 0.5 || held != "Captions off" || gone != "" {
+		t.Errorf("fading in %v, fading out %v at %q, then %q", fadingIn, fadingOut, held, gone)
+	}
+	if !strings.Contains(prompt, "y/n") {
+		t.Errorf("the delete prompt faded: %q", prompt)
+	}
+	if afterBox != "Liked ABBA - Waterloo" {
+		t.Errorf("closing the box dropped its message at once: %q", afterBox)
+	}
+	if warning != "The server is from another build of encore" {
+		t.Errorf("the warning faded: %q", warning)
 	}
 }

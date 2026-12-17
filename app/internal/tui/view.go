@@ -369,7 +369,7 @@ func (m *Model) bottomLine() string {
 		return m.input.View()
 	}
 	if m.status != "" {
-		return m.st.status.Render(m.status)
+		return m.statusStyle().Render(m.status)
 	}
 	hints := m.keyHints([][2]string{{"space", "play"}, {"←/→", "seek"}, {"n/p", "next"}, {"+/-", "volume"}, {"v", vizNames[m.viz]}})
 	captions := m.st.key.Render("c") + " " + m.st.dim.Render("captions")
@@ -377,6 +377,19 @@ func (m *Model) bottomLine() string {
 		captions = m.st.key.Render("c") + " " + m.st.bright.Render("captions")
 	}
 	return hints + "   " + captions + "   " + m.keyHints([][2]string{{"?", "keys"}})
+}
+
+// statusStyle mixes the message color toward the background as it fades. A theme that
+// keeps the terminal's colors has no background to mix toward, so it shows the message whole.
+func (m *Model) statusStyle() lipgloss.Style {
+	if m.theme.bg == "" {
+		return m.st.status
+	}
+	fade := m.statusFade
+	if m.status != m.statusShown {
+		fade = 0
+	}
+	return lipgloss.NewStyle().Foreground(lipgloss.Color(blend(m.theme.bg, m.theme.amber, fade)))
 }
 
 func (m *Model) pickerView() string {
