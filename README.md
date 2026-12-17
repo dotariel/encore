@@ -230,7 +230,7 @@ Agents can play the same views ("play my liked songs", "something from the 80s")
 | `f` / `F` | Like / dislike the selected song (a disliked song is one agents won't pick) |
 | `t` | Tag the selected song: `+focus -party not:debugging` |
 | `m` | Everything known about the selected song: sound, words, genres, moods, tags, likes, listens, file |
-| `,` | Settings: leveling, captions, visualizer, theme, online lookups, server idle time, media keys |
+| `,` | Settings: leveling, captions, visualizer, song list, theme, online lookups, server idle time, media keys |
 | `c` | Synced lyrics on or off |
 | `N` | Loudness leveling on or off |
 | `T` | Pick a theme |
@@ -315,7 +315,7 @@ want after upgrading.
 | Songs | `<id>.m4a` and `<id>.json` (title, artist, duration, gain, sound, genres, moods, tags, likes) |
 | Per-song extras | `<id>.outline` (seek bar shape), `<id>.lrc` (timed lyrics), `<id>.txt` (lyrics without timings), `<id>.nolyrics` (looked up, none found), `<id>.jpg` (cover), `<id>.nocover` (none on YouTube) |
 | Playlists | `playlists/<name>.json` |
-| Settings | `settings.json` (theme, volume, visualizer, captions, leveling, lookups, idle time, media keys), readable only by you; change them with `,` or `encore config` |
+| Settings | `settings.json`: playback, look, lookup and server settings ([every key](docs/specs/settings.md)), readable only by you; change them with `,` or `encore config`, the volume with `+`/`-` or `encore volume` |
 | Listening history | `history.jsonl` and `stats.json` |
 | Server socket | `$TMPDIR/encore-<uid>.sock`, or `ENCORE_SOCKET` |
 | Agent log | `agents.jsonl` |
