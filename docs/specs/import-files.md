@@ -9,7 +9,7 @@ words or a link, as before.
 | Place | Takes |
 |---|---|
 | `encore add <file\|folder>...` | Files and folders, several at once. An unquoted path with spaces, which the shell splits, is first tried whole. One line per file, then a count when there was more than one. |
-| `a` in the player | A file, which is added and played like a found song, or a folder, imported without playing; the status line gives the counts. Dropping a file on the terminal pastes its path. |
+| `a` in the player | A file, which is added like a found song (see [the TUI](server.md#tui)), or a folder, imported without queuing; the status line gives the counts. Dropping a file on the terminal pastes its path. |
 | MCP `add_song` | A file path in `request`. A folder is an error pointing to `import_files`. |
 | MCP `import_files` | A file or a folder: `{added, already_here, skipped: [{path, error}]}`. |
 

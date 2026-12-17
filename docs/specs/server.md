@@ -162,7 +162,8 @@ adds shows up in an open TUI.
 - `q` detaches. `Q` sends `quit`, then exits.
 - `enter` plays the selected song now (`play`); `P` plays the whole list as shown, the view or playlist
   narrowed by the filter, as the queue (`play_list`); `e` adds the selected song to the end (`enqueue`) and
-  `E` clears what's coming. The stage shows `up next` and the coming titles under the transport, as many
+  `E` clears what's coming. `a` adds a song to the library and puts it at the end of the queue (`enqueue`),
+  leaving what plays alone. The stage shows `up next` and the coming titles under the transport, as many
   as fit, then `+N`. `u` opens the queue: the song playing and every song to come (`j`/`k` pick one, `J`/`K`
   move it with `move`, `x` removes it with `dequeue`, `E` clears them), noting when it's shuffled and that the
   music stops after the last.

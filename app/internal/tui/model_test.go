@@ -297,7 +297,7 @@ func TestFilterMatchingNothingSaysSo(t *testing.T) {
 	}
 }
 
-func TestAddFetchesInTheBackgroundThenPlaysTheSong(t *testing.T) {
+func TestAddFetchesInTheBackgroundThenQueuesTheSongAtTheEnd(t *testing.T) {
 	m, p, f := beforeEach(t)
 	f.FetchFunc = func(_ context.Context, input string) (library.Track, error) {
 		if input != "donna summer" {
@@ -307,11 +307,15 @@ func TestAddFetchesInTheBackgroundThenPlaysTheSong(t *testing.T) {
 		return library.Track{ID: "d", Artist: "Donna Summer", Title: "Hot Stuff"}, nil
 	}
 
-	press(m, "a")
+	press(m, "enter", "G", "e", "a")
 	typeText(m, "donna summer")
 	cmd := press(m, "enter")
 	finding := m.View()
 	run(m, cmd)
+	playing := strings.Join(p.played, ",")
+	status := m.status
+
+	press(m, "n", "n")
 
 	if !strings.Contains(finding, "finding 1…") {
 		t.Errorf("view while fetching lacks the count:\n%s", finding)
@@ -319,8 +323,11 @@ func TestAddFetchesInTheBackgroundThenPlaysTheSong(t *testing.T) {
 	if len(m.tracks) != 4 || m.selected().ID != "d" {
 		t.Errorf("tracks %d, selected %s", len(m.tracks), m.selected().ID)
 	}
-	if strings.Join(p.played, ",") != "d.m4a" || !strings.Contains(m.status, "Added Donna Summer - Hot Stuff") {
-		t.Errorf("played %v, status %q", p.played, m.status)
+	if playing != "a.m4a" || status != "Added Donna Summer - Hot Stuff to the end of the queue (2 to come)" {
+		t.Errorf("played %q after the add, status %q; want the song playing kept", playing, status)
+	}
+	if strings.Join(p.played, ",") != "a.m4a,c.m4a,d.m4a" {
+		t.Errorf("played %v, want the added song after the one queued before it", p.played)
 	}
 }
 

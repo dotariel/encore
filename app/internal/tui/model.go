@@ -704,8 +704,8 @@ func (m *Model) leavePrompt() {
 	m.input.Blur()
 }
 
-// add finds words or a link, or takes a file from disk; a folder imports every song in it
-// without playing any.
+// add finds words or a link, or takes a file from disk, and puts the song at the end of the
+// queue; a folder imports every song in it without queuing any.
 func (m *Model) add(input string) tea.Cmd {
 	if path, ok := fetch.LocalPath(input); ok {
 		if info, err := os.Stat(path); err == nil && info.IsDir() {
@@ -757,11 +757,10 @@ func (m *Model) fetched(msg fetchedMsg) tea.Cmd {
 	m.applyFilter()
 	m.selectID(msg.track.ID)
 	m.changed()
-	if t, err := m.lib.Get(msg.track.ID); err == nil {
-		// A new song is not in a playlist yet, so it plays in All songs.
-		m.request(protocol.Request{Cmd: protocol.Play, ID: t.ID}, true)
-	}
 	m.status = "Added " + msg.track.Name()
+	if m.request(protocol.Request{Cmd: protocol.Enqueue, ID: msg.track.ID}, true) == nil {
+		m.status = fmt.Sprintf("Added %s to the end of the queue (%d to come)", msg.track.Name(), len(m.state.Queue.UpNext))
+	}
 	return nil
 }
 
