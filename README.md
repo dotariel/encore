@@ -175,7 +175,7 @@ instrumental, 60 to 115 BPM, even dynamics, nothing you skipped this week, `deep
 you're on the database those come first. "Not this one when I'm debugging" tags it `not:debugging`,
 which keeps it out of debugging music without hiding it anywhere else.
 
-**You see what it did.** Each change an agent makes shows in the player's status line
+**You see what it did.** Each change an agent makes shows in the player's status line for a few seconds
 ("claude-code 5436f97d: skipped to Da Funk"). `A` lists every session: which agent, its session ID,
 the project it's working in, whether it's still connected, and its last few actions. `encore agents`
 prints the same from a shell, and `encore agents --log` prints every action.
@@ -224,7 +224,7 @@ Agents can play the same views ("play my liked songs", "something from the 80s")
 | `/` | Filter the list as you type, `esc` clears it |
 | `tab` | Browse: All songs, Liked, Recently added, Most played, by artist, genre, tag or decade, and your playlists |
 | `o` | Add the selected song to a playlist |
-| `a` `r` `d` | Add, rename, delete |
+| `a` `r` `d` | Add (the song goes to the end of the queue), rename, delete |
 | `b` | Hide or show the song list (the stage takes the whole width) |
 | `v` | Waveform, spectrum, or no visualizer |
 | `f` / `F` | Like / dislike the selected song (a disliked song is one agents won't pick) |
@@ -262,7 +262,8 @@ encore add ~/Music/Old\ Albums                   # files or folders: MP3, FLAC, 
 
 encore copies files and converts what isn't AAC; it never touches the originals. Adding the same file
 twice does nothing, because a song's ID comes from its contents. In the player, press `a` and drop a
-file or folder on the terminal.
+file or folder on the terminal. A song added there goes to the end of the queue; a folder's songs go
+into the library without being queued.
 
 Each new song gets measured once. Its loudness levels it, so a quiet 1970s master and a loud 2020s
 single play at about the same level (-14 LUFS); its outline becomes the seek bar; and its sound is what
@@ -314,7 +315,7 @@ want after upgrading.
 | Songs | `<id>.m4a` and `<id>.json` (title, artist, duration, gain, sound, genres, moods, tags, likes) |
 | Per-song extras | `<id>.outline` (seek bar shape), `<id>.lrc` (timed lyrics), `<id>.txt` (lyrics without timings), `<id>.nolyrics` (looked up, none found), `<id>.jpg` (cover), `<id>.nocover` (none on YouTube) |
 | Playlists | `playlists/<name>.json` |
-| Settings | `settings.json` (theme, volume, visualizer, captions, leveling, lookups, idle time), readable only by you; change them with `,` or `encore config` |
+| Settings | `settings.json` (theme, volume, visualizer, captions, leveling, lookups, idle time, media keys), readable only by you; change them with `,` or `encore config` |
 | Listening history | `history.jsonl` and `stats.json` |
 | Server socket | `$TMPDIR/encore-<uid>.sock`, or `ENCORE_SOCKET` |
 | Agent log | `agents.jsonl` |
