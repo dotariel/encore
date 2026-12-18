@@ -48,6 +48,7 @@ Song info (what agents pick by):
   encore lyrics <n|id|text> [--synced] [--refresh]
                                     the words, from LRCLIB (cached beside the song)
   encore enrich [--all|--on|--off]  look up genres and moods online (off in the background until --on)
+  encore similar <n|id|text>      songs like this one on ListenBrainz, best first, with how to add each
   encore config [name [value]]      every setting: level captions visualizer theme enrich contact
                                     lastfm_key idle_minutes media_keys
 
@@ -93,6 +94,7 @@ var runTUI = func(lib, leaf *library.Library, start startAt) error {
 	c := newClient(lib)
 	defer c.Close()
 	m := tui.New(lib, leaf, c, fetch.NewFetcher(lib), lyrics.NewFetcher())
+	m.UseSimilar(newSimilar(lib.Settings()))
 	if c.ServerVersion != "" && c.ServerVersion != Version() {
 		m.Notify("The server is from another build of encore (" + c.ServerVersion + "); Q stops it, and it restarts on the next key.")
 	}
@@ -207,6 +209,8 @@ func Run(args []string, stdio IO) int {
 		return fail(stdio, agentsCommand(lib, len(rest) > 0 && rest[0] == "--log", stdio.Out))
 	case "lyrics":
 		return fail(stdio, lyricsCommand(lib, rest, stdio.Out))
+	case "similar":
+		return fail(stdio, similarCommand(lib, strings.Join(rest, " "), stdio.Out))
 	case "enrich":
 		return afterChange(lib, fail(stdio, enrichCommand(lib, rest, stdio)))
 	case "config":

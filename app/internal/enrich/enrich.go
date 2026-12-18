@@ -28,15 +28,14 @@ type Enricher struct {
 
 // Options name the services; tests point them at fakes.
 type Options struct {
-	Version, Contact, LastfmKey string
-	MusicBrainzURL, LastfmURL   string
-	HTTP                        *http.Client
-	Lyrics                      Lyrics
+	Version, Contact, LastfmKey                string
+	MusicBrainzURL, LastfmURL, ListenBrainzURL string
+	HTTP                                       *http.Client
+	Lyrics                                     Lyrics
 }
 
-// New builds an enricher. Requests carry "encore/<version>", and the contact in parentheses
-// when the person gave one; nothing else about them.
-func New(o Options) *Enricher {
+// withDefaults fills the services' public addresses and a client with a timeout.
+func (o Options) withDefaults() Options {
 	if o.HTTP == nil {
 		o.HTTP = &http.Client{Timeout: 15 * time.Second}
 	}
@@ -46,15 +45,34 @@ func New(o Options) *Enricher {
 	if o.LastfmURL == "" {
 		o.LastfmURL = "https://ws.audioscrobbler.com"
 	}
+	if o.ListenBrainzURL == "" {
+		o.ListenBrainzURL = "https://api.listenbrainz.org"
+	}
+	return o
+}
+
+// userAgent is "encore/<version>", with the contact in parentheses when the person gave one;
+// nothing else about them.
+func (o Options) userAgent() string {
+	if o.Contact == "" {
+		return "encore/" + o.Version
+	}
+	return "encore/" + o.Version + " (" + o.Contact + ")"
+}
+
+// newMusicBrainz waits a second between requests, the most MusicBrainz allows.
+func newMusicBrainz(o Options) *musicBrainz {
+	return &musicBrainz{base: o.MusicBrainzURL, c: &client{http: o.HTTP, userAgent: o.userAgent(), gap: time.Second}}
+}
+
+func New(o Options) *Enricher {
+	o = o.withDefaults()
 	if o.Lyrics == nil {
 		o.Lyrics = lyrics.NewFetcher()
 	}
-	ua := "encore/" + o.Version
-	if o.Contact != "" {
-		ua += " (" + o.Contact + ")"
-	}
+	ua := o.userAgent()
 	e := &Enricher{
-		mb:     &musicBrainz{base: o.MusicBrainzURL, c: &client{http: o.HTTP, userAgent: ua, gap: time.Second}},
+		mb:     newMusicBrainz(o),
 		lyrics: o.Lyrics,
 		now:    time.Now,
 	}

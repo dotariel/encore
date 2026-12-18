@@ -101,6 +101,24 @@ func (m *musicBrainz) lookup(ctx context.Context, artist, title string, seconds 
 // artistTags finds the artist by name and returns their genres and tags, for a song whose
 // recording could not be told apart from its other versions.
 func (m *musicBrainz) artistTags(ctx context.Context, artist string) ([]string, error) {
+	id, err := m.findArtist(ctx, artist)
+	if id == "" || err != nil {
+		return nil, err
+	}
+	var a struct {
+		Genres []mbTag `json:"genres"`
+		Tags   []mbTag `json:"tags"`
+	}
+	status, err := m.c.getJSON(ctx, m.base+"/ws/2/artist/"+id+"?fmt=json&inc=genres+tags", &a)
+	if err != nil || status != 200 {
+		return nil, failed("musicbrainz artist", status, err)
+	}
+	return topTags(a.Genres, a.Tags), nil
+}
+
+// findArtist returns the MBID of the artist by that name, or "" when no artist scores
+// minArtistScore.
+func (m *musicBrainz) findArtist(ctx context.Context, artist string) (string, error) {
 	var search struct {
 		Artists []struct {
 			ID    string `json:"id"`
@@ -111,22 +129,14 @@ func (m *musicBrainz) artistTags(ctx context.Context, artist string) ([]string, 
 	status, err := m.c.getJSON(ctx, m.base+"/ws/2/artist?fmt=json&limit=1&query="+url.QueryEscape(q), &search)
 	switch {
 	case status == 404:
-		return nil, nil
+		return "", nil
 	case err != nil || status != 200:
-		return nil, failed("musicbrainz artist search", status, err)
+		return "", failed("musicbrainz artist search", status, err)
 	}
 	if len(search.Artists) == 0 || search.Artists[0].Score < minArtistScore {
-		return nil, nil
+		return "", nil
 	}
-	var a struct {
-		Genres []mbTag `json:"genres"`
-		Tags   []mbTag `json:"tags"`
-	}
-	status, err = m.c.getJSON(ctx, m.base+"/ws/2/artist/"+search.Artists[0].ID+"?fmt=json&inc=genres+tags", &a)
-	if err != nil || status != 200 {
-		return nil, failed("musicbrainz artist", status, err)
-	}
-	return topTags(a.Genres, a.Tags), nil
+	return search.Artists[0].ID, nil
 }
 
 // earliest is the close match released first: later ones are remasters and reissues. A

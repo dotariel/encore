@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"encore/internal/client"
+	"encore/internal/enrich"
 	"encore/internal/fetch"
 	"encore/internal/library"
 	"encore/internal/lyrics"
@@ -35,11 +36,36 @@ type Player interface {
 	Do(req protocol.Request, start bool) (protocol.Reply, error)
 }
 
+// SimilarFinder looks up songs like one in the library; enrich.Finder does.
+type SimilarFinder interface {
+	Similar(ctx context.Context, seed library.Track, tracks []library.Track, limit int) ([]enrich.Candidate, error)
+}
+
 type tools struct {
 	lib, leaf *library.Library
 	fetcher   Fetcher
 	player    Player
 	lyrics    lyrics.Looker
+	similar   SimilarFinder
+}
+
+// maxSimilar caps the songs similar_songs returns.
+const maxSimilar = 50
+
+type SimilarSong struct {
+	Artist    string   `json:"artist"`
+	Title     string   `json:"title"`
+	Reason    string   `json:"reason"`
+	Year      int      `json:"year,omitempty"`
+	Genres    []string `json:"genres,omitempty"`
+	InLibrary bool     `json:"in_library"`
+	ID        string   `json:"id,omitempty"`
+	Fetch     string   `json:"fetch"`
+}
+
+type SimilarSongs struct {
+	Seed  string        `json:"seed"`
+	Songs []SimilarSong `json:"songs"`
 }
 
 type Song struct {
@@ -222,6 +248,10 @@ type (
 	shuffleIn struct {
 		On bool `json:"on"`
 	}
+	similarIn struct {
+		Song  string `json:"song" jsonschema:"a list number, a YouTube ID, or text matching one song"`
+		Limit int    `json:"limit,omitempty" jsonschema:"at most this many songs, 20 when unset, 50 at most"`
+	}
 	noIn struct{}
 )
 
@@ -263,8 +293,8 @@ Activities: when the person ties a song to something they do ("I like this when 
 
 // NewServer builds the MCP server with every tool. The returned function records that the
 // agent left; call it when the server stops.
-func NewServer(lib, leaf *library.Library, f Fetcher, p Player, look lyrics.Looker, version string) (*sdk.Server, func()) {
-	t := &tools{lib: lib, leaf: leaf, fetcher: f, player: p, lyrics: look}
+func NewServer(lib, leaf *library.Library, f Fetcher, p Player, look lyrics.Looker, similar SimilarFinder, version string) (*sdk.Server, func()) {
+	t := &tools{lib: lib, leaf: leaf, fetcher: f, player: p, lyrics: look, similar: similar}
 	log := newAgentLog(lib)
 	s := sdk.NewServer(&sdk.Implementation{Name: "encore", Version: version},
 		&sdk.ServerOptions{Instructions: Instructions, InitializedHandler: log.connected})
@@ -279,6 +309,7 @@ func NewServer(lib, leaf *library.Library, f Fetcher, p Player, look lyrics.Look
 	sdk.AddTool(s, &sdk.Tool{Name: "get_lyrics", Description: "A song's lyrics: the words, or with synced the LRC text with timings. Looked up on LRCLIB (sending the artist, title and length) the first time, then kept beside the song.", Annotations: &sdk.ToolAnnotations{OpenWorldHint: protocol.Bool(true)}}, t.getLyrics)
 	sdk.AddTool(s, &sdk.Tool{Name: "describe_song", Description: "Set a song's one-line description, for what its name can't say."}, t.describeSong)
 	sdk.AddTool(s, &sdk.Tool{Name: "add_song", Description: "Find a song with yt-dlp and save it to the library. Returns once the file is saved; can take a minute.", Annotations: &sdk.ToolAnnotations{OpenWorldHint: protocol.Bool(true)}}, t.addSong)
+	sdk.AddTool(s, &sdk.Tool{Name: "similar_songs", Description: "Find songs like one in the library on ListenBrainz (sending the artist's name to MusicBrainz first), ranked by shared genres and moods, how the artist's songs already in the library sound, and release year, each with a short reason. Songs the library holds are marked in_library with their id; for the rest, pass fetch to add_song, then enqueue the song.", Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: protocol.Bool(true)}}, t.similarSongs)
 	sdk.AddTool(s, &sdk.Tool{Name: "import_files", Description: "Import an audio file, or every audio file in a folder and its subfolders, from this machine into the library. Files already in it are not added twice."}, t.importFiles)
 	sdk.AddTool(s, &sdk.Tool{Name: "rename_song", Description: "Set a song's artist and title."}, t.renameSong)
 	sdk.AddTool(s, &sdk.Tool{Name: "delete_song", Description: "Delete a song from the library and from every playlist.", Annotations: destructive}, t.deleteSong)
@@ -462,6 +493,27 @@ func (t *tools) addSong(ctx context.Context, req *sdk.CallToolRequest, in reques
 	}
 	t.changed()
 	return nil, t.numbered(track), nil
+}
+
+func (t *tools) similarSongs(ctx context.Context, _ *sdk.CallToolRequest, in similarIn) (*sdk.CallToolResult, SimilarSongs, error) {
+	seed, err := t.find(in.Song)
+	if err != nil {
+		return nil, SimilarSongs{}, err
+	}
+	tracks, err := t.lib.Load()
+	if err != nil {
+		return nil, SimilarSongs{}, err
+	}
+	found, err := t.similar.Similar(ctx, seed, tracks, min(in.Limit, maxSimilar))
+	if err != nil {
+		return nil, SimilarSongs{}, err
+	}
+	out := SimilarSongs{Seed: seed.Name(), Songs: make([]SimilarSong, len(found))}
+	for i, c := range found {
+		out.Songs[i] = SimilarSong{Artist: c.Artist, Title: c.Title, Reason: c.Reason, Year: c.Year,
+			Genres: slices.Concat(c.Genres, c.Moods), InLibrary: c.LibraryID != "", ID: c.LibraryID, Fetch: c.Fetch}
+	}
+	return nil, out, nil
 }
 
 func (t *tools) importFiles(ctx context.Context, _ *sdk.CallToolRequest, in pathIn) (*sdk.CallToolResult, FileImport, error) {

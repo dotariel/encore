@@ -49,8 +49,8 @@ tool changes [settings](settings.md): they are the person's.
 Songs are named the way the CLI names them: a list number, a YouTube ID, or text matched against
 "Artist - Title" (`library.One`). Text that matches more than one song is a tool error that lists up to
 10 of them as `n. Artist - Title`, so the agent can ask or narrow it. Every result is JSON, in the
-tool's structured content and as text. Tools that only read are annotated `readOnlyHint`; `add_song` is
-`openWorldHint`.
+tool's structured content and as text. Tools that only read are annotated `readOnlyHint`; `add_song` and
+`similar_songs` are `openWorldHint`.
 
 ### Library (no TUI needed)
 
@@ -63,6 +63,7 @@ tool's structured content and as text. Tools that only read are annotated `readO
 | `describe_song` | `song`, `description` | the song | One line, at most 200 characters; empty clears it. |
 | `get_lyrics` | `song`, `synced?`, `refresh?` | `{song, lyrics, timed}` | The words, or the LRC text with `synced`; looked up on LRCLIB once, then cached ([lyrics.md](lyrics.md)). No lyrics is an error. |
 | `add_song` | `request` (words or a link) | the saved song | Runs yt-dlp and returns once the file is saved, so `play` can follow straight away and a failure is this tool's error. Can take a minute; when the call carries a progress token it sends a progress notification every 5 seconds, and it honors cancellation through the request context. |
+| `similar_songs` | `song`, `limit?` (20 when unset, at most 50) | `{seed, songs: [{artist, title, reason, year, genres, in_library, id, fetch}]}`, best first | Looked up on MusicBrainz and ListenBrainz and ranked as [similar.md](similar.md) says. `fetch` is what to pass `add_song`; `id` is set for songs the library holds. Annotated `readOnlyHint` and `openWorldHint`. A failed lookup is a tool error. |
 | `rename_song` | `song`, `artist`, `title` | the renamed song | |
 | `delete_song` | `song` | `{deleted}` | Annotated `destructiveHint`. Also removes it from every playlist, as `library.Delete` does. |
 | `list_playlists` | | `{playlists: [{name, songs}]}` | |
@@ -118,8 +119,9 @@ with the same file, which is harmless.
 - `app/internal/mcp/server_test.go`: the initialize result carries the instructions; an SDK client over in-memory transports, against a temp library, a fake
   fetcher and a fake player that records requests: the tool list and annotations, filtering, ambiguous
   references, `add_song` telling the server, playlist order, `play` resolving songs and playlists and
-  starting the server, seek, volume and shuffle requests, `now_playing` with no server, and a rename
-  of the playing playlist.
+  starting the server, seek, volume and shuffle requests, `now_playing` with no server, a rename
+  of the playing playlist, and `similar_songs` against a fake finder: ranked songs marked in the library,
+  the limit capped, and a failed lookup as a tool error.
 
 ## Out of scope
 
@@ -127,4 +129,4 @@ with the same file, which is harmless.
 - MCP over HTTP or anything reachable off this machine.
 - Resources and prompts. Tools cover the use cases; `list_songs` is cheap enough that a resource adds
   nothing yet.
-- Lyrics, recommendations or search outside YouTube Music.
+- Search outside YouTube Music, other than `similar_songs`' lookups on MusicBrainz and ListenBrainz.

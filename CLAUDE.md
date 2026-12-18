@@ -15,12 +15,12 @@ The Go module is `app/` (`go.mod` is there; the module is still named `encore`, 
 - `app/internal/mcp`: `encore mcp`, the MCP tools over the library and the server.
 - `app/internal/analysis`: one ffmpeg pass per song for its loudness (the leveling gain) and its outline (the seek bar's shape).
 - `app/internal/lyrics`: synced lyrics from LRCLIB, LRC parsing, and cleaning YouTube names before the lookup.
-- `app/internal/enrich`: genres, moods, year and the instrumental flag from MusicBrainz, Last.fm and LRCLIB. Off in the background until the person turns it on.
+- `app/internal/enrich`: genres, moods, year and the instrumental flag from MusicBrainz, Last.fm and LRCLIB. Off in the background until the person turns it on. `similar.go` finds songs like one through MusicBrainz and ListenBrainz (`listenbrainz.go`) and ranks them.
 - `app/internal/tui`: the bubbletea player screen: a 40-column song list (title, then artist and length) beside a stage that centers the song, the visualizer, progress and transport, with the keys on the bottom row; `playlists.go` holds the playlist picker and edits, `wave.go` and `spectrum.go` the visualizers (braille waveform, FFT bars) of what is playing, from the PCM the player keeps.
 
 ## Specs
 
-`docs/specs/<topic>.md`, one per subsystem or feature: `server.md` (the playback server, its protocol, its play queue, and its clients), `mcp.md` (the MCP tools), `analysis.md` (leveling and the song outline), `lyrics.md` (captions), `import-files.md` (adding songs from disk), `song-metadata.md` (what agents pick by: features, history, tags, filters), `settings.md` (the settings modal and `encore config`), `media-keys.md` (the keyboard's media keys and Now Playing, macOS) and `agent-log.md` (who connected and what they did), `browse.md` (the `tab` browser and views as queue sources). A change to specified behavior updates its spec in the same commit.
+`docs/specs/<topic>.md`, one per subsystem or feature: `server.md` (the playback server, its protocol, its play queue, and its clients), `mcp.md` (the MCP tools), `analysis.md` (leveling and the song outline), `lyrics.md` (captions), `import-files.md` (adding songs from disk), `song-metadata.md` (what agents pick by: features, history, tags, filters), `settings.md` (the settings modal and `encore config`), `media-keys.md` (the keyboard's media keys and Now Playing, macOS) and `agent-log.md` (who connected and what they did), `browse.md` (the `tab` browser and views as queue sources), `similar.md` (`S`, `encore similar` and `similar_songs`: songs like one, from ListenBrainz). A change to specified behavior updates its spec in the same commit.
 
 ## Build and test
 
@@ -65,6 +65,7 @@ encore like|dislike [--off] <n|id|text>
 encore describe <n|id|text> "..."
 encore lyrics <n|id|text> [--synced] [--refresh]
 encore enrich [--all|--on|--off]    # genres and moods from MusicBrainz/Last.fm; background off until --on
+encore similar <n|id|text>        # songs like it on ListenBrainz, ranked, with how to add each
 encore config [name [value]]
 encore server stop|status
 encore mcp                        # claude mcp add encore -- encore mcp
@@ -74,7 +75,7 @@ Music plays in a background server that the first client starts (`encore server`
 
 Quote a playlist name with spaces when more arguments follow it.
 
-Player keys: `enter` play, `space` pause, `←/→` 5s, `H/L` 30s, `+/-` volume, `M` mute, `n/p` next/previous, `s` shuffle, `P` play the list shown, `e` add to queue, `E` clear queue, `u` queue, `A` agents, `N` leveling, `c` captions, `f` like, `F` dislike, `t` tags, `m` song info, `b` song list, `,` settings, `v` visualizer (waveform, spectrum, off), `T` theme picker (`enter` keeps, `esc` cancels), `/` filter, `esc` clear, `a` add, `r` rename, `d` delete, `i` import, `R` reload, `?` keys (`esc` closes), `q` quit (the music plays on), `Q` stop the music and the server.
+Player keys: `enter` play, `space` pause, `←/→` 5s, `H/L` 30s, `+/-` volume, `M` mute, `n/p` next/previous, `s` shuffle, `P` play the list shown, `e` add to queue, `E` clear queue, `u` queue (`S` there: songs like the highlighted or playing song), `S` songs like the selected one (a checklist: `space` ticks, `a` ticks all, `enter` downloads to the end of the queue, `esc` cancels), `A` agents, `N` leveling, `c` captions, `f` like, `F` dislike, `t` tags, `m` song info, `b` song list, `,` settings, `v` visualizer (waveform, spectrum, off), `T` theme picker (`enter` keeps, `esc` cancels), `/` filter, `esc` clear, `a` add, `r` rename, `d` delete, `i` import, `R` reload, `?` keys (`esc` closes), `q` quit (the music plays on), `Q` stop the music and the server.
 
 Browsing and playlists: `tab` opens the browser (All songs, Liked, Recently added, Most played; Artists, Genres, Tags and Decades, each opening a list of groups; then playlists, with `n` new, `r` rename, `d` delete), `o` adds the selected song to a playlist or a new one, and inside a playlist `x` removes a song and `J`/`K` move it.
 

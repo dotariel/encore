@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"encore/internal/client"
+	"encore/internal/enrich"
 	"encore/internal/fetch"
 	"encore/internal/library"
 	"encore/internal/lyrics"
@@ -68,6 +69,7 @@ const (
 	songInfo
 	queueOpen
 	agentsOpen
+	similarOpen
 )
 
 type (
@@ -157,6 +159,12 @@ type Model struct {
 	queueCursor int
 	// agentOffset is how far into the agent log the player has read.
 	agentOffset int64
+	// similar finds songs like one for S; the checklist shows what it found for similarSeed.
+	similar       SimilarFinder
+	similarSeed   library.Track
+	similarFound  []enrich.Candidate
+	similarTicked []bool
+	similarCursor int
 }
 
 // New builds the model. leaf is leaf's own cache, the source for import.
@@ -354,6 +362,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case fetchedMsg:
 		return m, m.fetched(msg)
+	case similarMsg:
+		m.gotSimilar(msg)
+		return m, nil
 	case importedMsg:
 		if msg.err != nil {
 			m.alert("Import failed: " + msg.err.Error())
@@ -541,6 +552,8 @@ func (m *Model) key(msg tea.KeyMsg) tea.Cmd {
 		return m.queueKey(msg)
 	case agentsOpen:
 		return m.agentsKey(msg)
+	case similarOpen:
+		return m.similarKey(msg)
 	}
 	// Keys typed faster than a frame arrive as one message; each is its own command.
 	if msg.Type == tea.KeyRunes && len(msg.Runes) > 1 && !msg.Paste {
@@ -687,6 +700,8 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 		m.mode, m.queueCursor = queueOpen, 0
 	case "A":
 		m.mode = agentsOpen
+	case "S":
+		return m.findSimilar(m.selected())
 	case "o":
 		if m.selected().ID != "" {
 			m.openPicker(pickAddTo)

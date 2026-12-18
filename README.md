@@ -63,8 +63,8 @@ claude   ● encore - play (playlist: "Deep Work")
 
 ## Your agent as DJ
 
-With `encore mcp` registered, an agent gets 31 tools over your music: search by sound and purpose,
-playback, the queue, playlists, likes and tags, lyrics, and the library itself. Every result is JSON, so
+With `encore mcp` registered, an agent gets 32 tools over your music: search by sound and purpose,
+playback, the queue, playlists, likes and tags, lyrics, songs like one you have, and the library itself. Every result is JSON, so
 it works from facts, not screen text. You talk to it the way you'd talk to someone sitting next to you,
 in the same session you're coding in. Call it DJ if you like: "dj, something upbeat" or "hey DJ, skip this"
 goes straight to encore.
@@ -219,7 +219,8 @@ Agents can play the same views ("play my liked songs", "something from the 80s")
 | `s` | Shuffle |
 | `P` | Play the whole list as shown (view, playlist or filter results) as the queue |
 | `e` / `E` | Add the selected song to the end of the queue / clear what's coming |
-| `u` | The queue: what's playing and everything to come (`J`/`K` move, `x` removes) |
+| `u` | The queue: what's playing and everything to come (`J`/`K` move, `x` removes, `S` finds songs like the highlighted one) |
+| `S` | Songs like the selected one, from ListenBrainz: tick them (`space`, `a` for all) and `enter` downloads them to the end of the queue |
 | `A` | Agents: who connected, from which folder, and what they did |
 | `/` | Filter the list as you type, `esc` clears it |
 | `tab` | Browse: All songs, Liked, Recently added, Most played, by artist, genre, tag or decade, and your playlists |
@@ -266,6 +267,12 @@ twice does nothing, because a song's ID comes from its contents. In the player, 
 file or folder on the terminal. A song added there goes to the end of the queue; a folder's songs go
 into the library without being queued.
 
+To grow the library from a song you like, press `S` on it. encore asks [ListenBrainz](https://listenbrainz.org)
+for songs by the same artist and similar ones, ranks them by the genres, sound and era of what you
+have, and lists them with why each was picked. Tick the ones you want and `enter` downloads them (from
+Bandcamp when ListenBrainz knows the song's page there) to the end of the queue. `encore similar danger zone`
+prints the same list.
+
 Each new song gets measured once. Its loudness levels it, so a quiet 1970s master and a loud 2020s
 single play at about the same level (-14 LUFS); its outline becomes the seek bar; and its sound is what
 agents pick by. `encore analyze` measures any backlog at once.
@@ -287,6 +294,7 @@ encore list --tag focus --instrumental --bpm 70-110
 encore tag danger zone +deploy-celebration
 encore like danger zone       # or dislike
 encore lyrics danger zone     # --synced keeps the timings
+encore similar danger zone    # songs like it on ListenBrainz, with how to add each
 encore agents                 # who connected and what they did
 encore config                 # every setting; encore config theme encore
 ```

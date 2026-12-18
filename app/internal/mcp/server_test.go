@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	"testing"
 
 	"encore/internal/client"
+	"encore/internal/enrich"
 	"encore/internal/fetch"
 	"encore/internal/library"
 	"encore/internal/lyrics"
@@ -76,9 +78,24 @@ func writeTrack(t *testing.T, dir, id, artist, title string) {
 	}
 }
 
+type fakeSimilar struct {
+	SimilarFunc func(seed library.Track, limit int) ([]enrich.Candidate, error)
+}
+
+func (f fakeSimilar) Similar(_ context.Context, seed library.Track, _ []library.Track, limit int) ([]enrich.Candidate, error) {
+	return f.SimilarFunc(seed, limit)
+}
+
 // beforeEach connects an MCP client to a server over a library of three songs, sorted
 // 1 Abba, 2 Blondie, 3 Blur.
 func beforeEach(t *testing.T) (*sdk.ClientSession, *fakePlayer, *fakeFetcher, *library.Library) {
+	return beforeEachWith(t, fakeSimilar{SimilarFunc: func(library.Track, int) ([]enrich.Candidate, error) {
+		return nil, errors.New("unexpected lookup")
+	}})
+}
+
+// beforeEachWith is beforeEach with the finder similar_songs asks.
+func beforeEachWith(t *testing.T, similar SimilarFinder) (*sdk.ClientSession, *fakePlayer, *fakeFetcher, *library.Library) {
 	lib, leaf := library.NewLibrary(t.TempDir()), library.NewLibrary(t.TempDir())
 	writeTrack(t, lib.Dir, "aaaaaaaaaaa", "Abba", "Waterloo")
 	writeTrack(t, lib.Dir, "bbbbbbbbbbb", "Blondie", "Call Me")
@@ -89,7 +106,7 @@ func beforeEach(t *testing.T) (*sdk.ClientSession, *fakePlayer, *fakeFetcher, *l
 	}}
 	ctx := context.Background()
 	serverEnd, clientEnd := sdk.NewInMemoryTransports()
-	srv, _ := NewServer(lib, leaf, f, p, fakeLyrics{}, "test")
+	srv, _ := NewServer(lib, leaf, f, p, fakeLyrics{}, similar, "test")
 	if _, err := srv.Connect(ctx, serverEnd, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +151,7 @@ func TestEveryToolIsListedAndDeletesAreMarkedDestructive(t *testing.T) {
 	}
 	slices.Sort(names)
 	slices.Sort(destructive)
-	want := "add_song,add_to_playlist,clear_up_next,create_playlist,delete_playlist,delete_song,describe_song,enqueue,get_lyrics,import_files,import_from_leaf,like_song,list_playlists,list_songs,list_tags,mute,next,now_playing,pause,play,previous,remove_from_playlist,rename_playlist,rename_song,resume,seek,set_shuffle,set_volume,show_playlist,stop,tag_songs"
+	want := "add_song,add_to_playlist,clear_up_next,create_playlist,delete_playlist,delete_song,describe_song,enqueue,get_lyrics,import_files,import_from_leaf,like_song,list_playlists,list_songs,list_tags,mute,next,now_playing,pause,play,previous,remove_from_playlist,rename_playlist,rename_song,resume,seek,set_shuffle,set_volume,show_playlist,similar_songs,stop,tag_songs"
 	if strings.Join(names, ",") != want || strings.Join(destructive, ",") != "delete_playlist,delete_song" {
 		t.Errorf("tools %v\ndestructive %v", names, destructive)
 	}
@@ -407,5 +424,43 @@ func TestGetLyricsReturnsTheWordsOrTheTimedText(t *testing.T) {
 	}
 	if lrc, known := lib.Lyrics("aaaaaaaaaaa"); !known || lrc == "" {
 		t.Error("lyrics were not cached beside the song")
+	}
+}
+
+func TestSimilarSongsRanksMarksAndCapsTheLimit(t *testing.T) {
+	var asked []string
+	s, _, _, _ := beforeEachWith(t, fakeSimilar{SimilarFunc: func(seed library.Track, limit int) ([]enrich.Candidate, error) {
+		asked = append(asked, fmt.Sprintf("%s %d", seed.ID, limit))
+		return []enrich.Candidate{
+			{Artist: "Pulp", Title: "Disco 2000", Year: 1995, Genres: []string{"britpop"}, Moods: []string{"upbeat"}, Reason: "shares britpop", Fetch: "Pulp - Disco 2000"},
+			{Artist: "Blondie", Title: "Call Me", Reason: "artist in library", Fetch: "Blondie - Call Me", LibraryID: "bbbbbbbbbbb"},
+		}, nil
+	}})
+
+	text, isErr := call(t, s, "similar_songs", map[string]any{"song": "blur", "limit": 80})
+	var got SimilarSongs
+	json.Unmarshal([]byte(text), &got)
+
+	if isErr || got.Seed != "Blur - Song 2" || len(got.Songs) != 2 || strings.Join(asked, ",") != "ccccccccccc 50" {
+		t.Fatalf("error %v, asked %v, result %s", isErr, asked, text)
+	}
+	pulp, blondie := got.Songs[0], got.Songs[1]
+	if pulp.InLibrary || pulp.Fetch != "Pulp - Disco 2000" || strings.Join(pulp.Genres, ",") != "britpop,upbeat" || pulp.Reason != "shares britpop" {
+		t.Errorf("pulp %+v", pulp)
+	}
+	if !blondie.InLibrary || blondie.ID != "bbbbbbbbbbb" {
+		t.Errorf("blondie %+v", blondie)
+	}
+}
+
+func TestSimilarSongsFailureIsAToolError(t *testing.T) {
+	s, _, _, _ := beforeEachWith(t, fakeSimilar{SimilarFunc: func(library.Track, int) ([]enrich.Candidate, error) {
+		return nil, errors.New("ListenBrainz has no songs like Blur - Song 2")
+	}})
+
+	text, isErr := call(t, s, "similar_songs", map[string]any{"song": "blur"})
+
+	if !isErr || !strings.Contains(text, "ListenBrainz has no songs like Blur - Song 2") {
+		t.Errorf("error %v text %q", isErr, text)
 	}
 }

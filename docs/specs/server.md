@@ -168,8 +168,9 @@ adds shows up in an open TUI.
   narrowed by the filter, as the queue (`play_list`); `e` adds the selected song to the end (`enqueue`) and
   `E` clears what's coming. `a` adds a song to the library and puts it at the end of the queue (`enqueue`),
   leaving what plays alone. The stage shows `up next` and the coming titles under the transport, as many
-  as fit, then `+N`. `u` opens the queue: the song playing and every song to come (`j`/`k` pick one, `J`/`K`
-  move it with `move`, `x` removes it with `dequeue`, `E` clears them), noting when it's shuffled and that the
+  as fit, then `+N`. `u` opens the queue: the song playing and every song to come (`j`/`k` pick one, `k` above the
+  first reaches the song playing, `J`/`K` move it with `move`, `x` removes it with `dequeue`, `E` clears them,
+  `S` finds songs like the one picked as [similar.md](similar.md) says), noting when it's shuffled and that the
   music stops after the last.
 
 ### Command line
