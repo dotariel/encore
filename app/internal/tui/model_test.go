@@ -84,9 +84,11 @@ func (f *fakePlayer) Done() <-chan struct{} { return f.done }
 
 // fakeServer runs a real server around the fake player, in process. GoneFunc, when set and
 // true, plays a server that has stopped: requests that may not start one get ErrNoServer.
+// FailFunc, when set, answers a request with its error instead of the server.
 type fakeServer struct {
 	srv      *server.Server
 	GoneFunc func() bool
+	FailFunc func(req protocol.Request) error
 	requests []string
 }
 
@@ -100,6 +102,11 @@ func (f *fakeServer) Do(req protocol.Request, start bool) (protocol.Reply, error
 	f.requests = append(f.requests, req.Cmd)
 	if f.GoneFunc != nil && f.GoneFunc() && !start {
 		return protocol.Reply{}, client.ErrNoServer
+	}
+	if f.FailFunc != nil {
+		if err := f.FailFunc(req); err != nil {
+			return protocol.Reply{}, err
+		}
 	}
 	reply := f.srv.Do(req)
 	if !reply.OK {
@@ -202,6 +209,26 @@ func run(m *Model, cmd tea.Cmd) {
 		return
 	}
 	m.Update(cmd())
+}
+
+// tickAndFrame delivers a tick, then the reply to the frame request it sent, as the program
+// does when the server answers before the next tick.
+func tickAndFrame(t *testing.T, m *Model) {
+	t.Helper()
+	before := m.framing
+	_, cmd := m.Update(tickMsg{})
+	if before || !m.framing {
+		return
+	}
+	batch, ok := cmd().(tea.BatchMsg)
+	if !ok {
+		t.Fatal("a tick that sends a frame returns more than one command")
+	}
+	reply, ok := batch[0]().(frameMsg)
+	if !ok {
+		t.Fatal("the tick's first command is not its frame request")
+	}
+	m.Update(reply)
 }
 
 func TestEnterPlaysTheSelectedSongAndShowsIt(t *testing.T) {
@@ -476,12 +503,14 @@ func TestAServerThatStopsShowsAsGoneUntilAPlaybackKey(t *testing.T) {
 	gone := true
 	m.server.(*fakeServer).GoneFunc = func() bool { return gone }
 
-	m.Update(tickMsg{})
+	tickAndFrame(t, m)
 	stopped := ansi.Strip(m.View())
+	m.Update(tickMsg{})
+	framing := m.framing
 	press(m, "enter")
 
-	if !strings.Contains(stopped, "Server stopped") {
-		t.Errorf("view:\n%s", stopped)
+	if !strings.Contains(stopped, "Server stopped") || framing {
+		t.Errorf("frame sent while gone %v, view:\n%s", framing, stopped)
 	}
 	if m.serverGone || strings.Join(p.played, ",") != "a.m4a" {
 		t.Errorf("after enter gone %v played %v", m.serverGone, p.played)
@@ -493,10 +522,109 @@ func TestALibraryChangeElsewhereReloadsTheList(t *testing.T) {
 	writeTrack(t, m.lib.Dir, "d", "Donna Summer", "Hot Stuff")
 	m.server.Do(protocol.Request{Cmd: protocol.Reload}, false)
 
-	m.Update(tickMsg{})
+	tickAndFrame(t, m)
 
 	if len(m.tracks) != 4 {
 		t.Errorf("tracks %d, want the new song after the server's reload count moved", len(m.tracks))
+	}
+}
+
+func TestATickAsksTheServerOnlyThroughOneFrameCommandAtATime(t *testing.T) {
+	m, _, _ := beforeEach(t)
+	srv := m.server.(*fakeServer)
+	before := len(srv.requests)
+
+	_, first := m.Update(tickMsg{})
+	during := len(srv.requests)
+	_, second := m.Update(tickMsg{})
+	_, onlyTheTick := second().(tickMsg)
+	m.Update(first().(tea.BatchMsg)[0]())
+
+	if during != before || !onlyTheTick {
+		t.Errorf("requests during the tick %d, second tick only ticks %v", during-before, onlyTheTick)
+	}
+	if srv.last() != protocol.Frame || m.framing {
+		t.Errorf("last request %s, still framing %v", srv.last(), m.framing)
+	}
+}
+
+func TestAFrameReplyOlderThanAKeysRequestIsDropped(t *testing.T) {
+	m, _, _ := beforeEach(t)
+	press(m, "enter")
+	_, cmd := m.Update(tickMsg{})
+	stale := cmd().(tea.BatchMsg)[0]()
+
+	press(m, "+")
+	m.Update(stale)
+
+	if m.state.Volume < 0.55 || m.framing {
+		t.Errorf("volume %v, still framing %v: the older frame rolled the volume back", m.state.Volume, m.framing)
+	}
+}
+
+func TestAFrameTheServerRefusesShowsTheError(t *testing.T) {
+	m, _, _ := beforeEach(t)
+	m.server.(*fakeServer).FailFunc = func(req protocol.Request) error {
+		if req.Cmd == protocol.Frame {
+			return errors.New("the encore server did not answer")
+		}
+		return nil
+	}
+
+	tickAndFrame(t, m)
+
+	if m.status != "the encore server did not answer" || m.serverGone {
+		t.Errorf("status %q gone %v", m.status, m.serverGone)
+	}
+}
+
+func tagSong(t *testing.T, lib *library.Library, id string, tags ...string) {
+	t.Helper()
+	if _, err := lib.UpdateTrack(id, func(tr *library.Track) error { tr.Tags = tags; return nil }); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTheStageDrawsFromWhatThePlayerReadNotTheDisk(t *testing.T) {
+	m, _, _ := beforeEach(t)
+	tagSong(t, m.lib, "a", "focus")
+	press(m, "R", "enter", "N")
+
+	if err := os.RemoveAll(m.lib.Dir); err != nil {
+		t.Fatal(err)
+	}
+	stage := ansi.Strip(m.View())
+
+	if !strings.Contains(stage, "focus") || strings.Contains(ansi.Strip(m.transport()), "level") {
+		t.Errorf("transport %q, stage:\n%s", ansi.Strip(m.transport()), stage)
+	}
+}
+
+func TestTheStageShowsTheTagsOfTheSongNowPlaying(t *testing.T) {
+	m, _, _ := beforeEach(t)
+	tagSong(t, m.lib, "a", "focus")
+	tagSong(t, m.lib, "b", "party")
+	press(m, "R", "enter", "j", "enter")
+
+	stage := ansi.Strip(m.View())
+
+	if !strings.Contains(stage, "party") || strings.Contains(stage, "focus") {
+		t.Errorf("stage:\n%s", stage)
+	}
+}
+
+func TestTagsAndSettingsChangedElsewhereShowOnceTheLibraryCountMoves(t *testing.T) {
+	m, _, _ := beforeEach(t)
+	press(m, "enter")
+	tagSong(t, m.lib, "a", "late-night")
+	m.lib.UpdateSettings(func(s *library.Settings) { s.Level = protocol.Bool(false) })
+	m.server.Do(protocol.Request{Cmd: protocol.Reload}, false)
+
+	tickAndFrame(t, m)
+	stage := ansi.Strip(m.View())
+
+	if !strings.Contains(stage, "late-night") || strings.Contains(ansi.Strip(m.transport()), "level") {
+		t.Errorf("transport %q, stage:\n%s", ansi.Strip(m.transport()), stage)
 	}
 }
 
@@ -582,11 +710,11 @@ func TestVCyclesWaveformSpectrumAndOff(t *testing.T) {
 		return samples
 	}
 	press(m, "enter")
-	m.Update(tickMsg{})
+	tickAndFrame(t, m)
 
 	wave := m.View()
 	press(m, "v")
-	m.Update(tickMsg{})
+	tickAndFrame(t, m)
 	bars := m.View()
 	press(m, "v")
 	off := m.View()

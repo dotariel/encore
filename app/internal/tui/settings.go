@@ -136,7 +136,7 @@ func shownValue(v string, fromEnv bool, env string, secret bool) string {
 }
 
 func (m *Model) saveSetting(change func(*library.Settings), status string) tea.Cmd {
-	if err := m.lib.UpdateSettings(change); err != nil {
+	if err := m.updateSettings(change); err != nil {
 		m.alert("Couldn't save: " + err.Error())
 		return nil
 	}
@@ -187,7 +187,7 @@ func (m *Model) settingsKey(msg tea.KeyMsg) tea.Cmd {
 }
 
 func (m *Model) settingsBox() []string {
-	s := m.lib.Settings()
+	s := m.settings
 	var body []string
 	group := ""
 	for i, r := range settingRows {

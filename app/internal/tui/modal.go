@@ -58,7 +58,7 @@ func (m *Model) themeKey(msg tea.KeyMsg) tea.Cmd {
 		m.mode = normal
 		m.status = "Theme: " + m.theme.name
 		name := m.theme.name
-		if err := m.lib.UpdateSettings(func(s *library.Settings) { s.Theme = name }); err != nil {
+		if err := m.updateSettings(func(s *library.Settings) { s.Theme = name }); err != nil {
 			m.alert(m.status + " (not saved: " + err.Error() + ")")
 		}
 		return nil

@@ -73,7 +73,12 @@ const (
 )
 
 type (
-	tickMsg    struct{}
+	tickMsg  struct{}
+	frameMsg struct {
+		asked int
+		reply protocol.Reply
+		err   error
+	}
 	fetchedMsg struct {
 		input string
 		track library.Track
@@ -124,6 +129,15 @@ type Model struct {
 	samples []float64
 	// serverGone is set when the server stops answering, until a playback key starts one.
 	serverGone bool
+	// framing is set while a frame request is on its way. asked counts every other request,
+	// so a frame reply that left the server before one of them is dropped instead of rolling
+	// back what it changed.
+	framing bool
+	asked   int
+	// settings and playing (the playing song's details) are what the view draws from, so
+	// drawing reads no file.
+	settings library.Settings
+	playing  library.Track
 	// songFor is the song the outline and lines below belong to.
 	songFor  string
 	outline  []byte
@@ -222,12 +236,16 @@ func tick() tea.Cmd {
 // request sends req and takes the state from the reply. A refused request's error goes to
 // the status line and is returned.
 func (m *Model) request(req protocol.Request, start bool) error {
+	m.asked++
 	reply, err := m.server.Do(req, start)
+	m.take(reply, err)
+	return err
+}
+
+// take applies a reply: its state, and whether the server is still there.
+func (m *Model) take(reply protocol.Reply, err error) {
 	if reply.State != nil {
 		m.setState(*reply.State)
-	}
-	if req.Cmd == protocol.Frame {
-		m.samples = protocol.DecodeSamples(reply.Samples)
 	}
 	switch {
 	case errors.Is(err, client.ErrNoServer):
@@ -237,7 +255,6 @@ func (m *Model) request(req protocol.Request, start bool) error {
 	default:
 		m.serverGone = false
 	}
-	return err
 }
 
 // setState takes a new state: the cursor follows a change of song, and a change in the
@@ -251,7 +268,20 @@ func (m *Model) setState(st protocol.State) {
 		m.songFor = ""
 	}
 	if id := m.playingID(); id != "" && id != before {
+		m.findPlaying()
 		m.selectID(id)
+	}
+}
+
+// findPlaying keeps the playing song's details from the list the player read last.
+func (m *Model) findPlaying() {
+	id := m.playingID()
+	m.playing = library.Track{}
+	for _, t := range m.tracks {
+		if t.ID == id {
+			m.playing = t
+			return
+		}
 	}
 }
 
@@ -276,8 +306,17 @@ func (m *Model) reload() {
 		m.alert(err.Error())
 	}
 	m.tracks = tracks
+	m.settings = m.lib.Settings()
+	m.findPlaying()
 	m.loadPlaylists()
 	m.applyFilter()
+}
+
+// updateSettings saves a change to the settings and keeps the view's copy of them current.
+func (m *Model) updateSettings(change func(*library.Settings)) error {
+	err := m.lib.UpdateSettings(change)
+	m.settings = m.lib.Settings()
+	return err
 }
 
 func (m *Model) applyFilter() {
@@ -342,11 +381,18 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.clamp()
 		return m, nil
 	case tickMsg:
-		m.frame()
+		frame := m.frame()
 		m.listen()
 		m.watchAgents()
 		m.ageStatus(time.Now())
-		return m, tea.Batch(tick(), m.windowTitle(), m.followSong())
+		return m, tea.Batch(frame, tick(), m.windowTitle(), m.followSong())
+	case frameMsg:
+		m.framing = false
+		if msg.asked == m.asked {
+			m.samples = protocol.DecodeSamples(msg.reply.Samples)
+			m.take(msg.reply, msg.err)
+		}
+		return m, nil
 	case lyricsMsg:
 		m.gotLyrics(msg)
 		return m, nil
@@ -424,14 +470,20 @@ func (m *Model) gotLyrics(msg lyricsMsg) {
 	}
 }
 
-// frame asks the server for its state and the samples the visualizer draws. It never
-// starts a server: one that went away stays gone until a playback key.
-func (m *Model) frame() {
-	if m.serverGone {
-		return
+// frame asks the server for its state and the samples the visualizer draws, one at a time,
+// as a command off the UI loop so moving through the list never waits on the server. It
+// never starts a server: one that went away stays gone until a playback key.
+func (m *Model) frame() tea.Cmd {
+	if m.serverGone || m.framing {
+		return nil
 	}
+	m.framing = true
 	samples := map[visualizer]int{vizWave: waveSamples, vizSpectrum: spectrumSamples}[m.viz]
-	m.request(protocol.Request{Cmd: protocol.Frame, Samples: samples}, false)
+	req, srv, asked := protocol.Request{Cmd: protocol.Frame, Samples: samples}, m.server, m.asked
+	return func() tea.Msg {
+		reply, err := srv.Do(req, false)
+		return frameMsg{asked: asked, reply: reply, err: err}
+	}
 }
 
 // ageStatus fades the status line in when its message changes and, in the song list, out
@@ -461,7 +513,7 @@ func (m *Model) ageStatus(now time.Time) {
 // setListHidden shows or hides the song list and remembers the choice.
 func (m *Model) setListHidden(hidden bool) {
 	m.listHidden = hidden
-	m.lib.UpdateSettings(func(s *library.Settings) { s.HideList = hidden })
+	m.updateSettings(func(s *library.Settings) { s.HideList = hidden })
 	m.status = map[bool]string{true: "Song list hidden: b shows it", false: "Song list shown"}[hidden]
 	m.listen()
 }
@@ -476,7 +528,7 @@ func (m *Model) showList() {
 func (m *Model) toggleCaptions() {
 	m.captions = !m.captions
 	on := m.captions
-	m.lib.UpdateSettings(func(s *library.Settings) { s.Captions = &on })
+	m.updateSettings(func(s *library.Settings) { s.Captions = &on })
 	m.status = "Captions " + onOff(on)
 	m.songFor = ""
 }
@@ -484,7 +536,7 @@ func (m *Model) toggleCaptions() {
 func (m *Model) stepVisualizer() {
 	m.viz = (m.viz + 1) % visualizer(len(vizNames))
 	name := vizNames[m.viz]
-	m.lib.UpdateSettings(func(s *library.Settings) { s.Visualizer = name })
+	m.updateSettings(func(s *library.Settings) { s.Visualizer = name })
 	m.status = "Visualizer: " + name
 	m.listen()
 	m.clamp()
@@ -620,7 +672,7 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 		m.toggleCaptions()
 	case "N":
 		on := !m.lib.Settings().LevelOn()
-		m.lib.UpdateSettings(func(s *library.Settings) { s.Level = &on })
+		m.updateSettings(func(s *library.Settings) { s.Level = &on })
 		m.status = map[bool]string{true: "Leveling on, from the next song", false: "Leveling off, from the next song"}[on]
 	case "e":
 		if t := m.selected(); t.ID != "" && m.request(protocol.Request{Cmd: protocol.Enqueue, ID: t.ID}, true) == nil {

@@ -332,6 +332,68 @@ func TestReloadPicksUpARename(t *testing.T) {
 	}
 }
 
+func upNext(st protocol.State) string {
+	var titles []string
+	for _, s := range st.Queue.UpNext {
+		titles = append(titles, s.Title)
+	}
+	return strings.Join(titles, ",")
+}
+
+func TestUpNextNamesComeFromMemoryUntilAReload(t *testing.T) {
+	s, _, lib := beforeEach(t)
+	empty := do(t, s, protocol.Request{Cmd: protocol.GetState})
+	do(t, s, protocol.Request{Cmd: protocol.Play, ID: "a"})
+	do(t, s, protocol.Request{Cmd: protocol.Enqueue, ID: "b"})
+	writeTrack(t, lib.Dir, "b", "Blondie", "Heart of Glass")
+
+	before := do(t, s, protocol.Request{Cmd: protocol.Frame})
+	after := do(t, s, protocol.Request{Cmd: protocol.Reload})
+
+	if empty.Queue.UpNext != nil || upNext(before) != "Call Me" || upNext(after) != "Heart of Glass" {
+		t.Errorf("up next empty %v, before the reload %q, after %q", empty.Queue.UpNext, upNext(before), upNext(after))
+	}
+}
+
+func TestAFinishedAnalysisRefreshesUpNextNames(t *testing.T) {
+	s, _, lib := beforeEach(t)
+	s.analyzeEvery = 5 * time.Millisecond
+	s.Analyze = func(context.Context, string) (analysis.Result, error) {
+		return analysis.Result{Gain: -1, Outline: []byte{1}, Features: &library.Features{V: analysis.Version}}, nil
+	}
+	do(t, s, protocol.Request{Cmd: protocol.Enqueue, ID: "b"})
+	writeTrack(t, lib.Dir, "b", "Blondie", "Heart of Glass")
+	ln, _ := Listen(sockPath(t))
+	go s.Serve(ln)
+
+	waitFor(t, func() bool {
+		b, _ := lib.Get("b")
+		return b.Gain != nil
+	})
+	st := do(t, s, protocol.Request{Cmd: protocol.GetState})
+
+	if upNext(st) != "Heart of Glass" {
+		t.Errorf("up next %q, want the name read again after the analysis", upNext(st))
+	}
+}
+
+func TestAQueuedSongThatCannotBeReadIsLeftOutOfUpNext(t *testing.T) {
+	_, _, lib := beforeEach(t)
+	if err := os.WriteFile(filepath.Join(lib.Dir, "c.json"), []byte(`{"title":""}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	lib.SaveQueue(library.SavedQueue{IDs: []string{"a", "c", "b"}, Index: 0})
+	s := New(lib, &fakePlayer{volume: 1, done: make(chan struct{}, 1)}, "test")
+	s.Logf = func(string, ...any) {}
+
+	first := do(t, s, protocol.Request{Cmd: protocol.GetState})
+	again := do(t, s, protocol.Request{Cmd: protocol.Frame})
+
+	if first.Queue.Length != 3 || upNext(first) != "Call Me" || upNext(again) != "Call Me" {
+		t.Errorf("queue %d, up next %q then %q, want only the readable song", first.Queue.Length, upNext(first), upNext(again))
+	}
+}
+
 func TestFrameCarriesSamplesWhilePlaying(t *testing.T) {
 	s, _, _ := beforeEach(t)
 	stopped := s.Do(protocol.Request{Cmd: protocol.Frame, Samples: 8})
@@ -648,6 +710,22 @@ func TestEnrichRunsOnlyWhenTurnedOnAndNothingPlays(t *testing.T) {
 
 	if off != 0 || playing != 0 {
 		t.Errorf("looked up %d songs while off and %d while playing", off, playing)
+	}
+}
+
+func TestBackgroundPassesFindNothingInALibraryTheyCannotRead(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "not-a-folder")
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := New(library.NewLibrary(file), &fakePlayer{volume: 1, done: make(chan struct{}, 1)}, "test")
+	s.Logf = func(string, ...any) {}
+
+	analyze, cover := s.nextToAnalyze(), s.nextCover()
+	_, enrich := s.nextToEnrich()
+
+	if analyze != "" || cover != "" || enrich {
+		t.Errorf("analyze %q cover %q enrich %v, want nothing to do", analyze, cover, enrich)
 	}
 }
 

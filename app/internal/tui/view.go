@@ -248,8 +248,8 @@ func (m *Model) songLines() []string {
 		return []string{m.st.dim.Render("Nothing playing"), m.st.faint.Render("enter plays the selected song")}
 	}
 	lines := []string{m.st.bright.Render(m.state.Song.Title), m.st.dim.Render(m.state.Song.Artist)}
-	if t, err := m.lib.Get(m.state.Song.ID); err == nil && len(t.Tags) > 0 {
-		lines = append(lines, m.st.faint.Render(shortTags(t.Tags, 60)))
+	if m.playing.ID == m.state.Song.ID && len(m.playing.Tags) > 0 {
+		lines = append(lines, m.st.faint.Render(shortTags(m.playing.Tags, 60)))
 	}
 	return lines
 }
@@ -358,7 +358,7 @@ func (m *Model) transport() string {
 	if m.state.Shuffle {
 		modes = append(modes, "shuffle")
 	}
-	if m.lib.Settings().LevelOn() {
+	if m.settings.LevelOn() {
 		modes = append(modes, "level")
 	}
 	return m.st.faint.Render(fmt.Sprintf("%13s", vol)) + "      " + m.st.faint.Render("«") + "      " +

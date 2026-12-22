@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"net"
 	"os"
 	"sync"
@@ -90,6 +91,10 @@ type Server struct {
 	failures  int
 	err       string
 	reloads   int
+	// songs holds the names of queued songs once read, so the state sent with every frame
+	// reads no files; nil marks a song that could not be read. It is emptied whenever reloads
+	// moves.
+	songs     map[string]*protocol.Song
 	version   string
 	started   time.Time
 	conns     map[net.Conn]bool
@@ -114,6 +119,7 @@ func New(lib *library.Library, p Player, version string) *Server {
 		unanalyzable: map[string]bool{},
 		coverEvery:   2 * time.Second,
 		noCover:      map[string]bool{},
+		songs:        map[string]*protocol.Song{},
 		lib:          lib,
 		player:       p,
 		queue:        loadQueue(lib),
@@ -517,7 +523,7 @@ func (s *Server) followPlayer() {
 // reloadLocked takes deleted songs out of the queue: a deleted current song gives way to
 // the next.
 func (s *Server) reloadLocked() {
-	s.reloads++
+	s.libraryChangedLocked()
 	if !s.lib.Has(s.song.ID) {
 		// The song playing was deleted: nothing about it is left to record.
 		s.listening = false
@@ -575,20 +581,25 @@ func (s *Server) analyzeWhileStopped() {
 				s.Logf("saving the analysis of %s: %v", id, err)
 				s.unanalyzable[id] = true
 			}
-			s.reloads++
+			s.libraryChangedLocked()
 		}
 		s.mu.Unlock()
 	}
 }
 
+// nextToAnalyze reads the library without holding s.mu, so requests are answered while it
+// scans; it checks the player again once the scan is done.
 func (s *Server) nextToAnalyze() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.player.State() != player.Stopped {
+	if !s.stopped() {
 		return ""
 	}
 	tracks, err := s.lib.Load()
 	if err != nil {
+		return ""
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.player.State() != player.Stopped {
 		return ""
 	}
 	for _, t := range tracks {
@@ -641,14 +652,17 @@ func (s *Server) fetchCovers() {
 	}
 }
 
+// nextCover copies what it needs from the server's state and then reads the library
+// without holding s.mu.
 func (s *Server) nextCover() string {
 	s.mu.Lock()
-	defer s.mu.Unlock()
+	current, failed := s.queue.current(), maps.Clone(s.noCover)
+	s.mu.Unlock()
 	wants := func(id string) bool {
-		return cover.HasOne(id) && !s.noCover[id] && !s.lib.CoverLookedUp(id)
+		return cover.HasOne(id) && !failed[id] && !s.lib.CoverLookedUp(id)
 	}
-	if id := s.queue.current(); id != "" && wants(id) {
-		return id
+	if current != "" && wants(current) {
+		return current
 	}
 	tracks, err := s.lib.Load()
 	if err != nil {
@@ -696,20 +710,24 @@ func (s *Server) enrichWhileStopped() {
 			s.unenrichable[track.ID] = true
 			s.Logf("enriching %s: %v", track.Name(), err)
 		default:
-			s.reloads++
+			s.libraryChangedLocked()
 		}
 		s.mu.Unlock()
 	}
 }
 
+// nextToEnrich reads the library without holding s.mu, as nextToAnalyze does.
 func (s *Server) nextToEnrich() (library.Track, bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.player.State() != player.Stopped {
+	if !s.stopped() {
 		return library.Track{}, false
 	}
 	tracks, err := s.lib.Load()
 	if err != nil {
+		return library.Track{}, false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.player.State() != player.Stopped {
 		return library.Track{}, false
 	}
 	now := time.Now()
@@ -719,6 +737,12 @@ func (s *Server) nextToEnrich() (library.Track, bool) {
 		}
 	}
 	return library.Track{}, false
+}
+
+func (s *Server) stopped() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.player.State() == player.Stopped
 }
 
 func (s *Server) watchIdle() {
@@ -778,9 +802,17 @@ func (s *Server) stateLocked() protocol.State {
 		Library: s.reloads,
 		Error:   s.err,
 	}
-	for _, id := range s.queue.coming()[:min(len(s.queue.coming()), protocol.UpNextShown)] {
-		if t, err := s.lib.Get(id); err == nil {
-			st.Queue.UpNext = append(st.Queue.UpNext, protocol.Song{ID: t.ID, Artist: t.Artist, Title: t.Title, Duration: t.Duration})
+	coming := s.queue.coming()
+	for _, id := range coming[:min(len(coming), protocol.UpNextShown)] {
+		song, read := s.songs[id]
+		if !read {
+			if t, err := s.lib.Get(id); err == nil {
+				song = &protocol.Song{ID: t.ID, Artist: t.Artist, Title: t.Title, Duration: t.Duration}
+			}
+			s.songs[id] = song
+		}
+		if song != nil {
+			st.Queue.UpNext = append(st.Queue.UpNext, *song)
 		}
 	}
 	if st.State != protocol.Stopped {
@@ -788,6 +820,13 @@ func (s *Server) stateLocked() protocol.State {
 		st.Song = &protocol.Song{ID: s.song.ID, Artist: s.song.Artist, Title: s.song.Title, Duration: s.song.Duration}
 	}
 	return st
+}
+
+// libraryChangedLocked tells clients, through the state's library count, that the library
+// changed, and forgets the song names read before it.
+func (s *Server) libraryChangedLocked() {
+	s.reloads++
+	clear(s.songs)
 }
 
 func sourceName(source string) string {

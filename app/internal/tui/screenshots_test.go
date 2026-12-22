@@ -113,7 +113,7 @@ func TestScreenshots(t *testing.T) {
 	m.server.Do(protocol.Request{Cmd: protocol.Enqueue, ID: "copperfield"}, false)
 	m.server.Do(protocol.Request{Cmd: protocol.Enqueue, ID: "slowsignals"}, false)
 	for range 6 {
-		m.Update(tickMsg{})
+		tickAndFrame(t, m)
 	}
 	m.followSong()
 	m.status = ""

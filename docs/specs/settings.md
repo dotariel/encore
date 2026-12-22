@@ -61,6 +61,9 @@ modals: a framed box centered on the screen, in groups.
 - `settings.json` may hold an API key, so encore always writes it with mode `0600`, under the library's lock.
 - The server re-reads `settings.json` when it uses a setting (a song starting, a background pass, an idle check)
   instead of caching it, so a change in the modal or the CLI reaches it without a restart or a protocol message.
+- The player draws from its own copy of the settings: it reads `settings.json` when it opens, after each change
+  it makes, and whenever the server's `library` count moves. A change from `encore config` shows in an open
+  player's controls and modal after that. Its keys read the file when pressed, so `N` toggles the saved value.
 - The library folder, the socket and the log path stay environment-only (`ENCORE_LIBRARY`, `ENCORE_SOCKET`):
   changing them means a different library or server, not a preference.
 

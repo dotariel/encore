@@ -120,6 +120,10 @@ adds shows up in an open TUI.
   a restarted server has it, stopped, ready for `resume`. Songs deleted meanwhile are dropped on load.
 - The state's `queue` holds `index` (the current song's place: -1 before the first, `length` once the
   last ended), `length`, and `up_next`: the songs to come, at most 200.
+- The names in `up_next` come from the server's memory, so answering a `frame` reads no song files. It
+  reads a song's file the first time the song is in `up_next`, and forgets every name whenever `library`
+  moves (a `reload`, or a finished analysis or enrich), so a song renamed elsewhere shows its new name
+  once the renaming client sends `reload`. A queued song whose file cannot be read is left out.
 - Shuffle mixes the songs to come when it is turned on, and the songs of each `play_list` after; the
   queue then plays straight through in that order.
 - A song that fails to start, or ends within a second of starting (what ffmpeg does with a file it
@@ -146,6 +150,9 @@ adds shows up in an open TUI.
   by itself within a second is a broken file and is not recorded.
 - While stopped, the server runs two passes, one song at a time: [analysis](analysis.md) for songs with no gain or
   an older analysis, and, only when the person has turned it on, the enrich lookup. Each bumps `library`.
+- The passes, and the lookup of songs still missing cover art, read the library without holding the
+  lock that requests take, so a client is answered while they scan. A pass whose scan ends after a song
+  started picks nothing.
 
 ## Clients
 
@@ -154,11 +161,17 @@ adds shows up in an open TUI.
 - Connects at start (starting the server if needed), and on each 50ms tick sends `frame` with as many
   samples as the visualizer needs. The reply's state replaces `m.player.State()`, `Position()` and
   `Volume()` in the view.
+- `frame` runs off the UI loop, one at a time: a tick while one is on its way sends none, and moving
+  through the list never waits on the server. A key that is a server command (`space`, `+`, `n`) waits
+  for its own reply. A `frame` reply that left the server before one of the TUI's own requests is
+  dropped, so it never undoes a volume, pause or seek.
 - Opening the TUI while music plays puts the cursor on the playing song. The song is on the stage.
 - `frame` never starts a server. When the server goes away (it was stopped elsewhere, or crashed), the
   stage says `Server stopped` and the next playback key starts a new one.
 - After changing the library (add, rename, delete, import, any playlist edit) it sends `reload`, and it
-  re-reads its own list whenever the state's `library` count moves, so changes made elsewhere show up.
+  re-reads its own list, its settings and the playing song's details whenever the state's `library` count
+  moves, so changes made elsewhere show up. The song list and the stage are drawn from what it read:
+  drawing them reads no file.
 - The status line fades a new message in, and in the song list fades it out after three seconds,
   leaving the key hints. A prompt, a message shown while a box is open, or progress ending in "…" stays
   while it waits, and gets its three seconds once the song list is back. An error, or the warning that
@@ -203,12 +216,15 @@ server to play first and then attaching.
 - `app/internal/server/server_test.go`: every command against a fake player and a temp library; songs
   following each other and the last stopping the music; skipping and the failure limit; reload after
   delete and rename, and a queue outliving its playlist; the queue surviving a restart; two connections over a real socket; stale and running sockets; quit; idle exit and a paused
-  server staying up.
+  server staying up; `up_next` names kept until `library` moves, and unreadable songs left out.
+  `server_unix_test.go` holds a song file open with a FIFO to show that requests are answered while a
+  background pass reads the library, and that a pass whose scan ends after a song started picks nothing.
 - `app/internal/client`: against a scripted fake server on a socket, with `Start` swapped so no test forks a
   process: hello once per connection, starting and waiting, refused requests, a timeout and the redial
   after it.
 - `app/internal/tui`: the model against a real `server.Server` with a fake player, called in process, so the
-  key tests check what actually plays.
+  key tests check what actually plays. A tick's `frame` is a command the tests run themselves, to deliver
+  its reply in order or late.
 - `app/internal/cli`: the playback commands against a real server on a socket under `/tmp`, with no server,
   and with `newClient` swapped so nothing starts one.
 
