@@ -241,6 +241,10 @@ func (l *Library) Rename(t Track, artist, title string) (Track, error) {
 	if err := l.writeMeta(t); err != nil {
 		return t, err
 	}
+	// The saved radio was made for the old name.
+	if err := l.forgetRadio(t.ID); err != nil {
+		return t, err
+	}
 	// A corrected title is the usual reason no lyrics were found, so they are looked up again.
 	return t, l.forgetLyrics(t.ID)
 }

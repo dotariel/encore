@@ -1,67 +1,58 @@
 # Similar songs
 
-`S` on a song finds songs like it that the library lacks, ranks them by what the library knows about the
-song, and offers them as a checklist to download. Agents get the same list from the `similar_songs` MCP tool, and
-the CLI from `encore similar <n|id|text>`.
+`S` on a song finds songs like it that the library lacks and offers them as a checklist to download. Agents get
+the same list from the `similar_songs` MCP tool, and the CLI from `encore similar <n|id|text>`.
 
 ## Where the songs come from
 
-A lookup makes three requests, one after another:
+The songs are the radio YouTube Music builds from one song. One `yt-dlp` run lists it without opening each video:
+`yt-dlp --flat-playlist -I 1:51 "https://www.youtube.com/watch?v=<id>&list=RDAMVM<id>"`, which gives each video's
+ID, title and uploader. 51 is the song itself and the 50 songs a lookup returns at most.
 
-1. **MusicBrainz** artist search on the seed song's artist, cleaned of YouTube noise as the enrich pass cleans it
-   ([song-metadata.md](song-metadata.md)). The best match must score at least 95, the bar enrich uses for an
-   artist found by name. It uses the enrich pass's client code: a second between the finder's own MusicBrainz
-   requests, one retry when MusicBrainz is busy, and the User-Agent `encore/<version>` with the contact setting in
-   parentheses when set. Each process (player, `encore similar`, `encore mcp`, the server's enrich pass) keeps its
-   own gap; they do not share one.
-2. **ListenBrainz** radio for that artist:
-   `GET /1/lb-radio/artist/<mbid>?mode=easy&max_similar_artists=8&max_recordings_per_artist=3&pop_begin=0&pop_end=100`.
-   It answers with recordings by the seed artist and by up to 8 similar artists, at most 3 each.
-3. **ListenBrainz** metadata for every recording the radio named, in one call:
-   `GET /1/metadata/recording/?recording_mbids=<a,b,...>&inc=artist release tag`. It gives each recording's
-   title, artist, release year, its streaming and download links (`url_rels`), and its genres and tags
-   (the recording's, its release group's and its artist's).
+- A song whose ID is a YouTube ID starts the radio from its own video.
+- Any other song (imported from disk, whose ID is `L` and ten hex digits, or downloaded from another site), and a
+  song whose radio `yt-dlp` can't list, such as one taken down, is searched for first: the first song YouTube Music
+  finds for its artist and title, cleaned by `lyrics.Clean`, starts the radio, and that video is left out of it.
 
-What is sent: the seed's artist name to MusicBrainz, and MusicBrainz IDs to ListenBrainz. Nothing about the person.
-The lookup runs only when asked (`S`, the tool, the command), so the enrich setting, which governs the background
-pass, does not gate it. Base URLs come from `enrich.Options`; tests point them at `httptest` servers.
+A lookup runs `yt-dlp` at most three times, one after another, and gives up after 45 seconds in all. It runs only
+when asked (`S`, the tool, the command).
 
-A candidate is left out when it is the seed song itself (same artist and title, ignoring case, spacing and the
-YouTube noise `lyrics.Clean` removes) or repeats a candidate kept before it; of two such recordings, the one with more ListenBrainz listens is
-kept. At most 20 are returned (`limit` for
-the tool, up to 50).
+What is sent: the video ID to YouTube, or the artist and title for a song searched by name.
 
-## Ranking
+### The saved radio
 
-Each candidate gets a score from three parts, each from 0 to 1, weighted 3, 2 and 1:
+The answer is saved beside the song as `<id>.radio`, the lines `yt-dlp` printed. A lookup within 7 days of the save
+reads that file and sends nothing, whatever its limit. A radio with no songs in it is not saved, nor one
+whose song was deleted or renamed before YouTube answered. Delete removes the
+file, and so does rename, because a song searched by name may find another video under its corrected name.
 
-- **Genres and moods (×3):** the share of the seed's genres and moods that the candidate's tags also carry.
-  The candidate's tags go through the enrich pass's split (lowercased, noise dropped).
-- **Sound (×2):** for a candidate whose artist has analyzed songs in the library besides the seed, how close those songs
-  sound to the seed, averaged over them. Per song: tempo (1 at the same BPM, 0 at 40 BPM apart), energy and
-  brightness (1 minus the difference), mode (1 when both major or both minor) and the instrumental flag (1 when
-  they agree), averaging the parts both songs have. A candidate whose artist has no analyzed songs scores 0 here.
-- **Year (×1):** 1 at the seed's release year, falling to 0 at 20 years apart. 0 when either year is unknown.
+## The list
 
-Higher scores come first; ListenBrainz's listen count breaks ties, then the name. Nothing is reordered after a
-download.
+Songs keep YouTube's order. 20 are returned unless the tool's `limit` asks for another number, up to 50.
 
-Each candidate carries a short reason, its parts joined by `; `:
+A video's name is read from its title and uploader: `Artist - Title` in the title gives both, `Title - Uploader`
+gives the uploader as the artist, and any other title belongs to the uploader. A title whose second part names a
+version is one title: `Live at`, `from`, `in` or `on` something, anything that ends in `Remix`, `Mix`, `Edit` or
+`Version`, or a label such as `Remastered`, `2011 Remaster`, `Acoustic` or `Instrumental` by itself. In a title of
+three parts the first is the artist. The uploader of a ` - Topic` channel, YouTube's own page for an artist, is always
+the artist, without that suffix.
 
-- `shares <tag>, <tag>`: the first two shared genres or moods, in the seed's order.
-- `artist in library` when the library holds other songs by the candidate's artist, with `, sounds close` when the
-  sound part is 0.75 or more.
-- `same era (<year>)` when the years are at most 3 apart.
-- With none of these: `more by <artist>` for the seed's artist, else `similar artist to <seed artist>`.
+A video is left out when it is the seed song (same ID, or same artist and title ignoring case, spacing and the
+YouTube noise `lyrics.Clean` removes), when it repeats an earlier one by that comparison, or when YouTube gives it
+no title.
+
+A song is **in the library** when a song there has the same ID, or the same artist and title by that comparison. It
+is marked, carries the library song's ID, and is never downloaded again. The marks are made on every lookup, also
+from a saved radio.
+
+A song the library lacks may carry a short reason: `more by <artist>` for the seed's artist, else `artist in library` when the library
+holds a song by its artist, else none.
 
 ## Downloading
 
-A candidate's fetch input is its Bandcamp track page when its `url_rels` list one (type `free streaming` or
-`purchase for download`, on a `bandcamp.com` host), else the words `Artist - Title`, which go through the same
-search as `a` and `encore add`. No Bandcamp address is guessed.
-
-A candidate is **in the library** when a song there has the same artist and title by the comparison above. It is
-marked, carries the library song's ID, and is never downloaded again.
+A song's fetch input is its video link, `https://www.youtube.com/watch?v=<id>`, downloaded the way `a` and
+`encore add` download any link. A video that names no artist or track in its metadata is saved, by `S`, `a`,
+`encore add` and `add_song`, under the name read by the rule in [The list](#the-list).
 
 ## The player
 
@@ -72,33 +63,33 @@ marked, carries the library song's ID, and is never downloaded again.
   answers.
 - The answer opens the checklist when the song list or the queue box is showing. When another box or prompt
   opened meanwhile, the status line says the songs are ready and to press `S` again, and nothing opens.
-- The checklist, titled `Songs like <song>`, lists each candidate with its reason: `[ ]` unticked, `[x]` ticked,
+- The checklist, titled `Songs like <song>`, lists each candidate with its reason, if any: `[ ]` unticked, `[x]` ticked,
   `[·]` in the library (never tickable). `j`/`k` move, `space` ticks or unticks, `a` ticks every song not in the
   library, `enter` downloads the ticked songs and closes, `esc` closes without downloading. When every candidate
   is in the library the checklist says so.
 - `enter` with nothing ticked closes without fetching. Otherwise the ticked songs download one after another
   through `a`'s path, in the checklist's order: each goes to the end of the queue as it lands, and the status line
-  names it. A song that fails shows `Couldn't add <input>: <error>` and the rest go on.
+  names it. A song that fails shows `Couldn't add <Artist - Title>: <error>` and the rest go on.
 
 ## Errors
 
-| Case | Player | `encore similar` | `similar_songs` |
-|---|---|---|---|
-| The seed has no artist | status line: `Couldn't find songs like <song>: <song> has no artist to look up` | that text on stderr, exit 1 | tool error, same text |
-| MusicBrainz knows no such artist (or none scores 95) | `MusicBrainz doesn't know the artist "<artist>"` | same | same |
-| ListenBrainz has nothing (empty radio, or only the seed) | `ListenBrainz has no songs like <song>` | same | same |
-| A service answers non-200 or does not answer in 15 seconds | `<service> answered <code>` or the network error | same | same |
-| An answer that is not the expected JSON | `reading <host>: <error>` | same | same |
+| Case | What it says |
+|---|---|
+| `yt-dlp` is not installed | `yt-dlp not installed: brew install yt-dlp` |
+| `yt-dlp` fails on the search, or on the radio of the video the search found | `yt-dlp: <its last error line>: nothing found` |
+| The search finds no song | `YouTube doesn't know <song>: nothing found` |
+| The radio holds no song but the seed | `YouTube has no songs like <song>` |
+| No answer in 45 seconds | `YouTube did not answer in 45s` |
 
-Nothing is queued or downloaded on any of these.
+The player shows it in the status line as `Couldn't find songs like <song>: <error>`, `encore similar` prints it on
+stderr and exits 1, and `similar_songs` returns it as a tool error. Nothing is queued, downloaded or saved.
 
 ## Code
 
 | Path | What it holds |
 |---|---|
-| `app/internal/enrich/similar.go` | `Finder`, `NewFinder`, `Candidate`: the lookup, ranking, reasons and fetch input |
-| `app/internal/enrich/listenbrainz.go` | The ListenBrainz radio and metadata requests |
-| `app/internal/enrich/musicbrainz.go` | `findArtist`, shared with the enrich pass |
+| `app/internal/fetch/similar.go` | `Finder`, `NewFinder`, `Candidate`: the lookup, names, marks and reasons |
+| `app/internal/library/sidecar.go` | `Radio`, `SaveRadio` |
 | `app/internal/tui/similar.go` | `S`, the checklist's keys and drawing |
 | `app/internal/tui/queue.go` | The playing song's row in the queue box |
 | `app/internal/mcp/server.go` | `similar_songs` |
@@ -106,12 +97,14 @@ Nothing is queued or downloaded on any of these.
 
 ## Testing
 
-- `enrich`: MusicBrainz and ListenBrainz against `httptest` servers: ranking by shared genres, library sound and
-  year with the listen count as tiebreak, and each reason; the seed and repeats left out; library songs marked;
-  a Bandcamp link preferred over words; an unknown artist, an empty radio, a ListenBrainz 500 and a malformed
-  answer each an error.
+- `fetch`, with a fake `yt-dlp`: the order, names, reasons and library marks; the seed, repeats and untitled videos
+  left out; the `yt-dlp` arguments; the default and largest number of songs; one request for two lookups within the
+  week with library marks made on both, and another after it; nothing saved for a song deleted or renamed meanwhile;
+  the search for a song without a video or with one taken down; each error but the timeout, with nothing saved; a
+  canceled lookup.
+- `library`: rename and delete remove the saved radio.
 - `tui`: `S` shows the finding status and opens the checklist; `space`, `a` and `enter` download the ticked songs
   in order and queue them; `esc` and an empty `enter` fetch nothing; songs in the library can't be ticked; a
   failed lookup alerts; in the queue box `S` uses the playing song or the highlighted coming song.
-- `mcp`: `similar_songs` returns the ranked songs with `in_library` and `fetch`; a lookup error is a tool error.
-- `cli`: `encore similar` prints the ranked songs with how to add each; an error goes to stderr with exit 1.
+- `mcp`: `similar_songs` returns the songs in order with `in_library` and `fetch`; a lookup error is a tool error.
+- `cli`: `encore similar` prints the songs with how to add each; an error goes to stderr with exit 1.

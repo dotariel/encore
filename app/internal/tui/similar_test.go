@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"encore/internal/enrich"
+	"encore/internal/fetch"
 	"encore/internal/library"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -15,10 +15,10 @@ import (
 )
 
 type fakeSimilar struct {
-	SimilarFunc func(seed library.Track) ([]enrich.Candidate, error)
+	SimilarFunc func(seed library.Track) ([]fetch.Candidate, error)
 }
 
-func (f fakeSimilar) Similar(_ context.Context, seed library.Track, _ []library.Track, _ int) ([]enrich.Candidate, error) {
+func (f fakeSimilar) Similar(_ context.Context, seed library.Track, _ []library.Track, _ int) ([]fetch.Candidate, error) {
 	return f.SimilarFunc(seed)
 }
 
@@ -28,17 +28,17 @@ func (f fakeSimilar) Similar(_ context.Context, seed library.Track, _ []library.
 func beforeEachSimilar(t *testing.T) (m *Model, fetched, seeds *[]string) {
 	m, _, f := beforeEach(t)
 	fetched, seeds = &[]string{}, &[]string{}
-	m.UseSimilar(fakeSimilar{SimilarFunc: func(seed library.Track) ([]enrich.Candidate, error) {
+	m.UseSimilar(fakeSimilar{SimilarFunc: func(seed library.Track) ([]fetch.Candidate, error) {
 		*seeds = append(*seeds, seed.ID)
-		return []enrich.Candidate{
-			{Artist: "Donna Summer", Title: "Hot Stuff", Fetch: "Donna Summer - Hot Stuff", Reason: "shares disco"},
-			{Artist: "Cher", Title: "Believe", Fetch: "Cher - Believe", LibraryID: "c", Reason: "same era (1998)"},
-			{Artist: "Earth, Wind & Fire", Title: "September", Fetch: "https://ewf.bandcamp.com/track/september", Reason: "shares funk"},
+		return []fetch.Candidate{
+			{Artist: "Donna Summer", Title: "Hot Stuff", Fetch: "Donna Summer - Hot Stuff", Reason: "more by Donna Summer"},
+			{Artist: "Cher", Title: "Believe", Fetch: "Cher - Believe", LibraryID: "c"},
+			{Artist: "Earth, Wind & Fire", Title: "September", Fetch: "https://www.youtube.com/watch?v=september"},
 		}, nil
 	}})
 	f.FetchFunc = func(_ context.Context, input string) (library.Track, error) {
 		*fetched = append(*fetched, input)
-		id := map[string]string{"Donna Summer - Hot Stuff": "d", "https://ewf.bandcamp.com/track/september": "e"}[input]
+		id := map[string]string{"Donna Summer - Hot Stuff": "d", "https://www.youtube.com/watch?v=september": "e"}[input]
 		artist, title, _ := strings.Cut(map[string]string{"d": "Donna Summer - Hot Stuff", "e": "Earth, Wind & Fire - September"}[id], " - ")
 		writeTrack(t, m.lib.Dir, id, artist, title)
 		return library.Track{ID: id, Artist: artist, Title: title}, nil
@@ -77,12 +77,15 @@ func TestSFindsSongsLikeTheSelectedOneAndEnterDownloadsTheTickedInOrder(t *testi
 	if finding != "Finding songs like Blondie - Call Me…" || strings.Join(*seeds, ",") != "b" {
 		t.Errorf("status %q, seeds %v", finding, *seeds)
 	}
-	for _, want := range []string{"Songs like Blondie - Call Me", "3 songs, 1 in your library", "[ ] Donna Summer - Hot Stuff  shares disco", "[·] Cher - Believe  in library; same era (1998)"} {
+	for _, want := range []string{"Songs like Blondie - Call Me", "3 songs, 1 in your library", "[ ] Donna Summer - Hot Stuff  more by Donna Summer", "[·] Cher - Believe  in library"} {
 		if !strings.Contains(open, want) {
 			t.Errorf("checklist lacks %q:\n%s", want, open)
 		}
 	}
-	if strings.Join(*fetched, ",") != "Donna Summer - Hot Stuff,https://ewf.bandcamp.com/track/september" {
+	if _, row, ok := strings.Cut(open, "[ ] Earth, Wind & Fire - September"); !ok || strings.TrimSpace(strings.Split(row, "│")[0]) != "" {
+		t.Errorf("want September with no reason:\n%s", open)
+	}
+	if strings.Join(*fetched, ",") != "Donna Summer - Hot Stuff,https://www.youtube.com/watch?v=september" {
 		t.Errorf("fetched %v, want Hot Stuff then September, never Believe", *fetched)
 	}
 	upNext := m.state.Queue.UpNext
@@ -100,7 +103,7 @@ func TestATicksEverySongTheLibraryLacks(t *testing.T) {
 	runAll(m, press(m, "S"))
 	runAll(m, press(m, "a", "enter"))
 
-	if strings.Join(*fetched, ",") != "Donna Summer - Hot Stuff,https://ewf.bandcamp.com/track/september" {
+	if strings.Join(*fetched, ",") != "Donna Summer - Hot Stuff,https://www.youtube.com/watch?v=september" {
 		t.Errorf("fetched %v", *fetched)
 	}
 }
@@ -130,8 +133,8 @@ func TestNothingIsFetchedOnEscAnEmptyEnterOrNoSong(t *testing.T) {
 func TestSongsInTheLibraryCannotBeTickedAndAnAllKnownListSaysSo(t *testing.T) {
 	m, fetched, _ := beforeEachSimilar(t)
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
-	m.UseSimilar(fakeSimilar{SimilarFunc: func(library.Track) ([]enrich.Candidate, error) {
-		return []enrich.Candidate{{Artist: "Cher", Title: "Believe", Fetch: "Cher - Believe", LibraryID: "c", Reason: "same era"}}, nil
+	m.UseSimilar(fakeSimilar{SimilarFunc: func(library.Track) ([]fetch.Candidate, error) {
+		return []fetch.Candidate{{Artist: "Cher", Title: "Believe", Fetch: "Cher - Believe", LibraryID: "c"}}, nil
 	}})
 
 	runAll(m, press(m, "S"))
@@ -145,13 +148,13 @@ func TestSongsInTheLibraryCannotBeTickedAndAnAllKnownListSaysSo(t *testing.T) {
 
 func TestAFailedLookupAlertsAndOpensNothing(t *testing.T) {
 	m, _, _ := beforeEachSimilar(t)
-	m.UseSimilar(fakeSimilar{SimilarFunc: func(library.Track) ([]enrich.Candidate, error) {
-		return nil, errors.New(`MusicBrainz doesn't know the artist "Abba"`)
+	m.UseSimilar(fakeSimilar{SimilarFunc: func(library.Track) ([]fetch.Candidate, error) {
+		return nil, errors.New(`YouTube doesn't know Abba - Waterloo`)
 	}})
 
 	runAll(m, press(m, "S"))
 
-	if m.mode != normal || m.status != `Couldn't find songs like Abba - Waterloo: MusicBrainz doesn't know the artist "Abba"` {
+	if m.mode != normal || m.status != `Couldn't find songs like Abba - Waterloo: YouTube doesn't know Abba - Waterloo` {
 		t.Errorf("mode %v status %q", m.mode, m.status)
 	}
 }
@@ -172,6 +175,20 @@ func TestAFailedDownloadDoesNotStopTheRest(t *testing.T) {
 
 	if len(*fetched) != 2 || len(m.state.Queue.UpNext) != 1 || m.state.Queue.UpNext[0].ID != "e" {
 		t.Errorf("fetched %v, up next %+v", *fetched, m.state.Queue.UpNext)
+	}
+}
+
+func TestAFailedDownloadIsNamedByItsSongNotItsLink(t *testing.T) {
+	m, _, _ := beforeEachSimilar(t)
+	m.fetcher = fakeFetcher{FetchFunc: func(context.Context, string) (library.Track, error) {
+		return library.Track{}, errors.New("no match")
+	}}
+
+	runAll(m, press(m, "S"))
+	runAll(m, press(m, "G", "j", "j", "space", "enter"))
+
+	if m.status != "Couldn't add Earth, Wind & Fire - September: no match" || len(m.fetching) != 0 {
+		t.Errorf("status %q, still fetching %v", m.status, m.fetching)
 	}
 }
 

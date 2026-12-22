@@ -8,16 +8,13 @@ import (
 	"os"
 	"os/signal"
 
-	"encore/internal/enrich"
+	"encore/internal/fetch"
 	"encore/internal/library"
 	"encore/internal/tui"
 )
 
-// newSimilar is swapped in tests, which never reach MusicBrainz or ListenBrainz.
-var newSimilar = func(s library.Settings) tui.SimilarFinder {
-	contact, _ := s.ContactValue()
-	return enrich.NewFinder(enrich.Options{Version: Version(), Contact: contact})
-}
+// newSimilar is swapped in tests, which never reach YouTube.
+var newSimilar = func(lib *library.Library) tui.SimilarFinder { return fetch.NewFinder(lib) }
 
 func similarCommand(lib *library.Library, query string, out io.Writer) error {
 	if query == "" {
@@ -33,7 +30,7 @@ func similarCommand(lib *library.Library, query string, out io.Writer) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	found, err := newSimilar(lib.Settings()).Similar(ctx, seed, tracks, 0)
+	found, err := newSimilar(lib).Similar(ctx, seed, tracks, 0)
 	if err != nil {
 		return err
 	}
@@ -43,7 +40,11 @@ func similarCommand(lib *library.Library, query string, out io.Writer) error {
 		if c.LibraryID != "" {
 			how = "in the library (" + c.LibraryID + ")"
 		}
-		fmt.Fprintf(out, "%3d. %s  (%s)\n     %s\n", i+1, c.Name(), c.Reason, how)
+		why := ""
+		if c.Reason != "" {
+			why = "  (" + c.Reason + ")"
+		}
+		fmt.Fprintf(out, "%3d. %s%s\n     %s\n", i+1, c.Name(), why, how)
 	}
 	return nil
 }

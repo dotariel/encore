@@ -12,7 +12,6 @@ import (
 	"testing"
 
 	"encore/internal/client"
-	"encore/internal/enrich"
 	"encore/internal/fetch"
 	"encore/internal/library"
 	"encore/internal/lyrics"
@@ -79,17 +78,17 @@ func writeTrack(t *testing.T, dir, id, artist, title string) {
 }
 
 type fakeSimilar struct {
-	SimilarFunc func(seed library.Track, limit int) ([]enrich.Candidate, error)
+	SimilarFunc func(seed library.Track, limit int) ([]fetch.Candidate, error)
 }
 
-func (f fakeSimilar) Similar(_ context.Context, seed library.Track, _ []library.Track, limit int) ([]enrich.Candidate, error) {
+func (f fakeSimilar) Similar(_ context.Context, seed library.Track, _ []library.Track, limit int) ([]fetch.Candidate, error) {
 	return f.SimilarFunc(seed, limit)
 }
 
 // beforeEach connects an MCP client to a server over a library of three songs, sorted
 // 1 Abba, 2 Blondie, 3 Blur.
 func beforeEach(t *testing.T) (*sdk.ClientSession, *fakePlayer, *fakeFetcher, *library.Library) {
-	return beforeEachWith(t, fakeSimilar{SimilarFunc: func(library.Track, int) ([]enrich.Candidate, error) {
+	return beforeEachWith(t, fakeSimilar{SimilarFunc: func(library.Track, int) ([]fetch.Candidate, error) {
 		return nil, errors.New("unexpected lookup")
 	}})
 }
@@ -161,6 +160,9 @@ func TestEveryToolIsListedAndDeletesAreMarkedDestructive(t *testing.T) {
 	var names, destructive []string
 	for _, tool := range res.Tools {
 		names = append(names, tool.Name)
+		if tool.Name == "similar_songs" && (tool.Annotations.ReadOnlyHint || !*tool.Annotations.OpenWorldHint) {
+			t.Errorf("similar_songs annotations %+v, want openWorldHint only: it saves the radio", tool.Annotations)
+		}
 		if tool.Annotations != nil && tool.Annotations.DestructiveHint != nil && *tool.Annotations.DestructiveHint {
 			destructive = append(destructive, tool.Name)
 		}
@@ -443,13 +445,13 @@ func TestGetLyricsReturnsTheWordsOrTheTimedText(t *testing.T) {
 	}
 }
 
-func TestSimilarSongsRanksMarksAndCapsTheLimit(t *testing.T) {
+func TestSimilarSongsKeepsTheOrderMarksAndCapsTheLimit(t *testing.T) {
 	var asked []string
-	s, _, _, _ := beforeEachWith(t, fakeSimilar{SimilarFunc: func(seed library.Track, limit int) ([]enrich.Candidate, error) {
+	s, _, _, _ := beforeEachWith(t, fakeSimilar{SimilarFunc: func(seed library.Track, limit int) ([]fetch.Candidate, error) {
 		asked = append(asked, fmt.Sprintf("%s %d", seed.ID, limit))
-		return []enrich.Candidate{
-			{Artist: "Pulp", Title: "Disco 2000", Year: 1995, Genres: []string{"britpop"}, Moods: []string{"upbeat"}, Reason: "shares britpop", Fetch: "Pulp - Disco 2000"},
-			{Artist: "Blondie", Title: "Call Me", Reason: "artist in library", Fetch: "Blondie - Call Me", LibraryID: "bbbbbbbbbbb"},
+		return []fetch.Candidate{
+			{Artist: "Pulp", Title: "Disco 2000", Reason: "more by Pulp", Fetch: "Pulp - Disco 2000"},
+			{Artist: "Blondie", Title: "Call Me", Fetch: "Blondie - Call Me", LibraryID: "bbbbbbbbbbb"},
 		}, nil
 	}})
 
@@ -461,22 +463,22 @@ func TestSimilarSongsRanksMarksAndCapsTheLimit(t *testing.T) {
 		t.Fatalf("error %v, asked %v, result %s", isErr, asked, text)
 	}
 	pulp, blondie := got.Songs[0], got.Songs[1]
-	if pulp.InLibrary || pulp.Fetch != "Pulp - Disco 2000" || strings.Join(pulp.Genres, ",") != "britpop,upbeat" || pulp.Reason != "shares britpop" {
+	if pulp.InLibrary || pulp.Fetch != "Pulp - Disco 2000" || pulp.Reason != "more by Pulp" {
 		t.Errorf("pulp %+v", pulp)
 	}
-	if !blondie.InLibrary || blondie.ID != "bbbbbbbbbbb" {
+	if !blondie.InLibrary || blondie.ID != "bbbbbbbbbbb" || blondie.Reason != "" {
 		t.Errorf("blondie %+v", blondie)
 	}
 }
 
 func TestSimilarSongsFailureIsAToolError(t *testing.T) {
-	s, _, _, _ := beforeEachWith(t, fakeSimilar{SimilarFunc: func(library.Track, int) ([]enrich.Candidate, error) {
-		return nil, errors.New("ListenBrainz has no songs like Blur - Song 2")
+	s, _, _, _ := beforeEachWith(t, fakeSimilar{SimilarFunc: func(library.Track, int) ([]fetch.Candidate, error) {
+		return nil, errors.New("YouTube has no songs like Blur - Song 2")
 	}})
 
 	text, isErr := call(t, s, "similar_songs", map[string]any{"song": "blur"})
 
-	if !isErr || !strings.Contains(text, "ListenBrainz has no songs like Blur - Song 2") {
+	if !isErr || !strings.Contains(text, "YouTube has no songs like Blur - Song 2") {
 		t.Errorf("error %v text %q", isErr, text)
 	}
 }

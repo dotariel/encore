@@ -258,7 +258,7 @@ func serveMCP(lib, leaf *library.Library) error {
 	if err := lib.TrimAgentLog(); err != nil {
 		fmt.Fprintln(os.Stderr, "trimming the agent log:", err)
 	}
-	s, disconnected := mcp.NewServer(lib, leaf, fetch.NewFetcher(lib), c, lyricsLooker, newSimilar(lib.Settings()), Version())
+	s, disconnected := mcp.NewServer(lib, leaf, fetch.NewFetcher(lib), c, lyricsLooker, newSimilar(lib), Version())
 	defer disconnected()
 	return s.Run(context.Background(), &sdk.StdioTransport{})
 }

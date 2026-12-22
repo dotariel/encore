@@ -226,7 +226,7 @@ Agents can play the same views ("play my liked songs", "something from the 80s")
 | `P` | Play the whole list as shown (view, playlist or filter results) as the queue; on a shelf, play that shelf |
 | `e` / `E` | Add the selected song to the end of the queue / clear what's coming |
 | `u` | The queue: what's playing and everything to come (`J`/`K` move, `x` removes, `S` finds songs like the highlighted one) |
-| `S` | Songs like the selected one, from ListenBrainz: tick them (`space`, `a` for all) and `enter` downloads them to the end of the queue |
+| `S` | Songs like the selected one, from YouTube Music's radio: tick them (`space`, `a` for all) and `enter` downloads them to the end of the queue |
 | `A` | Agents: who connected, from which folder, and what they did |
 | `/` | Filter the list as you type, `esc` clears it |
 | `tab` | Browse: All songs, Liked, Recently added, Most played, by shelf, artist, genre, tag or decade, and your playlists |
@@ -273,11 +273,10 @@ twice does nothing, because a song's ID comes from its contents. In the player, 
 file or folder on the terminal. A song added there goes to the end of the queue; a folder's songs go
 into the library without being queued.
 
-To grow the library from a song you like, press `S` on it. encore asks [ListenBrainz](https://listenbrainz.org)
-for songs by the same artist and similar ones, ranks them by the genres, sound and era of what you
-have, and lists them with why each was picked. Tick the ones you want and `enter` downloads them (from
-Bandcamp when ListenBrainz knows the song's page there) to the end of the queue. `encore similar danger zone`
-prints the same list.
+To grow the library from a song you like, press `S` on it. encore lists the radio YouTube Music
+builds from that song and marks the songs in your library. Tick the ones you want and `enter` downloads them to the
+end of the queue. The list is kept for a week, so asking again is instant. `encore similar danger zone` prints the
+same list.
 
 Each new song gets measured once. Its loudness levels it, so a quiet 1970s master and a loud 2020s
 single play at about the same level (-14 LUFS); its outline becomes the seek bar; and its sound is what
@@ -300,7 +299,7 @@ encore list --tag focus --instrumental --bpm 70-110
 encore tag danger zone +deploy-celebration
 encore like danger zone       # or dislike
 encore lyrics danger zone     # --synced keeps the timings
-encore similar danger zone    # songs like it on ListenBrainz, with how to add each
+encore similar danger zone    # songs like it from YouTube, with how to add each
 encore agents                 # who connected and what they did
 encore config                 # every setting; encore config theme encore
 ```
@@ -328,7 +327,7 @@ want after upgrading.
 |---|---|
 | Library | `~/.encore/library`, or `ENCORE_LIBRARY` |
 | Songs | `<id>.m4a` and `<id>.json` (title, artist, duration, gain, sound, genres, moods, tags, likes) |
-| Per-song extras | `<id>.outline` (seek bar shape), `<id>.lrc` (timed lyrics), `<id>.txt` (lyrics without timings), `<id>.nolyrics` (looked up, none found), `<id>.jpg` (cover), `<id>.nocover` (none on YouTube) |
+| Per-song extras | `<id>.outline` (seek bar shape), `<id>.lrc` (timed lyrics), `<id>.txt` (lyrics without timings), `<id>.nolyrics` (looked up, none found), `<id>.jpg` (cover), `<id>.nocover` (none on YouTube), `<id>.radio` (songs like it, used for a week) |
 | Playlists | `playlists/<name>.json` |
 | Settings | `settings.json`: playback, look, lookup and server settings ([every key](docs/specs/settings.md)), readable only by you; change them with `,` or `encore config`, the volume with `+`/`-` or `encore volume` |
 | Listening history | `history.jsonl` and `stats.json` |

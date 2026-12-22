@@ -65,7 +65,7 @@ tool's structured content and as text. Tools that only read are annotated `readO
 | `describe_song` | `song`, `description` | the song | One line, at most 200 characters; empty clears it. |
 | `get_lyrics` | `song`, `synced?`, `refresh?` | `{song, lyrics, timed}` | The words, or the LRC text with `synced`; looked up on LRCLIB once, then cached ([lyrics.md](lyrics.md)). No lyrics is an error. |
 | `add_song` | `request` (words or a link) | the saved song | Runs yt-dlp and returns once the file is saved, so `play` can follow straight away and a failure is this tool's error. Can take a minute; when the call carries a progress token it sends a progress notification every 5 seconds, and it honors cancellation through the request context. |
-| `similar_songs` | `song`, `limit?` (20 when unset, at most 50) | `{seed, songs: [{artist, title, reason, year, genres, in_library, id, fetch}]}`, best first | Looked up on MusicBrainz and ListenBrainz and ranked as [similar.md](similar.md) says. `fetch` is what to pass `add_song`; `id` is set for songs the library holds. Annotated `readOnlyHint` and `openWorldHint`. A failed lookup is a tool error. |
+| `similar_songs` | `song`, `limit?` (20 when unset, at most 50) | `{seed, songs: [{artist, title, reason?, in_library, id?, fetch}]}`, in YouTube's order | The song's YouTube Music radio, as [similar.md](similar.md) says. `fetch` is what to pass `add_song`; `id` is set for songs the library holds. Annotated `openWorldHint`; it saves the radio, so not `readOnlyHint`. A failed lookup is a tool error. |
 | `rename_song` | `song`, `artist`, `title` | the renamed song | |
 | `delete_song` | `song` | `{deleted}` | Annotated `destructiveHint`. Also removes it from every playlist, as `library.Delete` does. |
 | `list_playlists` | | `{playlists: [{name, songs}]}` | |
@@ -103,7 +103,7 @@ agent can start music from nothing; Claude Code asks before each call unless the
 |---|---|
 | Text matches several songs | Tool error listing up to 10 matches as `n. Artist - Title`. |
 | No match | Tool error `no song matches "<text>"`. |
-| yt-dlp or ffmpeg missing | Tool error with the `brew install yt-dlp ffmpeg` hint from `fetch.CheckTools`. |
+| yt-dlp or ffmpeg missing | Tool error with the `brew install yt-dlp ffmpeg` hint from `fetch.CheckTools`; `similar_songs` needs and names only yt-dlp. |
 | Server could not start (playback tools) | Tool error `could not start the server: see <log path>`. |
 | A playback request the server refuses | Tool error with the server's text, for example `"x": no playlist by that name`. |
 | Server reply takes over 2 seconds | Tool error `the encore server did not answer`. |
@@ -122,7 +122,7 @@ with the same file, which is harmless.
   fetcher and a fake player that records requests: the tool list and annotations, filtering, ambiguous
   references, `add_song` telling the server, playlist order, `play` resolving songs and playlists and
   starting the server, seek, volume and shuffle requests, `now_playing` with no server, a rename
-  of the playing playlist, and `similar_songs` against a fake finder: ranked songs marked in the library,
+  of the playing playlist, and `similar_songs` against a fake finder: songs in order, marked in the library,
   the limit capped, and a failed lookup as a tool error.
 
 ## Out of scope
@@ -131,4 +131,4 @@ with the same file, which is harmless.
 - MCP over HTTP or anything reachable off this machine.
 - Resources and prompts. Tools cover the use cases; `list_songs` is cheap enough that a resource adds
   nothing yet.
-- Search outside YouTube Music, other than `similar_songs`' lookups on MusicBrainz and ListenBrainz.
+- Search outside YouTube.

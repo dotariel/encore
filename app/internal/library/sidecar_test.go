@@ -50,18 +50,21 @@ func TestLyricsCacheKnowsFoundAndNotFound(t *testing.T) {
 	}
 }
 
-func TestRenameForgetsLyricsAndDeleteRemovesEverySidecar(t *testing.T) {
+func TestRenameForgetsLyricsAndTheRadioAndDeleteRemovesEverySidecar(t *testing.T) {
 	l := beforeEachSong(t)
 	l.SaveNoLyrics("a")
+	l.SaveRadio("a", []byte("x"))
 	l.SaveAnalysis("a", 0, []byte{9}, nil)
 	track, _ := l.Get("a")
 
 	renamed, err := l.Rename(track, "ABBA", "Waterloo")
 	_, known := l.Lyrics("a")
-	if err != nil || known {
-		t.Errorf("rename err %v, lyrics still known %v", err, known)
+	_, _, radio := l.Radio("a")
+	if err != nil || known || radio {
+		t.Errorf("rename err %v, lyrics still known %v, radio still saved %v", err, known, radio)
 	}
 	l.SaveLyrics("a", "x")
+	l.SaveRadio("a", []byte("x"))
 	if err := l.Delete(renamed); err != nil {
 		t.Fatal(err)
 	}

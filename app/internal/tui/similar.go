@@ -4,21 +4,21 @@ import (
 	"context"
 	"fmt"
 
-	"encore/internal/enrich"
+	"encore/internal/fetch"
 	"encore/internal/library"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 )
 
-// SimilarFinder looks up songs like one in the library; enrich.Finder does.
+// SimilarFinder looks up songs like one in the library; fetch.Finder does.
 type SimilarFinder interface {
-	Similar(ctx context.Context, seed library.Track, tracks []library.Track, limit int) ([]enrich.Candidate, error)
+	Similar(ctx context.Context, seed library.Track, tracks []library.Track, limit int) ([]fetch.Candidate, error)
 }
 
 type similarMsg struct {
 	seed  library.Track
-	found []enrich.Candidate
+	found []fetch.Candidate
 	err   error
 }
 
@@ -77,7 +77,7 @@ func (m *Model) similarKey(msg tea.KeyMsg) tea.Cmd {
 		var cmds []tea.Cmd
 		for i, c := range m.similarFound {
 			if m.similarTicked[i] {
-				cmds = append(cmds, m.add(c.Fetch))
+				cmds = append(cmds, m.fetch(c.Name(), c.Fetch))
 			}
 		}
 		if len(cmds) == 0 {
@@ -110,7 +110,8 @@ func (m *Model) similarBox() []string {
 		mark, why := "[ ] ", c.Reason
 		switch {
 		case c.LibraryID != "":
-			mark, why = "[·] ", "in library; "+c.Reason
+			mark = "[·] "
+			why = "in library"
 		case m.similarTicked[i]:
 			mark = "[x] "
 		}

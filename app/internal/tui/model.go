@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"encore/internal/client"
-	"encore/internal/enrich"
 	"encore/internal/fetch"
 	"encore/internal/library"
 	"encore/internal/lyrics"
@@ -182,7 +181,7 @@ type Model struct {
 	// similar finds songs like one for S; the checklist shows what it found for similarSeed.
 	similar       SimilarFinder
 	similarSeed   library.Track
-	similarFound  []enrich.Candidate
+	similarFound  []fetch.Candidate
 	similarTicked []bool
 	similarCursor int
 }
@@ -870,12 +869,17 @@ func (m *Model) add(input string) tea.Cmd {
 			return m.importFolder(path)
 		}
 	}
-	m.fetching = append(m.fetching, input)
-	m.status = "Finding " + input + "…"
+	return m.fetch(input, input)
+}
+
+// fetch adds a song from input, called name on screen: a link says nothing to the person.
+func (m *Model) fetch(name, input string) tea.Cmd {
+	m.fetching = append(m.fetching, name)
+	m.status = "Finding " + name + "…"
 	fetcher := m.fetcher
 	return func() tea.Msg {
 		t, err := fetcher.Fetch(context.Background(), input)
-		return fetchedMsg{input: input, track: t, err: err}
+		return fetchedMsg{input: name, track: t, err: err}
 	}
 }
 

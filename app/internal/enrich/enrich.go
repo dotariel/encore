@@ -28,10 +28,10 @@ type Enricher struct {
 
 // Options name the services; tests point them at fakes.
 type Options struct {
-	Version, Contact, LastfmKey                string
-	MusicBrainzURL, LastfmURL, ListenBrainzURL string
-	HTTP                                       *http.Client
-	Lyrics                                     Lyrics
+	Version, Contact, LastfmKey string
+	MusicBrainzURL, LastfmURL   string
+	HTTP                        *http.Client
+	Lyrics                      Lyrics
 }
 
 // withDefaults fills the services' public addresses and a client with a timeout.
@@ -44,9 +44,6 @@ func (o Options) withDefaults() Options {
 	}
 	if o.LastfmURL == "" {
 		o.LastfmURL = "https://ws.audioscrobbler.com"
-	}
-	if o.ListenBrainzURL == "" {
-		o.ListenBrainzURL = "https://api.listenbrainz.org"
 	}
 	return o
 }

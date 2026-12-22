@@ -188,8 +188,7 @@ func (f *Fetcher) cached(req Request) (library.Track, bool) {
 }
 
 func (f *Fetcher) search(ctx context.Context, words string) (library.Track, error) {
-	music := "https://music.youtube.com/search?q=" + url.QueryEscape(words) + "#songs"
-	t, err := f.download(ctx, music)
+	t, err := f.download(ctx, musicSearchLink(words))
 	if err == nil {
 		return t, nil
 	}
@@ -300,6 +299,9 @@ func parsePrinted(stdout []byte) (library.Track, bool) {
 		return library.Track{}, false
 	}
 	artist := firstNonEmpty(printed.Artist, strings.TrimSuffix(strings.TrimSpace(printed.Uploader), " - Topic"))
+	if firstNonEmpty(printed.Artist, printed.Track) == "" {
+		artist, title = splitName(printed.Uploader, title)
+	}
 	// Video titles often lead with the artist, which the name already shows.
 	if rest, ok := cutPrefixFold(title, artist+" - "); ok && artist != "" && rest != "" {
 		title = rest
