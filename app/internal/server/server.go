@@ -396,6 +396,8 @@ func (s *Server) ids(source, filter string) ([]string, error) {
 			return nil, err
 		}
 		tracks = p.Songs(tracks)
+	} else {
+		tracks = library.ByShelf(tracks)
 	}
 	if filter != "" {
 		tracks = library.Match(tracks, filter)

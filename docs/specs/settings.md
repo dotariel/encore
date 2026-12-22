@@ -54,6 +54,7 @@ modals: a framed box centered on the screen, in groups.
 | Last.fm API key | `lastfm_key` | text | none | the next background pass |
 | Exit when idle after | `idle_minutes` | 10, 30, 60, 120, never | 30 | the server's next idle check |
 | Media keys | `media_keys` | on, off | on | within a second, without a restart ([media keys](media-keys.md)) |
+| Open shelves | `open_shelves` | shelf names, set by folding in the list, not in the modal | none | at once ([shelves](shelves.md)) |
 | Volume | `volume` | set with `+`/`-`, not in the modal | 100% | at once |
 
 - Environment variables win over the file when set (`ENCORE_LASTFM_KEY`, `ENCORE_CONTACT`), and the modal shows

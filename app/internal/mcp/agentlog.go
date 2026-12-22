@@ -168,6 +168,11 @@ func summarize(tool string, args map[string]any, result string) string {
 		return "cleared the like on " + arg("song")
 	case "tag_songs":
 		return "tagged " + list(args["songs"]) + tags(args["add"], "+") + tags(args["remove"], "-")
+	case "shelve_songs":
+		if arg("shelf") == "" {
+			return "took " + list(args["songs"]) + " off its shelf"
+		}
+		return "shelved " + list(args["songs"]) + " on " + arg("shelf")
 	case "describe_song":
 		return "described " + arg("song")
 	case "add_song":

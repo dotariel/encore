@@ -96,7 +96,7 @@ adds shows up in an open TUI.
 | `state` | | Nothing. |
 | `frame` | `samples` | The state, plus the last `samples` mono samples heard (at most 4096), as base64 little-endian int16. The TUI calls it every tick for the visualizer. |
 | `play` | `id` | Plays the song now: it goes into the queue right after the current song (or at the end once the queue ended) and becomes current, so what was coming still follows it. |
-| `play_list` | `source?`, `filter?`, `id?` | Replaces the whole queue with a [view](browse.md) (`@liked`, `@artist:Abba`), a playlist, or All songs when absent, narrowed by `filter` (the TUI's `/` text), in its order (mixed when shuffle is on), and plays from its first song, or from `id`, which must be in it. A source with no songs is an error. |
+| `play_list` | `source?`, `filter?`, `id?` | Replaces the whole queue with a [view](browse.md) (`@liked`, `@artist:Abba`), a playlist, or All songs [shelf by shelf](shelves.md) when absent, narrowed by `filter` (the TUI's `/` text), in its order (mixed when shuffle is on), and plays from its first song, or from `id`, which must be in it. A source with no songs is an error. |
 | `pause`, `resume`, `toggle` | | `resume` (and `toggle` when stopped) plays the queue's current song, or its first when nothing has played yet. With nothing left to play it is an error: `the queue is empty: play a song, or add one with e`. |
 | `next`, `previous` | | Moves through the queue. `next` past the last song stops the music; `previous` on the first replays it. |
 | `seek` | `to` or `by` (seconds) | Clamped to the song, as `Player.Seek` does now. |
@@ -165,7 +165,7 @@ adds shows up in an open TUI.
   through the list never waits on the server. A key that is a server command (`space`, `+`, `n`) waits
   for its own reply. A `frame` reply that left the server before one of the TUI's own requests is
   dropped, so it never undoes a volume, pause or seek.
-- Opening the TUI while music plays puts the cursor on the playing song. The song is on the stage.
+- Opening the TUI while music plays puts the cursor on the playing song, or on its [shelf](shelves.md) when that is folded. The song is on the stage.
 - `frame` never starts a server. When the server goes away (it was stopped elsewhere, or crashed), the
   stage says `Server stopped` and the next playback key starts a new one.
 - After changing the library (add, rename, delete, import, any playlist edit) it sends `reload`, and it

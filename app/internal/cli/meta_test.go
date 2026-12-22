@@ -61,6 +61,23 @@ func TestTagLikeAndDescribeChangeASong(t *testing.T) {
 	}
 }
 
+func TestShelfPlacesASongAndEmptyClearsIt(t *testing.T) {
+	lib, _ := beforeEach(t)
+
+	placed := runCLI("", "shelf", "danger zone", "80s & classics")
+	a, _ := library.NewLibrary(lib).Get("aaaaaaaaaaa")
+	cleared := runCLI("", "shelf", "danger zone", "")
+	after, _ := library.NewLibrary(lib).Get("aaaaaaaaaaa")
+	missing := runCLI("", "shelf", "danger zone")
+
+	if a.Shelf != "80s & classics" || !strings.Contains(placed.out, "shelf: 80s & classics") {
+		t.Errorf("shelf %q, printed %q", a.Shelf, placed.out)
+	}
+	if cleared.code != 0 || after.Shelf != "" || missing.code == 0 {
+		t.Errorf("cleared %d %q, no name given %d", cleared.code, after.Shelf, missing.code)
+	}
+}
+
 type fakeEnricher struct {
 	SaveFunc func(t library.Track) (library.Track, error)
 }

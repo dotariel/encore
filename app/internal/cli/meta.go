@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -177,6 +178,9 @@ func details(t library.Track, s library.Stat) string {
 	}
 	if len(t.Moods) > 0 {
 		parts = append(parts, strings.Join(t.Moods, ", "))
+	}
+	if on := cmp.Or(t.On, t.Shelf); on != "" {
+		parts = append(parts, "shelf: "+on)
 	}
 	if len(t.Tags) > 0 {
 		parts = append(parts, "#"+strings.Join(t.Tags, " #"))

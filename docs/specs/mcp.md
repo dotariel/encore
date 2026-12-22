@@ -40,7 +40,8 @@ them, use `enqueue` for "after this one", never stop the music unasked, and pick
 several songs. Then starting filters for common tasks (focus, debugging, celebrating, winding down), to prefer
 songs tagged for the task, and to record the person's reactions with `like_song` and `tag_songs`. Then
 activities: turn "I like this when I'm working on X" into a tag, reusing one from `list_tags`; turn "not this one
-when I'm doing X" into the avoid tag `not:X`; and ask for an activity's tag first when the person starts it. Every request
+when I'm doing X" into the avoid tag `not:X`; and ask for an activity's tag first when the person starts it. Last, [shelves](shelves.md): correct a wrong or missing
+guess with `shelve_songs`, using a shelf already in use unless the person asks for a new one. Every request
 the MCP server sends the playback server carries `from: agent`, so the history knows the agent picked it. No
 tool changes [settings](settings.md): they are the person's.
 
@@ -56,9 +57,10 @@ tool's structured content and as text. Tools that only read are annotated `readO
 
 | Tool | Input | Result | Notes |
 |---|---|---|---|
-| `list_songs` | `query?` and the filters in [song-metadata.md](song-metadata.md) | `{songs: [...]}`, each with `album`, `year`, `genres`, `moods`, `tags`, `description`, `liked`, `sound` (its features) and `listens` (its counters) | Disliked songs are left out unless `liked: false`; an unknown sort is an error. |
+| `list_songs` | `query?` and the filters in [song-metadata.md](song-metadata.md) | `{songs: [...]}`, each with `album`, `year`, `genres`, `moods`, `tags`, `description`, `shelf`, `liked`, `sound` (its features) and `listens` (its counters) | Disliked songs are left out unless `liked: false`; an unknown sort is an error. |
 | `like_song` | `song`, `liked` (true, false or null) | the song | |
 | `tag_songs` | `songs`, `add?`, `remove?` | the songs | Every song is resolved before any change, so a bad name changes nothing. |
+| `shelve_songs` | `songs`, `shelf` | the songs | Puts them on one [shelf](shelves.md); an empty `shelf` goes back to the guess. Resolves every song first, as `tag_songs` does. |
 | `list_tags` | | `{tags: [{tag, songs}]}` | Most used first. |
 | `describe_song` | `song`, `description` | the song | One line, at most 200 characters; empty clears it. |
 | `get_lyrics` | `song`, `synced?`, `refresh?` | `{song, lyrics, timed}` | The words, or the LRC text with `synced`; looked up on LRCLIB once, then cached ([lyrics.md](lyrics.md)). No lyrics is an error. |

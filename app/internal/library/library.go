@@ -47,6 +47,9 @@ type Track struct {
 	// Tags and Description are what the person or an agent says a song is for.
 	Tags        []string `json:"tags,omitempty"`
 	Description string   `json:"description,omitempty"`
+	// Shelf is the group of All songs the person or an agent put the song in; empty leaves
+	// it to a guess.
+	Shelf string `json:"shelf,omitempty"`
 	// Liked is nil until the person says; false means "don't pick this for me".
 	Liked    *bool     `json:"liked,omitempty"`
 	Analysis *Features `json:"analysis,omitempty"`
@@ -58,6 +61,9 @@ type Track struct {
 	Size int64  `json:"-"`
 	// Added is when the song's file was saved to the library.
 	Added time.Time `json:"-"`
+	// On is the shelf the song shows on, chosen or guessed. Only Load sets it, since a guess
+	// needs the whole library.
+	On string `json:"-"`
 }
 
 func (t Track) Name() string {
@@ -108,6 +114,7 @@ func (l *Library) Load() ([]Track, error) {
 		}
 	}
 	sortTracks(tracks)
+	shelve(tracks)
 	return tracks, nil
 }
 

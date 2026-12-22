@@ -82,7 +82,11 @@ func (m *Model) stageWidth() int {
 // leftPanel pads the list or the picker by a row above and keeps its keys on the last row.
 func (m *Model) leftPanel() []string {
 	body := m.list()
-	keys := m.keyHints([][2]string{{"enter", "play"}, {"/", "filter"}})
+	enter := "play"
+	if r := m.row(); r.shelf != "" {
+		enter = map[bool]string{true: "fold", false: "open"}[m.isOpen(r.shelf)]
+	}
+	keys := m.keyHints([][2]string{{"enter", enter}, {"/", "filter"}})
 	if len(m.fetching) > 0 {
 		keys = m.st.status.Render(fmt.Sprintf("finding %d…", len(m.fetching)))
 	}
@@ -152,15 +156,24 @@ func (m *Model) list() string {
 			lines = append(lines, "  "+m.st.dim.Render(line))
 		}
 	}
-	end := min(m.offset+m.pageSize(), len(m.visible))
-	for i := m.offset; i < end; i++ {
-		lines = append(lines, m.entry(i, m.visible[i])...)
+	left := m.rowLines()
+	for i := m.offset; i < len(m.rows) && m.rows[i].height() <= left; i++ {
+		left -= m.rows[i].height()
+		if r := m.rows[i]; r.shelf != "" {
+			lines = append(lines, m.shelfHeading(i, r))
+		} else {
+			lines = append(lines, m.entry(i, r.track)...)
+		}
 	}
 	return strings.Join(lines, "\n")
 }
 
 func (m *Model) entry(i int, t library.Track) []string {
-	w := m.listWidth() - 4
+	indent := ""
+	if m.shelved() {
+		indent = "    "
+	}
+	w := m.listWidth() - 4 - len(indent)
 	note := ""
 	if t.ID == m.playingID() {
 		note = m.st.key.Render("♪ ")
@@ -175,8 +188,8 @@ func (m *Model) entry(i int, t library.Track) []string {
 	title := ansi.Truncate(t.Title, w-lipgloss.Width(note)-lipgloss.Width(heart)-1, "…")
 	pad := strings.Repeat(" ", max(w-lipgloss.Width(note)-lipgloss.Width(title)-lipgloss.Width(heart), 1))
 	return []string{
-		m.edge(i == m.cursor) + note + m.st.bright.Render(title) + pad + m.st.status.Render(heart),
-		m.edge(i == m.cursor) + m.st.dim.Render(artist+gap+length),
+		m.edge(i == m.cursor) + indent + note + m.st.bright.Render(title) + pad + m.st.status.Render(heart),
+		m.edge(i == m.cursor) + indent + m.st.dim.Render(artist+gap+length),
 	}
 }
 
@@ -367,7 +380,7 @@ func (m *Model) transport() string {
 
 // bottomLine is the prompt while typing, else the latest message, else the keys.
 func (m *Model) bottomLine() string {
-	if m.mode == filtering || m.mode == adding || m.mode == renaming || m.mode == naming || m.mode == renamingPlaylist || m.mode == tagging {
+	if m.mode == filtering || m.mode == adding || m.mode == renaming || m.mode == naming || m.mode == renamingPlaylist || m.mode == tagging || m.mode == shelving {
 		return m.input.View()
 	}
 	if m.status != "" {

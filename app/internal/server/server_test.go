@@ -177,6 +177,24 @@ func TestPlayListReplacesTheQueueAndStopsAfterItsLastSong(t *testing.T) {
 	}
 }
 
+func TestAllSongsQueueShelfByShelf(t *testing.T) {
+	s, p, lib := beforeEach(t)
+	for id, name := range map[string]string{"a": "Pop", "b": "Rock", "c": "Pop", "d": "House"} {
+		if _, err := lib.UpdateTrack(id, func(t *library.Track) error { return library.SetShelf(t, name) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	do(t, s, protocol.Request{Cmd: protocol.PlayList})
+	for range 3 {
+		do(t, s, protocol.Request{Cmd: protocol.Next})
+	}
+
+	if p.playedIDs() != "d,a,c,b" {
+		t.Errorf("played %s, want House, Pop, then Rock", p.playedIDs())
+	}
+}
+
 func TestPlayingAViewQueuesItsSongs(t *testing.T) {
 	s, p, lib := beforeEach(t)
 	for _, id := range []string{"a", "c"} {
@@ -778,7 +796,11 @@ func TestTheServerFetchesCoversForYouTubeSongsThePlayingOneFirst(t *testing.T) {
 	ln, _ := Listen(sockPath(t))
 	go s.Serve(ln)
 
-	waitFor(t, func() bool { return lib.CoverLookedUp("bX9RMdcFQAw") && lib.CoverPath("hgQInx5xH5E") != "" })
+	waitFor(t, func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return len(asked) >= 3
+	})
 	time.Sleep(30 * time.Millisecond)
 
 	mu.Lock()

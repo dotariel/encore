@@ -16,6 +16,8 @@ type Settings struct {
 	Visualizer string   `json:"visualizer,omitempty"`
 	// HideList hides the player's song list, giving the stage the whole width.
 	HideList bool `json:"hide_list,omitempty"`
+	// OpenShelves are the shelves whose songs the player's list shows; the rest are folded.
+	OpenShelves []string `json:"open_shelves,omitempty"`
 	// Level and Captions are on unless set false; Enrich is off unless set true, since it
 	// sends song names to outside services.
 	Level    *bool `json:"level,omitempty"`

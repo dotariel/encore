@@ -46,7 +46,7 @@ func (m *Model) loadPlaylists() {
 	case m.view != nil:
 		m.source = m.view.Songs(m.tracks, m.lib.Stats(), time.Now())
 	case m.playlist == nil:
-		m.source = m.tracks
+		m.source = library.ByShelf(m.tracks)
 	default:
 		m.source = m.playlist.Songs(m.tracks)
 	}
@@ -179,13 +179,18 @@ func (m *Model) choose() tea.Cmd {
 	if !ok {
 		return m.promptPlaylist(naming, "New playlist name: ", "")
 	}
-	m.closePicker()
 	m.addTo(p)
 	return nil
 }
 
+// addTo adds the picker's song to p and closes the picker.
 func (m *Model) addTo(p library.Playlist) {
 	t := m.selected()
+	m.closePicker()
+	if t.ID == "" {
+		m.alert("Nothing added to " + p.Name + ": the song is no longer in the library")
+		return
+	}
 	_, added, err := m.lib.AddToPlaylist(p, t.ID)
 	switch {
 	case err != nil:
@@ -241,7 +246,6 @@ func (m *Model) playlistPromptKey(msg tea.KeyMsg) tea.Cmd {
 		return nil
 	}
 	if m.picker.purpose == pickAddTo {
-		m.closePicker()
 		m.addTo(p)
 		return nil
 	}

@@ -134,6 +134,22 @@ func call(t *testing.T, s *sdk.ClientSession, name string, args map[string]any) 
 	return strings.Join(text, "\n"), res.IsError
 }
 
+func TestShelveSongsMovesThemAllOrNoneAndShowsTheShelf(t *testing.T) {
+	s, _, _, lib := beforeEach(t)
+
+	moved, failed := call(t, s, "shelve_songs", map[string]any{"songs": []string{"1", "blondie"}, "shelf": "Classics"})
+	_, refused := call(t, s, "shelve_songs", map[string]any{"songs": []string{"1", "nobody"}, "shelf": "Other"})
+	listed, _ := call(t, s, "list_songs", map[string]any{"query": "blur"})
+
+	a, _ := lib.Get("aaaaaaaaaaa")
+	if failed || !refused || a.Shelf != "Classics" || strings.Count(moved, `"shelf":"Classics"`) != 2 {
+		t.Errorf("failed %v, refused %v, shelf %q, result %s", failed, refused, a.Shelf, moved)
+	}
+	if !strings.Contains(listed, `"shelf":"Not shelved"`) {
+		t.Errorf("listed %s", listed)
+	}
+}
+
 func TestEveryToolIsListedAndDeletesAreMarkedDestructive(t *testing.T) {
 	s, _, _, _ := beforeEach(t)
 
@@ -151,7 +167,7 @@ func TestEveryToolIsListedAndDeletesAreMarkedDestructive(t *testing.T) {
 	}
 	slices.Sort(names)
 	slices.Sort(destructive)
-	want := "add_song,add_to_playlist,clear_up_next,create_playlist,delete_playlist,delete_song,describe_song,enqueue,get_lyrics,import_files,import_from_leaf,like_song,list_playlists,list_songs,list_tags,mute,next,now_playing,pause,play,previous,remove_from_playlist,rename_playlist,rename_song,resume,seek,set_shuffle,set_volume,show_playlist,similar_songs,stop,tag_songs"
+	want := "add_song,add_to_playlist,clear_up_next,create_playlist,delete_playlist,delete_song,describe_song,enqueue,get_lyrics,import_files,import_from_leaf,like_song,list_playlists,list_songs,list_tags,mute,next,now_playing,pause,play,previous,remove_from_playlist,rename_playlist,rename_song,resume,seek,set_shuffle,set_volume,shelve_songs,show_playlist,similar_songs,stop,tag_songs"
 	if strings.Join(names, ",") != want || strings.Join(destructive, ",") != "delete_playlist,delete_song" {
 		t.Errorf("tools %v\ndestructive %v", names, destructive)
 	}

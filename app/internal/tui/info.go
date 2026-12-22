@@ -34,7 +34,7 @@ func (m *Model) infoKey(msg tea.KeyMsg) tea.Cmd {
 func (m *Model) infoBox(now time.Time) []string {
 	t := m.selected()
 	if fresh, err := m.lib.Get(t.ID); err == nil {
-		fresh.N, fresh.Size = t.N, t.Size
+		fresh.N, fresh.Size, fresh.On = t.N, t.Size, t.On
 		t = fresh
 	}
 	none := m.st.faint.Render("—")
@@ -57,6 +57,7 @@ func (m *Model) infoBox(now time.Time) []string {
 		row("Words", m.wordsLine(t)),
 		row("Genres", strings.Join(t.Genres, ", ")),
 		row("Moods", strings.Join(t.Moods, ", ")),
+		row("Shelf", shelfLine(t)),
 		row("Tags", tagsLine(t.Tags)),
 		row("Liked", likedLine(t.Liked)),
 		row("Listens", listensLine(m.lib.Stats()[t.ID], now)),

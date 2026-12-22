@@ -70,6 +70,7 @@ const (
 	queueOpen
 	agentsOpen
 	similarOpen
+	shelving
 )
 
 type (
@@ -114,10 +115,15 @@ type Model struct {
 	playlist  *library.Playlist
 	view      *library.View
 	picker    picker
-	cursor    int
-	offset    int
-	width     int
-	height    int
+	// rows are the visible songs as drawn, with the shelves' headings and without the songs
+	// of folded shelves; cursor and offset index them.
+	rows   []listRow
+	cursor int
+	offset int
+	// boxed is the ID of the song the info box or the add-to-playlist picker was opened for.
+	boxed  string
+	width  int
+	height int
 
 	mode    mode
 	input   textinput.Model
@@ -320,34 +326,53 @@ func (m *Model) updateSettings(change func(*library.Settings)) error {
 }
 
 func (m *Model) applyFilter() {
-	selected := m.selected().ID
+	was := m.row()
 	if m.filter == "" {
 		m.visible = m.source
 	} else {
 		m.visible = library.Match(m.source, m.filter)
 	}
+	m.layRows()
 	m.cursor = 0
-	if selected != "" {
-		m.selectID(selected)
+	if was.shelf != "" {
+		m.selectShelf(was.shelf)
+	} else if was.track.ID != "" {
+		m.selectID(was.track.ID)
 	}
 	m.clamp()
 }
 
+// selectID moves to a song, or to its shelf's heading when the shelf is folded, so a change
+// of song never unfolds what the person folded.
 func (m *Model) selectID(id string) {
-	for i, t := range m.visible {
-		if t.ID == id {
+	for i, r := range m.rows {
+		if r.track.ID == id {
 			m.cursor = i
 			m.clamp()
 			return
 		}
 	}
+	for _, t := range m.visible {
+		if t.ID == id {
+			m.selectShelf(t.On)
+			return
+		}
+	}
 }
 
+// selected is the song an open box is about, else the cursor's, or an empty one on a shelf's
+// heading. A box can't go by the cursor, which moves when the playing song changes.
 func (m *Model) selected() library.Track {
-	if m.cursor < 0 || m.cursor >= len(m.visible) {
-		return library.Track{}
+	info := m.mode == songInfo || m.mode == tagging && m.afterTag == songInfo
+	if !info && !(m.picker.open && m.picker.purpose == pickAddTo) {
+		return m.row().track
 	}
-	return m.visible[m.cursor]
+	for _, t := range m.tracks {
+		if t.ID == m.boxed {
+			return t
+		}
+	}
+	return library.Track{}
 }
 
 // listHeight is the rows the list or the picker gets: the window less the name, tagline and
@@ -356,21 +381,36 @@ func (m *Model) listHeight() int {
 	return max(m.height-logoRows-1, 1)
 }
 
-// pageSize is how many songs the list shows: two lines each, under a heading.
-func (m *Model) pageSize() int {
-	return max((m.listHeight()-2)/2, 1)
+// rowLines is how many lines the list has for its rows, under the heading.
+func (m *Model) rowLines() int {
+	return max(m.listHeight()-2, 2)
 }
 
+// pageSize is how many songs fit in the list.
+func (m *Model) pageSize() int {
+	return m.rowLines() / 2
+}
+
+// clamp keeps the cursor on a row and the row on screen, with no blank space under the last
+// row while rows above are scrolled off.
 func (m *Model) clamp() {
-	m.cursor = min(max(m.cursor, 0), max(len(m.visible)-1, 0))
-	h := m.pageSize()
-	if m.cursor < m.offset {
-		m.offset = m.cursor
+	m.cursor = min(max(m.cursor, 0), max(len(m.rows)-1, 0))
+	m.offset = min(max(m.offset, 0), m.cursor)
+	used := 0
+	for i := m.cursor; i >= m.offset && i < len(m.rows); i-- {
+		if used += m.rows[i].height(); used > m.rowLines() {
+			m.offset = i + 1
+			break
+		}
 	}
-	if m.cursor >= m.offset+h {
-		m.offset = m.cursor - h + 1
+	below := 0
+	for i := m.offset; i < len(m.rows); i++ {
+		below += m.rows[i].height()
 	}
-	m.offset = max(min(m.offset, len(m.visible)-h), 0)
+	for m.offset > 0 && below+m.rows[m.offset-1].height() <= m.rowLines() {
+		m.offset--
+		below += m.rows[m.offset].height()
+	}
 }
 
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -606,6 +646,8 @@ func (m *Model) key(msg tea.KeyMsg) tea.Cmd {
 		return m.agentsKey(msg)
 	case similarOpen:
 		return m.similarKey(msg)
+	case shelving:
+		return m.shelfPromptKey(msg)
 	}
 	// Keys typed faster than a frame arrive as one message; each is its own command.
 	if msg.Type == tea.KeyRunes && len(msg.Runes) > 1 && !msg.Paste {
@@ -633,15 +675,23 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 	case "g", "home":
 		m.cursor = 0
 	case "G", "end":
-		m.cursor = len(m.visible) - 1
+		m.cursor = len(m.rows) - 1
 	case "ctrl+d", "pgdown":
 		m.cursor += m.pageSize() / 2
 	case "ctrl+u", "pgup":
 		m.cursor -= m.pageSize() / 2
 	case "enter":
-		if t := m.selected(); t.ID != "" {
+		if m.row().shelf != "" {
+			m.foldShelf()
+		} else if t := m.selected(); t.ID != "" {
 			m.play(t)
 		}
+	case "z":
+		m.foldShelf()
+	case "Z":
+		m.foldAll()
+	case "O":
+		return m.startShelving()
 	case " ":
 		m.request(protocol.Request{Cmd: protocol.Toggle}, true)
 	case "left", "h":
@@ -689,8 +739,8 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 	case ",":
 		m.mode = settingsOpen
 	case "m":
-		if m.selected().ID != "" {
-			m.mode = songInfo
+		if t := m.selected(); t.ID != "" {
+			m.mode, m.boxed = songInfo, t.ID
 		}
 	case "f":
 		m.like(true)
@@ -755,7 +805,8 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 	case "S":
 		return m.findSimilar(m.selected())
 	case "o":
-		if m.selected().ID != "" {
+		if t := m.selected(); t.ID != "" {
+			m.boxed = t.ID
 			m.openPicker(pickAddTo)
 		}
 	case "x", "J", "K":
@@ -916,8 +967,15 @@ func (m *Model) play(t library.Track) error {
 }
 
 // playShown makes the list as shown, this view, playlist or All songs narrowed by the
-// filter, the whole queue, from its first song.
+// filter, the whole queue, from its first song. On a shelf's heading it plays that shelf.
 func (m *Model) playShown() {
+	if r := m.row(); r.shelf != "" {
+		source := library.View{Kind: library.Shelf, Value: r.shelf}.Source()
+		if m.request(protocol.Request{Cmd: protocol.PlayList, Source: source}, true) == nil {
+			m.status = fmt.Sprintf("Playing %s: %d songs queued", r.shelf, r.songs)
+		}
+		return
+	}
 	if len(m.visible) == 0 {
 		m.status = "Nothing to play here"
 		return

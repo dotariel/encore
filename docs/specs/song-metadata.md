@@ -22,6 +22,7 @@ person skips and likes instead of guessing again tomorrow.
 | Mood tags | `moods` | `<id>.json` | the enrich pass (MusicBrainz, Last.fm when keyed) |
 | Instrumental | `analysis.instrumental` | `<id>.json` | the enrich pass, from LRCLIB |
 | Tags, description | `tags`, `description` | `<id>.json` | any client: TUI, CLI, MCP |
+| [Shelf](shelves.md) | `shelf` | `<id>.json` | any client |
 | Liked | `liked` | `<id>.json` | any client |
 | Plays, skips, last played | per-song counters | `stats.json` | the server only |
 | Each listen | one line per event | `history.jsonl` | the server only |

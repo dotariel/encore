@@ -198,8 +198,12 @@ artist, title and length out, so it's off until you turn it on: `,` in the playe
 |---|---|
 | ![The Song info box](docs/screenshots/song-info.svg) | ![The queue](docs/screenshots/queue.svg) |
 
+**Shelves** group All songs by style, one shelf a song. Put a first song on one with `O` (or ask your agent to
+shelve the library) and the list becomes headings you open and fold with `enter`. encore guesses the shelf of
+the rest from their artist and genres, and `P` on a heading plays that shelf.
+
 **Browsing** (`tab`): the left side becomes a browser. **Library** has All songs, Liked, Recently added
-(the last 30 days) and Most played; **Browse** opens every artist, genre, tag or decade, with how many songs
+(the last 30 days) and Most played; **Browse** opens every shelf, artist, genre, tag or decade, with how many songs
 each holds; then your **Playlists**. Pick one and the list shows just those songs, and `P` plays them all.
 Agents can play the same views ("play my liked songs", "something from the 80s").
 
@@ -210,20 +214,22 @@ Agents can play the same views ("play my liked songs", "something from the 80s")
 
 | Key | Does |
 |---|---|
-| `enter` | Play the selected song now; what was queued still follows |
+| `enter` | Play the selected song now; what was queued still follows. On a shelf, open or fold it |
+| `z` / `Z` | Fold the selected song's shelf / fold or open them all |
+| `O` | Put the selected song on a shelf; empty lets encore guess |
 | `space` | Pause or resume |
 | `←` `→` / `H` `L` | Seek 5 or 30 seconds |
 | `n` `p` | Next, previous |
 | `+` `-` | Volume (unmutes) |
 | `M` | Mute or unmute, keeping the volume; the visualizer keeps moving in grey while muted |
 | `s` | Shuffle |
-| `P` | Play the whole list as shown (view, playlist or filter results) as the queue |
+| `P` | Play the whole list as shown (view, playlist or filter results) as the queue; on a shelf, play that shelf |
 | `e` / `E` | Add the selected song to the end of the queue / clear what's coming |
 | `u` | The queue: what's playing and everything to come (`J`/`K` move, `x` removes, `S` finds songs like the highlighted one) |
 | `S` | Songs like the selected one, from ListenBrainz: tick them (`space`, `a` for all) and `enter` downloads them to the end of the queue |
 | `A` | Agents: who connected, from which folder, and what they did |
 | `/` | Filter the list as you type, `esc` clears it |
-| `tab` | Browse: All songs, Liked, Recently added, Most played, by artist, genre, tag or decade, and your playlists |
+| `tab` | Browse: All songs, Liked, Recently added, Most played, by shelf, artist, genre, tag or decade, and your playlists |
 | `o` | Add the selected song to a playlist |
 | `a` `r` `d` | Add (the song goes to the end of the queue), rename, delete |
 | `b` | Hide or show the song list (the stage takes the whole width) |

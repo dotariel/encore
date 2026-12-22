@@ -20,7 +20,7 @@ The Go module is `app/` (`go.mod` is there; the module is still named `encore`, 
 
 ## Specs
 
-`docs/specs/<topic>.md`, one per subsystem or feature: `server.md` (the playback server, its protocol, its play queue, and its clients), `mcp.md` (the MCP tools), `analysis.md` (leveling and the song outline), `lyrics.md` (captions), `import-files.md` (adding songs from disk), `song-metadata.md` (what agents pick by: features, history, tags, filters), `settings.md` (the settings modal and `encore config`), `media-keys.md` (the keyboard's media keys and Now Playing, macOS) and `agent-log.md` (who connected and what they did), `browse.md` (the `tab` browser and views as queue sources), `similar.md` (`S`, `encore similar` and `similar_songs`: songs like one, from ListenBrainz). A change to specified behavior updates its spec in the same commit.
+`docs/specs/<topic>.md`, one per subsystem or feature: `server.md` (the playback server, its protocol, its play queue, and its clients), `mcp.md` (the MCP tools), `analysis.md` (leveling and the song outline), `lyrics.md` (captions), `import-files.md` (adding songs from disk), `song-metadata.md` (what agents pick by: features, history, tags, filters), `settings.md` (the settings modal and `encore config`), `media-keys.md` (the keyboard's media keys and Now Playing, macOS) and `agent-log.md` (who connected and what they did), `browse.md` (the `tab` browser and views as queue sources), `similar.md` (`S`, `encore similar` and `similar_songs`: songs like one, from ListenBrainz), `shelves.md` (All songs grouped by style). A change to specified behavior updates its spec in the same commit.
 
 ## Build and test
 
@@ -63,6 +63,7 @@ encore list --tag focus --instrumental --bpm 70-110 --long
 encore tag <n|id|text> +focus -party
 encore like|dislike [--off] <n|id|text>
 encore describe <n|id|text> "..."
+encore shelf <n|id|text> "Modern rock"   # its group in All songs; "" lets encore guess
 encore lyrics <n|id|text> [--synced] [--refresh]
 encore enrich [--all|--on|--off]    # genres and moods from MusicBrainz/Last.fm; background off until --on
 encore similar <n|id|text>        # songs like it on ListenBrainz, ranked, with how to add each
@@ -77,7 +78,9 @@ Quote a playlist name with spaces when more arguments follow it.
 
 Player keys: `enter` play, `space` pause, `←/→` 5s, `H/L` 30s, `+/-` volume, `M` mute, `n/p` next/previous, `s` shuffle, `P` play the list shown, `e` add to queue, `E` clear queue, `u` queue (`S` there: songs like the highlighted or playing song), `S` songs like the selected one (a checklist: `space` ticks, `a` ticks all, `enter` downloads to the end of the queue, `esc` cancels), `A` agents, `N` leveling, `c` captions, `f` like, `F` dislike, `t` tags, `m` song info, `b` song list, `,` settings, `v` visualizer (waveform, spectrum, off), `T` theme picker (`enter` keeps, `esc` cancels), `/` filter, `esc` clear, `a` add, `r` rename, `d` delete, `i` import, `R` reload, `?` keys (`esc` closes), `q` quit (the music plays on), `Q` stop the music and the server.
 
-Browsing and playlists: `tab` opens the browser (All songs, Liked, Recently added, Most played; Artists, Genres, Tags and Decades, each opening a list of groups; then playlists, with `n` new, `r` rename, `d` delete), `o` adds the selected song to a playlist or a new one, and inside a playlist `x` removes a song and `J`/`K` move it.
+Shelves (`docs/specs/shelves.md`): once a song has one, All songs shows headings; `enter` opens or folds one, `z` folds the selected song's, `Z` folds or opens all, `O` puts the song on one, `P` on a heading plays that shelf.
+
+Browsing and playlists: `tab` opens the browser (All songs, Liked, Recently added, Most played; Shelves, Artists, Genres, Tags and Decades, each opening a list of groups; then playlists, with `n` new, `r` rename, `d` delete), `o` adds the selected song to a playlist or a new one, and inside a playlist `x` removes a song and `J`/`K` move it.
 
 The play queue is explicit: it starts empty, `enter` plays a song now (after the current one, keeping what was coming), `e` adds to the end, `P` plays the whole list as shown as the queue, and the music stops when the queue runs out. The server keeps it in `queue.json`, so it survives restarts. Text that matches more than one song in `delete` or `rename` changes nothing and lists the matches.
 
@@ -88,7 +91,7 @@ The play queue is explicit: it starts empty, `enter` plays a song now (after the
 
 Both use leaf's layout: `<id>.m4a`, `<id>.json` (`{"id","title","artist","duration"}`, plus `"gain"` here once analyzed) and `found.json`, which maps a request to an ID so a repeat skips yt-dlp. Search words are keyed lower-cased with spacing collapsed, links as written, matching leaf.
 
-Settings are `settings.json` in the library (mode 0600): theme, volume, visualizer, level, captions, enrich (off unless true), contact, lastfm_key, idle_minutes. `,` in the player and `encore config` change them. Each writer changes only its own key (`UpdateSettings`). The themes live in `app/internal/tui/theme.go`: encore (the default) and encore-light in the brand's Stage palette, the ones copied from the skins of deck, a terminal tool with k9s-style themes (deck-dark, deck-light, the two color-blind ones, deepspan and terminal), plus synthwave, tape-amber, catppuccin-mocha and tokyo-night.
+Settings are `settings.json` in the library (mode 0600): theme, volume, visualizer, level, captions, enrich (off unless true), contact, lastfm_key, idle_minutes, open_shelves (set by folding in the list). `,` in the player and `encore config` change them. Each writer changes only its own key (`UpdateSettings`). The themes live in `app/internal/tui/theme.go`: encore (the default) and encore-light in the brand's Stage palette, the ones copied from the skins of deck, a terminal tool with k9s-style themes (deck-dark, deck-light, the two color-blind ones, deepspan and terminal), plus synthwave, tape-amber, catppuccin-mocha and tokyo-night.
 
 Listens go to `history.jsonl` and `stats.json` in the library (server-written); agent sessions and tool calls to `agents.jsonl` (written by `encore mcp`). Beside each song encore may keep `<id>.outline` (512 bytes of loudness over time), `<id>.lrc` (synced lyrics), `<id>.txt` (lyrics without timings) or `<id>.nolyrics` (looked up, none found). Delete removes them; rename forgets the lyrics.
 

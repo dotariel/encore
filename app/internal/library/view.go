@@ -8,8 +8,8 @@ import (
 )
 
 // A View is a way to see the library besides a playlist: liked songs, recently added, most
-// played, or every song by one artist, in one genre, with one tag or from one decade. As a
-// queue's source it's written with viewPrefix ("@liked", "@artist:Daft Punk"), which
+// played, or every song on one shelf, by one artist, in one genre, with one tag or from one
+// decade. As a queue's source it's written with viewPrefix ("@liked", "@artist:Daft Punk"), which
 // playlist names may not start with.
 type View struct {
 	Kind, Value string
@@ -22,6 +22,7 @@ const (
 	Liked  = "liked"
 	Recent = "recent"
 	Top    = "top"
+	Shelf  = "shelf"
 	Artist = "artist"
 	Genre  = "genre"
 	Tag    = "tag"
@@ -29,7 +30,7 @@ const (
 )
 
 // GroupKinds are the kinds browsed as a list of groups, in the order they're offered.
-var GroupKinds = []string{Artist, Genre, Tag, Decade}
+var GroupKinds = []string{Shelf, Artist, Genre, Tag, Decade}
 
 // RecentDays bounds Recent; TopCount bounds Top.
 const (
@@ -48,7 +49,7 @@ func ParseView(source string) (View, bool) {
 	switch kind {
 	case Liked, Recent, Top:
 		return v, value == ""
-	case Artist, Genre, Tag, Decade:
+	case Shelf, Artist, Genre, Tag, Decade:
 		return v, value != ""
 	}
 	return View{}, false
@@ -79,7 +80,7 @@ func (v View) Name() string {
 
 // KindName is a group kind's singular name: "Artist".
 func KindName(kind string) string {
-	return map[string]string{Artist: "Artist", Genre: "Genre", Tag: "Tag", Decade: "Decade"}[kind]
+	return map[string]string{Shelf: "Shelf", Artist: "Artist", Genre: "Genre", Tag: "Tag", Decade: "Decade"}[kind]
 }
 
 // Songs are the view's songs: liked and grouped views in library order, recently added
@@ -113,10 +114,14 @@ func (v View) has(t Track, s Stat, now time.Time) bool {
 	return slices.ContainsFunc(groupsOf(v.Kind, t), func(g string) bool { return strings.EqualFold(g, v.Value) })
 }
 
-// groupsOf are the groups a song belongs to for a kind: its artist, genres, tags (not the
-// not: ones, which say where it doesn't belong) or decade.
+// groupsOf are the groups a song belongs to for a kind: its shelf, artist, genres, tags (not
+// the not: ones, which say where it doesn't belong) or decade.
 func groupsOf(kind string, t Track) []string {
 	switch kind {
+	case Shelf:
+		if t.On != "" {
+			return []string{t.On}
+		}
 	case Artist:
 		if t.Artist != "" {
 			return []string{t.Artist}

@@ -23,6 +23,7 @@ var helpGroups = [][]keyGroup{
 	},
 	{
 		{"Library", [][2]string{{"/", "filter"}, {"esc", "clear filter"}, {"a", "add a song"}, {"r", "rename"}, {"d", "delete"}, {"i", "import from leaf"}, {"R", "reload"}}},
+		{"Shelves", [][2]string{{"enter", "open or fold one"}, {"z", "fold this song's"}, {"Z", "fold or open all"}, {"O", "put a song on one"}}},
 	},
 	{
 		{"Playlists", [][2]string{{"tab", "browse: views, artists, playlists"}, {"o", "add to playlist"}, {"x", "remove from it"}, {"J/K", "move in it"}}},

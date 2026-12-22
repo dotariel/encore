@@ -16,6 +16,7 @@ them all as the queue.
     Most played               50
 
   Browse
+    Shelves ▸                  7
     Artists ▸                 88
     Genres ▸                  14
     Tags ▸                     9
@@ -27,11 +28,11 @@ them all as the queue.
 
 - **Library**: All songs; Liked (liked songs, library order); Recently added (songs whose file was saved in the
   last 30 days, newest first); Most played (songs with full listens, most first, at most 50).
-- **Browse**: each kind opens its groups, A to Z ignoring case, with the songs each holds: every artist, genre,
-  tag (activities; `not:` tags are left out, since they say where a song doesn't belong) and decade (from the
+- **Browse**: each kind opens its groups, A to Z ignoring case, with the songs each holds: every
+  [shelf](shelves.md), artist, genre, tag (activities; `not:` tags are left out, since they say where a song doesn't belong) and decade (from the
   song's year). A kind's count is how many groups it has.
 - **Playlists**: as before; `n`, `r` and `d` create, rename and delete them here.
-- Rows with no songs, and kinds with no groups, are left out: Genres appear once online lookups have run, Decades
+- Rows with no songs, and kinds with no groups, are left out: Shelves appear once a song is placed on one, Genres once online lookups have run, Decades
   once years are known.
 - `j`/`k`, `g`/`G` move past the headings; `enter` shows a view or opens a kind; inside a kind `esc` (or `h`)
   goes back to the top with the cursor on that kind; at the top `esc` or `tab` closes. `•` marks what the list
@@ -40,13 +41,13 @@ them all as the queue.
 
 ## Views as sources
 
-A view is written as a queue source with an `@`: `@liked`, `@recent`, `@top`, `@artist:<name>`, `@genre:<name>`,
+A view is written as a queue source with an `@`: `@liked`, `@recent`, `@top`, `@shelf:<name>`, `@artist:<name>`, `@genre:<name>`,
 `@tag:<name>`, `@decade:<1980>`. Playlist names can't start with `@`, so the two never collide. `P` sends the view
 as `source` in `play_list`; the server resolves it with the same code (`library.View.Songs`), so the queue
 matches the list. The queue is fixed once made: Recently added and Most played are worked out then, and a later
 listen that reorders Most played doesn't touch it.
 
-Agents play views through the `play` tool's `view` argument (`liked`, `recent`, `top`, `artist:<name>`,
+Agents play views through the `play` tool's `view` argument (`liked`, `recent`, `top`, `shelf:<name>`, `artist:<name>`,
 `genre:<name>`, `tag:<name>`, `decade:<1980>`), with or without a `song`; anything else is an error listing these.
 
 ## Code

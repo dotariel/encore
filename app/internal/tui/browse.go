@@ -25,7 +25,7 @@ type browseRow struct {
 
 func (r browseRow) selectable() bool { return r.heading == "" }
 
-var kindPlurals = map[string]string{library.Artist: "Artists", library.Genre: "Genres", library.Tag: "Tags", library.Decade: "Decades"}
+var kindPlurals = map[string]string{library.Shelf: "Shelves", library.Artist: "Artists", library.Genre: "Genres", library.Tag: "Tags", library.Decade: "Decades"}
 
 // browseRows are the browser's rows: at the top, Library (All songs, Liked, Recently added,
 // Most played), Browse (each kind with groups) and Playlists; inside a kind, its groups.

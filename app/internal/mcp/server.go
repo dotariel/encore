@@ -80,6 +80,7 @@ type Song struct {
 	Moods       []string          `json:"moods,omitempty"`
 	Tags        []string          `json:"tags,omitempty"`
 	Description string            `json:"description,omitempty"`
+	Shelf       string            `json:"shelf,omitempty"`
 	Liked       *bool             `json:"liked,omitempty"`
 	Sound       *library.Features `json:"sound,omitempty"`
 	Listens     *library.Stat     `json:"listens,omitempty"`
@@ -195,6 +196,10 @@ type (
 		Add    []string `json:"add,omitempty" jsonschema:"tags to add, such as database-work, or not:debugging to keep the songs away from an activity"`
 		Remove []string `json:"remove,omitempty"`
 	}
+	shelveIn struct {
+		Songs []string `json:"songs" jsonschema:"songs, each a list number, an ID or text matching one song"`
+		Shelf string   `json:"shelf" jsonschema:"the shelf's name, in use or new, at most 40 characters; empty leaves the songs to encore's guess"`
+	}
 	lyricsIn struct {
 		Song    string `json:"song"`
 		Synced  bool   `json:"synced,omitempty" jsonschema:"the LRC text with [mm:ss.xx] timings instead of the words alone"`
@@ -236,7 +241,7 @@ type (
 	playIn struct {
 		Song     string `json:"song,omitempty" jsonschema:"the song to play now; with a playlist or view, the song in it to start from"`
 		Playlist string `json:"playlist,omitempty" jsonschema:"a playlist whose songs become the whole queue"`
-		View     string `json:"view,omitempty" jsonschema:"instead of a playlist, a view of the library whose songs become the whole queue: liked, recent (added in the last 30 days), top (most played), artist:<name>, genre:<name>, tag:<name> or decade:<1980>"`
+		View     string `json:"view,omitempty" jsonschema:"instead of a playlist, a view of the library whose songs become the whole queue: liked, recent (added in the last 30 days), top (most played), shelf:<name>, artist:<name>, genre:<name>, tag:<name> or decade:<1980>"`
 	}
 	seekIn struct {
 		To string   `json:"to,omitempty" jsonschema:"a place in the song: seconds (90) or minutes and seconds (1:30)"`
@@ -289,7 +294,11 @@ Activities: when the person ties a song to something they do ("I like this when 
 - "Not this one when I'm debugging" is the avoid tag not:debugging. A song with it is left out whenever songs
   tagged debugging are asked for; it stays fine for everything else. Use like_song false only for "never".
 - When they start that activity later ("working on the database again"), ask list_songs for its tag first and
-  fall back to the task filters when too few come back. Say which songs you picked because of the tag.`
+  fall back to the task filters when too few come back. Say which songs you picked because of the tag.
+
+Shelves: the player groups all songs by style, one shelf a song (list_songs gives each song's shelf). encore
+guesses a new song's shelf. When the guess is wrong or the song is "Not shelved", move it with shelve_songs to
+the closest shelf in use; make a new shelf only when the person asks for one.`
 
 // NewServer builds the MCP server with every tool. The returned function records that the
 // agent left; call it when the server stops.
@@ -305,6 +314,7 @@ func NewServer(lib, leaf *library.Library, f Fetcher, p Player, look lyrics.Look
 	sdk.AddTool(s, &sdk.Tool{Name: "list_songs", Description: "Find songs by text, tags, genres, moods, how they sound (instrumental, tempo, energy, brightness, loudness range, key) and how the person has reacted (liked, skipped or played lately). Each song comes with everything known about it. Disliked songs are left out unless asked for.", Annotations: read}, t.listSongs)
 	sdk.AddTool(s, &sdk.Tool{Name: "like_song", Description: "Record that the person likes a song, dislikes it (agents then leave it out), or neither."}, t.likeSong)
 	sdk.AddTool(s, &sdk.Tool{Name: "tag_songs", Description: "Add or remove tags on songs, such as deep-work, database-work or deploy-celebration, so the next pick for that kind of work is better. not:<tag> keeps a song away from that activity: it is left out whenever songs tagged <tag> are asked for. Call list_tags first to reuse a tag already in use."}, t.tagSongs)
+	sdk.AddTool(s, &sdk.Tool{Name: "shelve_songs", Description: "Put songs on a shelf, the group each shows under in the player's list of all songs, such as Modern rock. A song is on one shelf. An empty shelf leaves the songs to encore's guess."}, t.shelveSongs)
 	sdk.AddTool(s, &sdk.Tool{Name: "list_tags", Description: "Every tag in use, with how many songs carry it.", Annotations: read}, t.listTags)
 	sdk.AddTool(s, &sdk.Tool{Name: "get_lyrics", Description: "A song's lyrics: the words, or with synced the LRC text with timings. Looked up on LRCLIB (sending the artist, title and length) the first time, then kept beside the song.", Annotations: &sdk.ToolAnnotations{OpenWorldHint: protocol.Bool(true)}}, t.getLyrics)
 	sdk.AddTool(s, &sdk.Tool{Name: "describe_song", Description: "Set a song's one-line description, for what its name can't say."}, t.describeSong)
@@ -323,7 +333,7 @@ func NewServer(lib, leaf *library.Library, f Fetcher, p Player, look lyrics.Look
 	sdk.AddTool(s, &sdk.Tool{Name: "import_from_leaf", Description: "Copy the songs leaf play saved into this library."}, t.importFromLeaf)
 
 	sdk.AddTool(s, &sdk.Tool{Name: "now_playing", Description: "What is playing: the song and everything known about it, position, volume, shuffle, the queue it plays from and the songs up next.", Annotations: read}, t.nowPlaying)
-	sdk.AddTool(s, &sdk.Tool{Name: "play", Description: "Play a song now: it goes into the queue after the current one, and what was queued still follows. Or replace the queue with a playlist or view (liked, recent, top, one artist, genre, tag or decade) and play it from its first song, or from the song given. With none, resume the queue."}, t.play)
+	sdk.AddTool(s, &sdk.Tool{Name: "play", Description: "Play a song now: it goes into the queue after the current one, and what was queued still follows. Or replace the queue with a playlist or view (liked, recent, top, one shelf, artist, genre, tag or decade) and play it from its first song, or from the song given. With none, resume the queue."}, t.play)
 	sdk.AddTool(s, &sdk.Tool{Name: "pause", Description: "Pause the music."}, t.command(protocol.Pause))
 	sdk.AddTool(s, &sdk.Tool{Name: "resume", Description: "Resume the music, or start the library from the top when nothing was queued."}, t.command(protocol.Resume))
 	sdk.AddTool(s, &sdk.Tool{Name: "next", Description: "Play the next song in the queue."}, t.command(protocol.Next))
@@ -372,13 +382,28 @@ func (t *tools) describeSong(_ context.Context, _ *sdk.CallToolRequest, in descr
 	return t.change(in.Song, func(tr *library.Track) error { return library.SetDescription(tr, in.Description) })
 }
 
-// tagSongs resolves every song first, so a bad name changes nothing.
 func (t *tools) tagSongs(_ context.Context, _ *sdk.CallToolRequest, in tagIn) (*sdk.CallToolResult, Songs, error) {
 	if len(in.Songs) == 0 || len(in.Add)+len(in.Remove) == 0 {
 		return nil, Songs{}, errors.New("tag_songs needs songs and tags to add or remove")
 	}
+	return t.changeAll(in.Songs, func(tr *library.Track) error {
+		var err error
+		tr.Tags, err = library.Retag(tr.Tags, in.Add, in.Remove)
+		return err
+	})
+}
+
+func (t *tools) shelveSongs(_ context.Context, _ *sdk.CallToolRequest, in shelveIn) (*sdk.CallToolResult, Songs, error) {
+	if len(in.Songs) == 0 {
+		return nil, Songs{}, errors.New("shelve_songs needs songs")
+	}
+	return t.changeAll(in.Songs, func(tr *library.Track) error { return library.SetShelf(tr, in.Shelf) })
+}
+
+// changeAll resolves every song before it changes any, so a bad name changes nothing.
+func (t *tools) changeAll(refs []string, change func(*library.Track) error) (*sdk.CallToolResult, Songs, error) {
 	var ids []string
-	for _, ref := range in.Songs {
+	for _, ref := range refs {
 		tr, err := t.find(ref)
 		if err != nil {
 			return nil, Songs{}, err
@@ -388,11 +413,7 @@ func (t *tools) tagSongs(_ context.Context, _ *sdk.CallToolRequest, in tagIn) (*
 	out := Songs{Songs: []Song{}}
 	stats := t.lib.Stats()
 	for _, id := range ids {
-		tr, err := t.lib.UpdateTrack(id, func(tr *library.Track) error {
-			var err error
-			tr.Tags, err = library.Retag(tr.Tags, in.Add, in.Remove)
-			return err
-		})
+		tr, err := t.lib.UpdateTrack(id, change)
 		if err != nil {
 			return nil, Songs{}, err
 		}
@@ -702,7 +723,7 @@ func (t *tools) play(_ context.Context, _ *sdk.CallToolRequest, in playIn) (*sdk
 	if in.View != "" {
 		v, ok := library.ParseView("@" + strings.TrimPrefix(in.View, "@"))
 		if !ok {
-			return nil, protocol.State{}, fmt.Errorf("view %q: use liked, recent, top, artist:<name>, genre:<name>, tag:<name> or decade:<1980>", in.View)
+			return nil, protocol.State{}, fmt.Errorf("view %q: use liked, recent, top, shelf:<name>, artist:<name>, genre:<name>, tag:<name> or decade:<1980>", in.View)
 		}
 		req = protocol.Request{Cmd: protocol.PlayList, Source: v.Source()}
 	}
@@ -828,7 +849,7 @@ func (t *tools) withNumber(track library.Track) library.Track {
 	if tracks, err := t.lib.Load(); err == nil {
 		for _, other := range tracks {
 			if other.ID == track.ID {
-				track.N = other.N
+				track.N, track.On = other.N, other.On
 			}
 		}
 	}
@@ -838,8 +859,8 @@ func (t *tools) withNumber(track library.Track) library.Track {
 // detailed is a song with everything known about it, for an agent choosing what to play.
 func detailed(t library.Track, stats map[string]library.Stat) Song {
 	s := song(t)
-	s.Album, s.Year, s.Genres, s.Moods, s.Tags, s.Description, s.Liked, s.Sound =
-		t.Album, t.Year, t.Genres, t.Moods, t.Tags, t.Description, t.Liked, t.Analysis
+	s.Album, s.Year, s.Genres, s.Moods, s.Tags, s.Description, s.Shelf, s.Liked, s.Sound =
+		t.Album, t.Year, t.Genres, t.Moods, t.Tags, t.Description, t.On, t.Liked, t.Analysis
 	if st, ok := stats[t.ID]; ok {
 		s.Listens = &st
 	}
