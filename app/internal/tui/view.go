@@ -357,7 +357,8 @@ func (m *Model) progress(width int) []string {
 }
 
 // transport is the previous, play or pause and next marks, with the volume to the left
-// and shuffle, when on, to the right.
+// and loop, shuffle and level, when on, to the right. Both sides are as wide as the wider
+// one, so the play mark stays centered.
 func (m *Model) transport() string {
 	icon := "▶"
 	if m.state.State == protocol.Playing {
@@ -368,14 +369,19 @@ func (m *Model) transport() string {
 		vol = "muted"
 	}
 	var modes []string
+	if m.state.Loop {
+		modes = append(modes, "loop")
+	}
 	if m.state.Shuffle {
 		modes = append(modes, "shuffle")
 	}
 	if m.settings.LevelOn() {
 		modes = append(modes, "level")
 	}
-	return m.st.faint.Render(fmt.Sprintf("%13s", vol)) + "      " + m.st.faint.Render("«") + "      " +
-		m.st.bright.Render(icon) + "      " + m.st.faint.Render("»") + "      " + m.st.faint.Render(fmt.Sprintf("%-13s", strings.Join(modes, " ")))
+	on := strings.Join(modes, " ")
+	side := max(13, len(on))
+	return m.st.faint.Render(fmt.Sprintf("%*s", side, vol)) + "      " + m.st.faint.Render("«") + "      " +
+		m.st.bright.Render(icon) + "      " + m.st.faint.Render("»") + "      " + m.st.faint.Render(fmt.Sprintf("%-*s", side, on))
 }
 
 // bottomLine is the prompt while typing, else the latest message, else the keys.

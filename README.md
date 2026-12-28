@@ -223,6 +223,7 @@ Agents can play the same views ("play my liked songs", "something from the 80s")
 | `+` `-` | Volume (unmutes) |
 | `M` | Mute or unmute, keeping the volume; the visualizer keeps moving in grey while muted |
 | `s` | Shuffle |
+| `.` | Loop the playing song until you turn it off, play another song or stop the music |
 | `P` | Play the whole list as shown (view, playlist or filter results) as the queue; on a shelf, play that shelf |
 | `e` / `E` | Add the selected song to the end of the queue / clear what's coming |
 | `u` | The queue: what's playing and everything to come (`J`/`K` move, `x` removes, `S` finds songs like the highlighted one) |
@@ -291,6 +292,7 @@ the music, and why an agent, a hotkey or a status bar can all drive the same pla
 encore toggle                 # play/pause
 encore next | prev | stop
 encore volume 30              # or +10, -10; encore mute
+encore loop                   # repeat the playing song; again to turn it off
 encore seek 1:30              # or +15, -15
 encore enqueue dai dai        # add it to the end of the queue
 encore status                 # ▶ Shakira - Dai Dai  1:12 / 3:43

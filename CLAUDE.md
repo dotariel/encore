@@ -58,6 +58,7 @@ encore pause|resume|toggle|next|prev|stop
 encore status [--json]            # never starts a server; for a status bar
 encore volume <30|+10|-10>
 encore mute [on|off]
+encore loop [on|off]              # repeat the playing song
 encore seek <+15|-15|1:30>
 encore enqueue <n|id|text>        # add to the end of the play queue
 encore analyze [--all]            # loudness, outline, tempo, energy, key; the server also does this while stopped
@@ -78,7 +79,7 @@ Music plays in a background server that the first client starts (`encore server`
 
 Quote a playlist name with spaces when more arguments follow it.
 
-Player keys: `enter` play, `space` pause, `←/→` 5s, `H/L` 30s, `+/-` volume, `M` mute, `n/p` next/previous, `s` shuffle, `P` play the list shown, `e` add to queue, `E` clear queue, `u` queue (`S` there: songs like the highlighted or playing song), `S` songs like the selected one (a checklist: `space` ticks, `a` ticks all, `enter` downloads to the end of the queue, `esc` cancels), `A` agents, `N` leveling, `c` captions, `f` like, `F` dislike, `t` tags, `m` song info, `b` song list, `,` settings, `v` visualizer (waveform, spectrum, off), `T` theme picker (`enter` keeps, `esc` cancels), `/` filter, `esc` clear, `a` add, `r` rename, `d` delete, `i` import, `R` reload, `?` keys (`esc` closes), `q` quit (the music plays on), `Q` stop the music and the server.
+Player keys: `enter` play, `space` pause, `←/→` 5s, `H/L` 30s, `+/-` volume, `M` mute, `n/p` next/previous, `s` shuffle, `.` loop the playing song, `P` play the list shown, `e` add to queue, `E` clear queue, `u` queue (`S` there: songs like the highlighted or playing song), `S` songs like the selected one (a checklist: `space` ticks, `a` ticks all, `enter` downloads to the end of the queue, `esc` cancels), `A` agents, `N` leveling, `c` captions, `f` like, `F` dislike, `t` tags, `m` song info, `b` song list, `,` settings, `v` visualizer (waveform, spectrum, off), `T` theme picker (`enter` keeps, `esc` cancels), `/` filter, `esc` clear, `a` add, `r` rename, `d` delete, `i` import, `R` reload, `?` keys (`esc` closes), `q` quit (the music plays on), `Q` stop the music and the server.
 
 Shelves (`docs/specs/shelves.md`): once a song has one, All songs shows headings; `enter` opens or folds one, `z` folds the selected song's, `Z` folds or opens all, `O` puts the song on one, `P` on a heading plays that shelf.
 

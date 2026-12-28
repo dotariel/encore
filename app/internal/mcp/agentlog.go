@@ -124,6 +124,7 @@ func summarize(tool string, args map[string]any, result string) string {
 		Volume   float64 `json:"volume"`
 		Muted    bool    `json:"muted"`
 		Shuffle  bool    `json:"shuffle"`
+		Loop     bool    `json:"loop"`
 		Song     *struct {
 			Title string `json:"title"`
 		} `json:"song"`
@@ -154,6 +155,11 @@ func summarize(tool string, args map[string]any, result string) string {
 		return map[bool]string{true: "muted", false: "unmuted"}[out.Muted]
 	case "set_shuffle":
 		return "shuffle " + map[bool]string{true: "on", false: "off"}[out.Shuffle]
+	case "set_loop":
+		if out.Loop {
+			return "looping " + title
+		}
+		return "loop off"
 	case "enqueue":
 		return "queued " + arg("song")
 	case "clear_up_next":

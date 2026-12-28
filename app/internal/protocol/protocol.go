@@ -33,6 +33,9 @@ const (
 	Enqueue  = "enqueue"
 	// Mute silences the music without losing the volume: On sets it, none toggles it.
 	Mute = "mute"
+	// Loop repeats the playing song until another plays or the music stops: On sets it,
+	// none toggles it.
+	Loop = "loop"
 	// Dequeue removes a coming song from the queue, or every coming song when ID is empty.
 	Dequeue = "dequeue"
 	// Move shifts a coming song By places in the queue.
@@ -81,6 +84,7 @@ type State struct {
 	Position float64 `json:"position"`
 	Volume   float64 `json:"volume"`
 	Shuffle  bool    `json:"shuffle"`
+	Loop     bool    `json:"loop"`
 	// Muted is true while the music is silenced; Volume is still the level it returns to.
 	Muted bool  `json:"muted"`
 	Queue Queue `json:"queue"`

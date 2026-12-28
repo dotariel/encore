@@ -69,6 +69,7 @@ Playback (the music plays in a background server; q in the player leaves it play
   encore status [--json]          what is playing, for a status bar
   encore volume <30|+10|-10>      percent
   encore mute [on|off]              silence it, keeping the volume; no argument toggles
+  encore loop [on|off]            repeat the playing song; no argument toggles
   encore seek <+15|-15|1:30>
   encore enqueue <n|id|text>      add a song to the end of the play queue
   encore server stop | status
@@ -275,14 +276,14 @@ func Run(args []string, stdio IO) int {
 			return usageError(stdio, err.Error())
 		}
 		return control(lib, req, stdio)
-	case "mute":
-		req := protocol.Request{Cmd: protocol.Mute}
+	case "mute", "loop":
+		req := protocol.Request{Cmd: map[string]string{"mute": protocol.Mute, "loop": protocol.Loop}[cmd]}
 		switch {
 		case len(rest) == 0:
 		case rest[0] == "on" || rest[0] == "off":
 			req.On = protocol.Bool(rest[0] == "on")
 		default:
-			return usageError(stdio, "mute takes on, off or nothing to toggle")
+			return usageError(stdio, cmd+" takes on, off or nothing to toggle")
 		}
 		return control(lib, req, stdio)
 	case "seek":

@@ -50,3 +50,23 @@ func TestTheQueueSaysWhenItIsShuffled(t *testing.T) {
 		t.Errorf("shuffled queue:\n%s", view)
 	}
 }
+
+func TestDotLoopsTheSongAndTheStageAndQueueSaySo(t *testing.T) {
+	m, _, _ := beforeEach(t)
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	press(m, "enter", ".")
+	controls, status := ansi.Strip(m.transport()), m.status
+	press(m, "u")
+	queue := ansi.Strip(m.View())
+	press(m, "esc", ".")
+
+	if !strings.Contains(controls, "loop") || !strings.Contains(status, "Looping this song") {
+		t.Errorf("controls %q status %q", controls, status)
+	}
+	if !strings.Contains(queue, "Playing, on loop") || !strings.Contains(queue, "this song repeats") || strings.Contains(queue, "the music stops") {
+		t.Errorf("queue on loop:\n%s", queue)
+	}
+	if m.state.Loop || m.status != "Loop off" || strings.Contains(ansi.Strip(m.transport()), "loop") {
+		t.Errorf("after . again: loop %v status %q", m.state.Loop, m.status)
+	}
+}

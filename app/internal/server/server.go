@@ -80,6 +80,8 @@ type Server struct {
 	queue     *queue
 	song      library.Track
 	startedAt time.Time
+	// loop belongs to song: it ends when another song starts or the music stops.
+	loop bool
 	// muted holds the player at 0; unmuted is the volume it returns to.
 	muted   bool
 	unmuted float64
@@ -313,11 +315,12 @@ func (s *Server) do(req protocol.Request) (protocol.Reply, error) {
 		}
 		return reply, s.resumeLocked()
 	case protocol.Next:
+		// The next song can be the same one, queued twice; next still leaves the loop.
+		s.loop = false
 		if id := s.queue.next(); id != "" {
 			return reply, s.startLocked(id)
 		}
-		s.endListenLocked(s.player.Position())
-		s.player.Stop()
+		s.stopLocked()
 	case protocol.Previous:
 		if id := s.queue.previous(); id != "" {
 			return reply, s.startLocked(id)
@@ -358,9 +361,17 @@ func (s *Server) do(req protocol.Request) (protocol.Reply, error) {
 			on = *req.On
 		}
 		s.queue.setShuffle(on)
+	case protocol.Loop:
+		on := !s.loop
+		if req.On != nil {
+			on = *req.On
+		}
+		if on && s.player.State() == player.Stopped {
+			return reply, errors.New("nothing is playing to loop")
+		}
+		s.loop = on
 	case protocol.Stop:
-		s.endListenLocked(s.player.Position())
-		s.player.Stop()
+		s.stopLocked()
 	case protocol.Enqueue:
 		if _, err := s.lib.Get(req.ID); err != nil {
 			return reply, err
@@ -459,6 +470,9 @@ func (s *Server) playLocked(id string) error {
 	if err := s.player.Play(s.lib.AudioPath(id), t.Duration, gain); err != nil {
 		return fmt.Errorf("playing %s: %w", t.Name(), err)
 	}
+	if t.ID != s.song.ID {
+		s.loop = false
+	}
 	s.song, s.startedAt = t, time.Now()
 	s.listening, s.listenBy = true, s.startBy
 	return nil
@@ -477,15 +491,21 @@ func (s *Server) endListenLocked(seconds float64) {
 	}
 }
 
-func (s *Server) giveUpLocked() error {
+func (s *Server) stopLocked() {
 	s.endListenLocked(s.player.Position())
 	s.player.Stop()
+	s.loop = false
+}
+
+func (s *Server) giveUpLocked() error {
+	s.stopLocked()
 	s.err = fmt.Sprintf("stopped after %d songs failed in a row; last: %s", s.failures, s.err)
 	s.failures = 0
 	return errors.New(s.err)
 }
 
-// followPlayer plays the next song in the queue each time one ends.
+// followPlayer plays the next song in the queue each time one ends, or the same one again
+// while it loops.
 func (s *Server) followPlayer() {
 	for {
 		select {
@@ -507,7 +527,12 @@ func (s *Server) followPlayer() {
 		} else {
 			s.failures = 0
 		}
-		switch id := s.queue.next(); {
+		id := s.song.ID
+		// A song that ended as soon as it started would fail again, so it isn't repeated.
+		if !s.loop || s.failures > 0 {
+			id = s.queue.next()
+		}
+		switch {
 		case s.failures >= failLimit:
 			s.giveUpLocked()
 		case id != "":
@@ -515,7 +540,7 @@ func (s *Server) followPlayer() {
 				s.Logf("%v", err)
 			}
 		default:
-			s.player.Stop()
+			s.stopLocked()
 		}
 		s.saveQueueLocked()
 		s.mu.Unlock()
@@ -545,7 +570,7 @@ func (s *Server) reloadLocked() {
 		}
 		return
 	}
-	s.player.Stop()
+	s.stopLocked()
 }
 
 // analyzeWhileStopped measures, one at a time, songs with no gain or measured by an older
@@ -800,6 +825,7 @@ func (s *Server) stateLocked() protocol.State {
 		Volume:  s.volumeLocked(),
 		Muted:   s.muted,
 		Shuffle: s.queue.shuffle,
+		Loop:    s.loop,
 		Queue:   protocol.Queue{Index: s.queue.index, Length: len(s.queue.ids)},
 		Library: s.reloads,
 		Error:   s.err,

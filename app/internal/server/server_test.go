@@ -219,6 +219,7 @@ func TestRequestsTheServerCannotHonorAreErrors(t *testing.T) {
 		{protocol.Request{Cmd: protocol.Resume}, "the queue is empty"},
 		{protocol.Request{Cmd: protocol.PlayList, Source: "Nope"}, "no playlist"},
 		{protocol.Request{Cmd: protocol.Seek}, "seek needs to or by"},
+		{protocol.Request{Cmd: protocol.Loop}, "nothing is playing to loop"},
 		{protocol.Request{Cmd: protocol.Hello, Library: "/elsewhere"}, "the server plays from"},
 	}
 
@@ -264,26 +265,100 @@ func TestSeekAndVolumeAndTheVolumeIsSaved(t *testing.T) {
 	}
 }
 
+// endSong ends the playing song as if all of it was heard.
+func endSong(s *Server, p *fakePlayer) {
+	s.mu.Lock()
+	s.startedAt = time.Now().Add(-time.Minute)
+	s.mu.Unlock()
+	p.done <- struct{}{}
+}
+
 func TestASongEndingPlaysTheNextOneAndTheLastStopsTheMusic(t *testing.T) {
 	s, p, _ := beforeEach(t)
 	ln, _ := Listen(sockPath(t))
 	go s.Serve(ln)
 	do(t, s, protocol.Request{Cmd: protocol.Play, ID: "c"})
 	do(t, s, protocol.Request{Cmd: protocol.Enqueue, ID: "d"})
-	ended := func() {
-		s.mu.Lock()
-		s.startedAt = time.Now().Add(-time.Minute)
-		s.mu.Unlock()
-		p.done <- struct{}{}
-	}
 
-	ended()
+	endSong(s, p)
 	waitFor(t, func() bool { return p.playedIDs() == "c,d" })
-	ended()
+	endSong(s, p)
 
 	waitFor(t, func() bool { return p.State() == player.Stopped })
 	if p.playedIDs() != "c,d" {
 		t.Errorf("played %s, want c then d and nothing after", p.playedIDs())
+	}
+}
+
+func TestALoopedSongRepeatsUntilLoopIsTurnedOff(t *testing.T) {
+	s, p, _ := beforeEach(t)
+	ln, _ := Listen(sockPath(t))
+	go s.Serve(ln)
+	do(t, s, protocol.Request{Cmd: protocol.Play, ID: "c"})
+	do(t, s, protocol.Request{Cmd: protocol.Enqueue, ID: "d"})
+
+	do(t, s, protocol.Request{Cmd: protocol.Loop})
+	endSong(s, p)
+	waitFor(t, func() bool { return p.playedIDs() == "c,c" })
+	endSong(s, p)
+	waitFor(t, func() bool { return p.playedIDs() == "c,c,c" })
+	looping := do(t, s, protocol.Request{Cmd: protocol.GetState})
+	off := do(t, s, protocol.Request{Cmd: protocol.Loop})
+	endSong(s, p)
+
+	waitFor(t, func() bool { return p.playedIDs() == "c,c,c,d" })
+	if !looping.Loop || looping.Queue.Index != 0 || len(looping.Queue.UpNext) != 1 || off.Loop {
+		t.Errorf("looping %+v, then loop %v; want the queue to keep its place", looping, off.Loop)
+	}
+}
+
+func TestLoopEndsWhenAnotherSongPlaysOrTheMusicStops(t *testing.T) {
+	s, _, _ := beforeEach(t)
+	testCases := []struct {
+		req  protocol.Request
+		want bool
+	}{
+		{protocol.Request{Cmd: protocol.Pause}, true},
+		{protocol.Request{Cmd: protocol.Previous}, true},
+		{protocol.Request{Cmd: protocol.Next}, false},
+		{protocol.Request{Cmd: protocol.Play, ID: "d"}, false},
+		{protocol.Request{Cmd: protocol.Stop}, false},
+	}
+
+	for _, tc := range testCases {
+		do(t, s, protocol.Request{Cmd: protocol.PlayList})
+		do(t, s, protocol.Request{Cmd: protocol.Loop, On: protocol.Bool(true)})
+		if st := do(t, s, tc.req); st.Loop != tc.want {
+			t.Errorf("loop after %s = %v, want %v", tc.req.Cmd, st.Loop, tc.want)
+		}
+	}
+}
+
+func TestNextLeavesTheLoopEvenForTheSameSongQueuedTwice(t *testing.T) {
+	s, p, _ := beforeEach(t)
+	do(t, s, protocol.Request{Cmd: protocol.Play, ID: "a"})
+	do(t, s, protocol.Request{Cmd: protocol.Enqueue, ID: "a"})
+	do(t, s, protocol.Request{Cmd: protocol.Loop})
+
+	st := do(t, s, protocol.Request{Cmd: protocol.Next})
+
+	if st.Loop || p.playedIDs() != "a,a" {
+		t.Errorf("loop %v after next, played %s", st.Loop, p.playedIDs())
+	}
+}
+
+func TestALoopedSongThatEndsAtOnceIsSkipped(t *testing.T) {
+	s, p, _ := beforeEach(t)
+	ln, _ := Listen(sockPath(t))
+	go s.Serve(ln)
+	do(t, s, protocol.Request{Cmd: protocol.PlayList})
+	do(t, s, protocol.Request{Cmd: protocol.Loop})
+
+	p.done <- struct{}{}
+
+	waitFor(t, func() bool { return p.playedIDs() == "a,b" })
+	if st := do(t, s, protocol.Request{Cmd: protocol.GetState}); st.Loop {
+		t.Error("loop carried over to the song after the broken one")
 	}
 }
 

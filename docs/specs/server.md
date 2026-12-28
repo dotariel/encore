@@ -79,6 +79,7 @@ Every reply that succeeds carries the state after the request was handled:
   "position": 12.4,
   "volume": 0.8,
   "shuffle": false,
+  "loop": false,
   "queue": {"source": "Party", "filter": "", "index": 3, "length": 12},
   "library": 7
 }
@@ -102,6 +103,7 @@ adds shows up in an open TUI.
 | `seek` | `to` or `by` (seconds) | Clamped to the song, as `Player.Seek` does now. |
 | `volume` | `to` or `by` (0 to 1) | Clamped. Kept across songs, and saved to `settings.json` so the next server starts at it. |
 | `shuffle` | `on` | |
+| `loop` | `on?` | Repeats the playing song, as [the queue](#the-queue) says; no `on` toggles. The state's `loop` says whether it is on. Turning it on while stopped is an error: `nothing is playing to loop`. |
 | `mute` | `on?` | Silences the player and keeps the volume to return to; no `on` toggles. The state's `muted` says so while `volume` stays the level it returns to. A `volume` request unmutes first. Not saved: a new server starts unmuted. The TUI keeps its visualizer moving while muted but draws it, its peak caps and the lyrics line in the theme's muted grey, so the music is visibly carrying on without sound. |
 | `stop` | | Stops playing; the queue stays. |
 | `enqueue` | `id` | Adds the song to the end of the queue. The song must be in the library. |
@@ -126,6 +128,10 @@ adds shows up in an open TUI.
   once the renaming client sends `reload`. A queued song whose file cannot be read is left out.
 - Shuffle mixes the songs to come when it is turned on, and the songs of each `play_list` after; the
   queue then plays straight through in that order.
+- Loop belongs to the playing song. Each time the song ends by itself the server starts it again, a new
+  listen, and the queue keeps its place. Loop ends on `next`, when another song starts (`play`, or the
+  looped song skipped or deleted) or when the music stops; pausing, seeking and replaying the same song keep
+  it. It is not saved.
 - A song that fails to start, or ends within a second of starting (what ffmpeg does with a file it
   cannot decode), is logged and skipped, with the reason in the state's `error`. Three failures in a
   row stop playback with `stopped after 3 songs failed in a row` in `error`, so a broken library does
@@ -183,8 +189,9 @@ adds shows up in an open TUI.
   leaving what plays alone. The stage shows `up next` and the coming titles under the transport, as many
   as fit, then `+N`. `u` opens the queue: the song playing and every song to come (`j`/`k` pick one, `k` above the
   first reaches the song playing, `J`/`K` move it with `move`, `x` removes it with `dequeue`, `E` clears them,
-  `S` finds songs like the one picked as [similar.md](similar.md) says), noting when it's shuffled and that the
-  music stops after the last.
+  `S` finds songs like the one picked as [similar.md](similar.md) says), noting when it's shuffled, when the
+  playing song is on loop, and otherwise that the music stops after the last. `.` toggles `loop`; the transport
+  line shows `loop` while it is on.
 
 ### Command line
 
@@ -193,6 +200,7 @@ adds shows up in an open TUI.
 | `encore pause`, `resume`, `toggle`, `next`, `prev`, `stop` | The command, printing the state after it, then exits 0. Starts the server only for `resume` and `toggle`; the rest print `Nothing playing.` when no server answers. |
 | `encore status [--json]` | `▶ Artist - Title  1:12 / 3:32`, or the state JSON. Never starts the server: with none, it prints `stopped` and exits 0, which suits a status bar polling it. |
 | `encore volume <+n\|-n\|n>` | Percent. |
+| `encore loop [on\|off]` | Repeats the playing song; no argument toggles. The state it prints ends in `(loop)` while it is on. |
 | `encore seek <+s\|-s\|m:ss\|s>` | Signed moves by seconds; unsigned is a place in the song. |
 | `encore enqueue <n\|id\|text>` | Adds the song to the end of the queue. |
 | `encore server stop`, `encore server status` | Stop it; or print its PID, version, start time, socket and log path. Both print `No server running.` when none answers. |
@@ -214,7 +222,7 @@ server to play first and then attaching.
   replacing; removing, moving and clearing only coming songs; shuffle mixes only what's coming; dropping
   deleted songs keeps the place or moves past a deleted current one.
 - `app/internal/server/server_test.go`: every command against a fake player and a temp library; songs
-  following each other and the last stopping the music; skipping and the failure limit; reload after
+  following each other and the last stopping the music; a looped song repeating and what ends the loop; skipping and the failure limit; reload after
   delete and rename, and a queue outliving its playlist; the queue surviving a restart; two connections over a real socket; stale and running sockets; quit; idle exit and a paused
   server staying up; `up_next` names kept until `library` moves, and unreadable songs left out.
   `server_unix_test.go` holds a song file open with a FIFO to show that requests are answered while a

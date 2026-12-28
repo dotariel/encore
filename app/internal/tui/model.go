@@ -715,6 +715,10 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 		m.request(protocol.Request{Cmd: protocol.Previous}, true)
 	case "s":
 		m.request(protocol.Request{Cmd: protocol.Shuffle, On: protocol.Bool(!m.state.Shuffle)}, true)
+	case ".":
+		if m.request(protocol.Request{Cmd: protocol.Loop}, false) == nil {
+			m.status = map[bool]string{true: "Looping this song: . again turns it off", false: "Loop off"}[m.state.Loop]
+		}
 	case "T":
 		m.openThemes()
 	case "c":

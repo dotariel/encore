@@ -108,6 +108,7 @@ type NowPlaying struct {
 	Position float64        `json:"position"`
 	Volume   float64        `json:"volume"`
 	Shuffle  bool           `json:"shuffle"`
+	Loop     bool           `json:"loop"`
 	Muted    bool           `json:"muted"`
 	Queue    protocol.Queue `json:"queue"`
 	Library  int            `json:"library"`
@@ -116,7 +117,7 @@ type NowPlaying struct {
 }
 
 func nowPlaying(st protocol.State) NowPlaying {
-	return NowPlaying{State: st.State, Song: st.Song, Position: st.Position, Volume: st.Volume, Shuffle: st.Shuffle, Muted: st.Muted,
+	return NowPlaying{State: st.State, Song: st.Song, Position: st.Position, Volume: st.Volume, Shuffle: st.Shuffle, Loop: st.Loop, Muted: st.Muted,
 		Queue: st.Queue, Library: st.Library, Error: st.Error}
 }
 
@@ -326,7 +327,7 @@ func NewServer(lib, leaf *library.Library, f Fetcher, p Player, look lyrics.Look
 	sdk.AddTool(s, &sdk.Tool{Name: "delete_playlist", Description: "Delete a playlist. Its songs stay in the library.", Annotations: destructive}, t.deletePlaylist)
 	sdk.AddTool(s, &sdk.Tool{Name: "import_from_leaf", Description: "Copy the songs leaf play saved into this library."}, t.importFromLeaf)
 
-	sdk.AddTool(s, &sdk.Tool{Name: "now_playing", Description: "What is playing: the song and everything known about it, position, volume, shuffle, the queue it plays from and the songs up next.", Annotations: read}, t.nowPlaying)
+	sdk.AddTool(s, &sdk.Tool{Name: "now_playing", Description: "What is playing: the song and everything known about it, position, volume, shuffle, loop, the queue it plays from and the songs up next.", Annotations: read}, t.nowPlaying)
 	sdk.AddTool(s, &sdk.Tool{Name: "play", Description: "Play a song now: it goes into the queue after the current one, and what was queued still follows. Or replace the queue with a playlist or view (liked, recent, top, one shelf, artist, genre, tag or decade) and play it from its first song, or from the song given. With none, resume the queue."}, t.play)
 	sdk.AddTool(s, &sdk.Tool{Name: "pause", Description: "Pause the music."}, t.command(protocol.Pause))
 	sdk.AddTool(s, &sdk.Tool{Name: "resume", Description: "Resume the music, or start the library from the top when nothing was queued."}, t.command(protocol.Resume))
@@ -338,6 +339,7 @@ func NewServer(lib, leaf *library.Library, f Fetcher, p Player, look lyrics.Look
 	sdk.AddTool(s, &sdk.Tool{Name: "seek", Description: "Move to a place in the song (to) or by some seconds (by)."}, t.seek)
 	sdk.AddTool(s, &sdk.Tool{Name: "set_volume", Description: "Set the volume in percent."}, t.setVolume)
 	sdk.AddTool(s, &sdk.Tool{Name: "set_shuffle", Description: "Turn shuffle on or off."}, t.setShuffle)
+	sdk.AddTool(s, &sdk.Tool{Name: "set_loop", Description: "Repeat the playing song each time it ends, or stop repeating it. Playing another song, next included, or stopping the music turns it off. To loop a song that isn't playing, play it first."}, t.setLoop)
 	sdk.AddTool(s, &sdk.Tool{Name: "mute", Description: "Silence the music without losing the volume, or bring it back. Changing the volume also unmutes."}, t.mute)
 	return s, log.Disconnected
 }
@@ -774,6 +776,10 @@ func (t *tools) mute(_ context.Context, _ *sdk.CallToolRequest, in shuffleIn) (*
 
 func (t *tools) setShuffle(_ context.Context, _ *sdk.CallToolRequest, in shuffleIn) (*sdk.CallToolResult, protocol.State, error) {
 	return t.send(protocol.Request{Cmd: protocol.Shuffle, On: protocol.Bool(in.On)})
+}
+
+func (t *tools) setLoop(_ context.Context, _ *sdk.CallToolRequest, in shuffleIn) (*sdk.CallToolResult, protocol.State, error) {
+	return t.send(protocol.Request{Cmd: protocol.Loop, On: protocol.Bool(in.On)})
 }
 
 // send asks the server, starting it when none is running, so an agent can start music.

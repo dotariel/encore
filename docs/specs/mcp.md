@@ -81,13 +81,14 @@ tool's structured content and as text. Tools that only read are annotated `readO
 
 | Tool | Input | Result |
 |---|---|---|
-| `now_playing` | | The server's state: `{state, song, position, volume, shuffle, queue, ...}`, with `queue.up_next`, and `info`: everything the library knows of the song. Does not start a server; with none, `{state: "stopped"}`. |
+| `now_playing` | | The server's state: `{state, song, position, volume, shuffle, loop, queue, ...}`, with `queue.up_next`, and `info`: everything the library knows of the song. Does not start a server; with none, `{state: "stopped"}`. |
 | `play` | `song?`, `playlist?`, `view?` | The state after it starts. A song alone plays now, after the current one, with what was queued following (server `play`). A playlist or view replaces the queue and plays from its first song, or from `song` when given (server `play_list`). None resumes the queue. |
 | `pause` / `resume` | | The state |
 | `next` / `previous` | | The state |
 | `seek` | `to` (`1:30` or seconds) or `by` (signed seconds) | The state |
 | `set_volume` | `percent` (0 to 100) | The state |
 | `set_shuffle` | `on` | The state |
+| `set_loop` | `on` | The state. Repeats the playing song (server [`loop`](server.md#the-queue)); a tool error when nothing plays. |
 | `mute` | `on` | The state. Silences the music and keeps the volume; `on: false` brings it back. |
 | `enqueue` | `song` | The state. Adds the song to the end of the queue. |
 | `clear_up_next` | | The state. Takes every coming song out of the queue. |
@@ -121,7 +122,7 @@ with the same file, which is harmless.
 - `app/internal/mcp/server_test.go`: the initialize result carries the instructions; an SDK client over in-memory transports, against a temp library, a fake
   fetcher and a fake player that records requests: the tool list and annotations, filtering, ambiguous
   references, `add_song` telling the server, playlist order, `play` resolving songs and playlists and
-  starting the server, seek, volume and shuffle requests, `now_playing` with no server, a rename
+  starting the server, seek, volume, shuffle and loop requests, `now_playing` with no server, a rename
   of the playing playlist, and `similar_songs` against a fake finder: songs in order, marked in the library,
   the limit capped, and a failed lookup as a tool error.
 

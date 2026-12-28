@@ -227,15 +227,23 @@ func TestEnqueueAddsASongToTheEndOfTheQueue(t *testing.T) {
 	}
 }
 
-func TestMuteFromTheCommandLine(t *testing.T) {
+func TestMuteAndLoopFromTheCommandLine(t *testing.T) {
 	lib, _ := beforeEach(t)
 	serving(t, lib)
+	testCases := []struct {
+		cmd  string
+		mark string
+	}{
+		{"mute", "(muted)"},
+		{"loop", "(loop)"},
+	}
 
-	on := runCLI("", "mute", "on")
-	toggled := runCLI("", "mute")
-	bad := runCLI("", "mute", "loud")
-
-	if !strings.Contains(on.out, "(muted)") || strings.Contains(toggled.out, "(muted)") || bad.code != 2 {
-		t.Errorf("on %q toggled %q bad %d", on.out, toggled.out, bad.code)
+	for _, tc := range testCases {
+		on := runCLI("", tc.cmd, "on")
+		toggled := runCLI("", tc.cmd)
+		bad := runCLI("", tc.cmd, "loud")
+		if !strings.Contains(on.out, tc.mark) || strings.Contains(toggled.out, tc.mark) || bad.code != 2 || !strings.Contains(bad.err, tc.cmd+" takes on, off") {
+			t.Errorf("%s: on %q toggled %q bad %d %q", tc.cmd, on.out, toggled.out, bad.code, bad.err)
+		}
 	}
 }

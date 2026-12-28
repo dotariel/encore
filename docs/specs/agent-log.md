@@ -23,7 +23,7 @@ An agent is shown as its client and a **tag**: the first 8 characters of its ses
 5436f97d"), or "pid 57583" when its client gives no ID, so two sessions of one client are told apart.
 
 - **`summary`** says what a call did in a few words, from its arguments and, for playback, the state it left:
-  "playing Jump", "skipped to Da Funk", "volume 30%", "muted", "queued danger zone", "tagged 1 +database-work",
+  "playing Jump", "skipped to Da Funk", "volume 30%", "muted", "looping Jump", "queued danger zone", "tagged 1 +database-work",
   "liked waterloo", "looked through the library (13 songs)". Unknown tools get their name and arguments.
 - **`changes`** is false for the tools that only read (`list_songs`, `now_playing`, `list_tags`, `list_playlists`,
   `show_playlist`, `get_lyrics`).

@@ -169,7 +169,7 @@ func TestEveryToolIsListedAndDeletesAreMarkedDestructive(t *testing.T) {
 	}
 	slices.Sort(names)
 	slices.Sort(destructive)
-	want := "add_song,add_to_playlist,clear_up_next,create_playlist,delete_playlist,delete_song,describe_song,enqueue,get_lyrics,import_files,import_from_leaf,like_song,list_playlists,list_songs,list_tags,mute,next,now_playing,pause,play,previous,remove_from_playlist,rename_playlist,rename_song,resume,seek,set_shuffle,set_volume,shelve_songs,show_playlist,similar_songs,stop,tag_songs"
+	want := "add_song,add_to_playlist,clear_up_next,create_playlist,delete_playlist,delete_song,describe_song,enqueue,get_lyrics,import_files,import_from_leaf,like_song,list_playlists,list_songs,list_tags,mute,next,now_playing,pause,play,previous,remove_from_playlist,rename_playlist,rename_song,resume,seek,set_loop,set_shuffle,set_volume,shelve_songs,show_playlist,similar_songs,stop,tag_songs"
 	if strings.Join(names, ",") != want || strings.Join(destructive, ",") != "delete_playlist,delete_song" {
 		t.Errorf("tools %v\ndestructive %v", names, destructive)
 	}
@@ -268,6 +268,20 @@ func TestPlayRefusesAViewItDoesNotKnow(t *testing.T) {
 
 	if !isErr || !strings.Contains(text, "artist:<name>") || len(p.requests) != 0 {
 		t.Errorf("error %v %q, requests %v", isErr, text, p.requests)
+	}
+}
+
+func TestSetLoopLoopsThePlayingSongAndNowPlayingSaysSo(t *testing.T) {
+	s, p, _, _ := beforeEach(t)
+	p.DoFunc = func(protocol.Request, bool) (protocol.Reply, error) {
+		return protocol.Reply{OK: true, State: &protocol.State{State: protocol.Playing, Loop: true}}, nil
+	}
+
+	call(t, s, "set_loop", map[string]any{"on": true})
+	text, _ := call(t, s, "now_playing", nil)
+
+	if r := p.requests[0]; r.Cmd != protocol.Loop || r.On == nil || !*r.On || !strings.Contains(text, `"loop":true`) {
+		t.Errorf("request %+v, now_playing %s", r, text)
 	}
 }
 

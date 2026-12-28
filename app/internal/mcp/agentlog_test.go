@@ -54,6 +54,15 @@ func TestEverySessionAndCallIsLoggedWithWhatItDid(t *testing.T) {
 	}
 }
 
+func TestTheLogNamesTheSongAnAgentLoops(t *testing.T) {
+	on := summarize("set_loop", nil, `{"loop":true,"song":{"title":"Jump"}}`)
+	off := summarize("set_loop", nil, `{"loop":false,"song":{"title":"Jump"}}`)
+
+	if on != "looping Jump" || off != "loop off" {
+		t.Errorf("on %q off %q", on, off)
+	}
+}
+
 func TestProjectFolderFallsBackToTheWorkingFolder(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("CLAUDE_PROJECT_DIR", "")

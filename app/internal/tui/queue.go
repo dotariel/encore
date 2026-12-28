@@ -70,7 +70,11 @@ func (m *Model) queueBox() []string {
 	}
 	var body []string
 	if id := m.playingID(); id != "" {
-		body = append(body, m.st.dim.Render("Playing"),
+		playing := "Playing"
+		if m.state.Loop {
+			playing += ", on loop"
+		}
+		body = append(body, m.st.dim.Render(playing),
 			m.edge(m.queueCursor == -1)+m.st.key.Render("♪ ")+m.st.bright.Render(ansi.Truncate(name(m.state.Song.Artist, m.state.Song.Title), width-4, "…")), "")
 	} else {
 		body = append(body, m.st.dim.Render("Nothing playing"), "")
@@ -82,7 +86,11 @@ func (m *Model) queueBox() []string {
 	}
 	body = append(body, m.st.dim.Render(coming))
 	if len(upNext) == 0 {
-		body = append(body, "  "+m.st.faint.Render("nothing more: the music stops after this"),
+		end := "nothing more: the music stops after this"
+		if m.state.Loop {
+			end = "nothing more: this song repeats until . turns loop off"
+		}
+		body = append(body, "  "+m.st.faint.Render(end),
 			"  "+m.st.faint.Render("e adds a song, P plays the whole list"))
 	}
 	start := max(0, min(m.queueCursor-queueRows/2, len(upNext)-queueRows))
