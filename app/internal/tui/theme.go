@@ -27,8 +27,8 @@ var themes = []theme{
 	deckTheme("encore", "#0F0C09", "#F4EEE6", "#A89B8C", "#F59E0B", "#F59E0B", "#FDE68A", "#FDE68A"),
 	deckTheme("encore-light", "#FAF7F2", "#1C1714", "#6B5F52", "#B45309", "#D97706", "#B45309", "#92400E"),
 	// stack is the STACK brand on its darkest gray: gray ink, STACK Green as the one
-	// emphasis, its gradient greens for the spectrum and the yellow accent for the peaks and messages.
-	deckTheme("stack", "#1C1C1C", "#F4F4F4", "#8C8C8C", "#33B270", "#33B270", "#008E4A", "#FFDB45"),
+	// emphasis, the purple accent where the spectrum ends and the yellow one for the peaks and messages.
+	deckTheme("stack", "#1C1C1C", "#F4F4F4", "#8C8C8C", "#33B270", "#33B270", "#4341BC", "#FFDB45"),
 	deckTheme("deck-dark", "#1a1b1e", "#e6e7ea", "#8a8f99", "#8b9cf7", "#4aa8f0", "#c987e0", "#e5b447"),
 	deckTheme("deck-light", "#fcfcfb", "#1f2328", "#6b7078", "#4b57d6", "#0b66c3", "#8a3fb0", "#8f5f00"),
 	deckTheme("deck-cb-dark", "#1a1b1e", "#e6e7ea", "#8a8f99", "#8a93a6", "#2fd0e0", "#d28bd0", "#f4e225"),

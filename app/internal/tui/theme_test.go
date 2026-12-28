@@ -43,8 +43,8 @@ func TestStackThemeIsTheBrandPaletteOnDarkestGrayAfterTheEncoreThemes(t *testing
 	if s.name != "stack" || s.bg != "#1C1C1C" || s.fg != "#F4F4F4" || s.muted != "#8C8C8C" || s.amber != "#FFDB45" {
 		t.Errorf("stack theme = %+v", s)
 	}
-	if s.key != "#33B270" || s.gradientFrom != "#33B270" || s.gradientTo != "#008E4A" {
-		t.Errorf("stack green: key %s, gradient %s to %s", s.key, s.gradientFrom, s.gradientTo)
+	if s.key != "#33B270" || s.gradientFrom != "#33B270" || s.gradientTo != "#4341BC" {
+		t.Errorf("stack green to purple: key %s, gradient %s to %s", s.key, s.gradientFrom, s.gradientTo)
 	}
 	if names := ThemeNames(); names[0] != "encore" || names[2] != "stack" {
 		t.Errorf("theme order = %v, want encore first and stack third", names)
