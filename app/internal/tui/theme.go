@@ -17,6 +17,9 @@ type theme struct {
 	key, accent, violet, amber string
 	reflection                 [reflectionRows]string
 	gradientFrom, gradientTo   string
+	// mark, when set, is a second accent for the waveform, the peak caps and the small marks
+	// around the song, which otherwise share the colors above.
+	mark string
 }
 
 // themes are encore's two first, encore as the default, then STACK's, deck's shipped
@@ -27,8 +30,9 @@ var themes = []theme{
 	deckTheme("encore", "#0F0C09", "#F4EEE6", "#A89B8C", "#F59E0B", "#F59E0B", "#FDE68A", "#FDE68A"),
 	deckTheme("encore-light", "#FAF7F2", "#1C1714", "#6B5F52", "#B45309", "#D97706", "#B45309", "#92400E"),
 	// stack is the STACK brand on its darkest gray: gray ink, STACK Green as the one
-	// emphasis, the purple accent where the spectrum ends and the yellow one for the peaks and messages.
-	deckTheme("stack", "#1C1C1C", "#F4F4F4", "#8C8C8C", "#33B270", "#33B270", "#4341BC", "#FFDB45"),
+	// emphasis, its gradient greens for the spectrum and the yellow accent for messages. The
+	// purple is the brand's #4341BC lightened toward the ink, as it is too dim to read on the gray.
+	deckTheme("stack", "#1C1C1C", "#F4F4F4", "#8C8C8C", "#33B270", "#33B270", "#008E4A", "#FFDB45").marked("#8180D0"),
 	deckTheme("deck-dark", "#1a1b1e", "#e6e7ea", "#8a8f99", "#8b9cf7", "#4aa8f0", "#c987e0", "#e5b447"),
 	deckTheme("deck-light", "#fcfcfb", "#1f2328", "#6b7078", "#4b57d6", "#0b66c3", "#8a3fb0", "#8f5f00"),
 	deckTheme("deck-cb-dark", "#1a1b1e", "#e6e7ea", "#8a8f99", "#8a93a6", "#2fd0e0", "#d28bd0", "#f4e225"),
@@ -58,6 +62,12 @@ func deckTheme(name, bg, fg, muted, key, accent, violet, amber string) theme {
 	}
 }
 
+// marked is t with c as its second accent, shown in the picker in place of the violet.
+func (t theme) marked(c string) theme {
+	t.mark, t.violet = c, c
+	return t
+}
+
 func themeNamed(name string) theme {
 	for _, t := range themes {
 		if t.name == name {
@@ -69,6 +79,7 @@ func themeNamed(name string) theme {
 
 type styles struct {
 	bright, text, dim, faint, line, key, accent, status, peak lipgloss.Style
+	wave, note, tag                                           lipgloss.Style
 	reflection                                                [reflectionRows]lipgloss.Style
 	from, to                                                  string
 	// flat, when set, colors every bar alike instead of along the gradient.
@@ -84,7 +95,11 @@ func newStyles(t theme) styles {
 		bright: lipgloss.NewStyle().Bold(true), text: lipgloss.NewStyle(),
 		dim: fg(t.muted), faint: fg(t.faint), line: fg(t.line), key: fg(t.key),
 		accent: fg(t.accent), status: fg(t.amber), peak: fg(t.amber),
+		wave: fg(t.accent), note: fg(t.key), tag: fg(t.faint),
 		from: t.gradientFrom, to: t.gradientTo,
+	}
+	if t.mark != "" {
+		s.wave, s.peak, s.note, s.tag = fg(t.mark), fg(t.mark), fg(t.mark), fg(t.mark)
 	}
 	if t.fg != "" {
 		s.bright, s.text = s.bright.Foreground(lipgloss.Color(t.fg)), fg(t.fg)
@@ -110,7 +125,7 @@ func background(c string) string {
 func (s styles) greyed() styles {
 	g := s
 	flat := s.dim
-	g.flat, g.peak, g.accent = &flat, s.faint, s.dim
+	g.flat, g.peak, g.wave = &flat, s.faint, s.dim
 	return g
 }
 

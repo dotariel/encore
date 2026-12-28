@@ -119,11 +119,11 @@ const tagline = "Turn your agents into your DJ."
 // logoRows is how many rows the name, the tagline and the space after them take.
 const logoRows = 3
 
-// logo is the name, two-tone as the brand splits it, then the tagline in the theme's accent,
+// logo is the name, two-tone as the brand splits it, then the tagline,
 // then a blank row before what follows, cut to width.
 func (m *Model) logo(width int) []string {
 	name := m.st.bright.Bold(true).Render("en") + m.st.key.Bold(true).Render("core")
-	return []string{name, m.st.key.Render(ansi.Truncate(tagline, max(width, 1), "…")), ""}
+	return []string{name, m.st.note.Render(ansi.Truncate(tagline, max(width, 1), "…")), ""}
 }
 
 // heading names the songs shown, with the filter if any, and counts them on the right.
@@ -176,7 +176,7 @@ func (m *Model) entry(i int, t library.Track) []string {
 	w := m.listWidth() - 4 - len(indent)
 	note := ""
 	if t.ID == m.playingID() {
-		note = m.st.key.Render("♪ ")
+		note = m.st.note.Render("♪ ")
 	}
 	length := FormatDuration(t.Duration)
 	artist := ansi.Truncate(t.Artist, max(w-len(length)-2, 4), "…")
@@ -262,7 +262,7 @@ func (m *Model) songLines() []string {
 	}
 	lines := []string{m.st.bright.Render(m.state.Song.Title), m.st.dim.Render(m.state.Song.Artist)}
 	if m.playing.ID == m.state.Song.ID && len(m.playing.Tags) > 0 {
-		lines = append(lines, m.st.faint.Render(shortTags(m.playing.Tags, 60)))
+		lines = append(lines, m.st.tag.Render(shortTags(m.playing.Tags, 60)))
 	}
 	return lines
 }
@@ -277,7 +277,7 @@ func (m *Model) visualizer(width, rows int) []string {
 	}
 	lines := waveform(m.samples, width, rows)
 	for i, line := range lines {
-		lines[i] = st.accent.Render(line)
+		lines[i] = st.wave.Render(line)
 	}
 	return lines
 }
@@ -299,7 +299,7 @@ func (m *Model) upNext(width int) string {
 	if len(songs) == 0 {
 		return ""
 	}
-	line := m.st.key.Render("up next") + "  "
+	line := m.st.note.Render("up next") + "  "
 	used := lipgloss.Width(line)
 	for i, s := range songs {
 		more := fmt.Sprintf("  +%d", len(songs)-i)
@@ -381,7 +381,7 @@ func (m *Model) transport() string {
 	on := strings.Join(modes, " ")
 	side := max(13, len(on))
 	return m.st.faint.Render(fmt.Sprintf("%*s", side, vol)) + "      " + m.st.faint.Render("«") + "      " +
-		m.st.bright.Render(icon) + "      " + m.st.faint.Render("»") + "      " + m.st.faint.Render(fmt.Sprintf("%-*s", side, on))
+		m.st.bright.Render(icon) + "      " + m.st.faint.Render("»") + "      " + m.st.tag.Render(fmt.Sprintf("%-*s", side, on))
 }
 
 // bottomLine is the prompt while typing, else the latest message, else the keys.

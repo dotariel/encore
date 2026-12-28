@@ -75,7 +75,7 @@ func (m *Model) queueBox() []string {
 			playing += ", on loop"
 		}
 		body = append(body, m.st.dim.Render(playing),
-			m.edge(m.queueCursor == -1)+m.st.key.Render("♪ ")+m.st.bright.Render(ansi.Truncate(name(m.state.Song.Artist, m.state.Song.Title), width-4, "…")), "")
+			m.edge(m.queueCursor == -1)+m.st.note.Render("♪ ")+m.st.bright.Render(ansi.Truncate(name(m.state.Song.Artist, m.state.Song.Title), width-4, "…")), "")
 	} else {
 		body = append(body, m.st.dim.Render("Nothing playing"), "")
 	}

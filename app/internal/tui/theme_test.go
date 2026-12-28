@@ -3,6 +3,9 @@ package tui
 import (
 	"strings"
 	"testing"
+
+	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
 )
 
 func TestThemePickerPreviewsThenKeepsTheChoice(t *testing.T) {
@@ -43,11 +46,82 @@ func TestStackThemeIsTheBrandPaletteOnDarkestGrayAfterTheEncoreThemes(t *testing
 	if s.name != "stack" || s.bg != "#1C1C1C" || s.fg != "#F4F4F4" || s.muted != "#8C8C8C" || s.amber != "#FFDB45" {
 		t.Errorf("stack theme = %+v", s)
 	}
-	if s.key != "#33B270" || s.gradientFrom != "#33B270" || s.gradientTo != "#4341BC" {
-		t.Errorf("stack green to purple: key %s, gradient %s to %s", s.key, s.gradientFrom, s.gradientTo)
+	if s.key != "#33B270" || s.gradientFrom != "#33B270" || s.gradientTo != "#008E4A" {
+		t.Errorf("stack green: key %s, gradient %s to %s", s.key, s.gradientFrom, s.gradientTo)
 	}
 	if names := ThemeNames(); names[0] != "encore" || names[2] != "stack" {
 		t.Errorf("theme order = %v, want encore first and stack third", names)
+	}
+}
+
+func TestStackMarksTheWaveformPeaksAndSongInPurpleAndKeepsKeysAndSeekBarGreen(t *testing.T) {
+	const green, purple = lipgloss.Color("#33B270"), lipgloss.Color("#8180D0")
+	s := newStyles(themeNamed("stack"))
+
+	for name, st := range map[string]lipgloss.Style{"wave": s.wave, "peak": s.peak, "note": s.note, "tag": s.tag} {
+		if st.GetForeground() != purple {
+			t.Errorf("%s = %v, want %v", name, st.GetForeground(), purple)
+		}
+	}
+	if s.key.GetForeground() != green || s.accent.GetForeground() != green {
+		t.Errorf("key %v, accent %v, want both %v", s.key.GetForeground(), s.accent.GetForeground(), green)
+	}
+}
+
+func TestStackDrawsTheSecondAccentAroundThePlayingSong(t *testing.T) {
+	m, _, _ := beforeEach(t)
+	original := lipgloss.ColorProfile()
+	defer lipgloss.SetColorProfile(original)
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	m.theme, m.st = themeNamed("stack"), newStyles(themeNamed("stack"))
+	const purple = "\x1b[38;2;129;128;208m"
+
+	press(m, "enter", "j", "e")
+	m.playing.Tags = []string{"focus"}
+	m.viz = vizWave
+	view := m.View()
+
+	for _, mark := range []string{"Turn your agents", "♪ ", "#focus", "up next", "level", "⠤"} {
+		if !strings.Contains(view, purple+mark) {
+			t.Errorf("%q is not drawn in the second accent", mark)
+		}
+	}
+	if box := strings.Join(m.queueBox(), "\n"); !strings.Contains(box, purple+"♪ ") {
+		t.Error("the queue box's note is not drawn in the second accent")
+	}
+	if bars := spectrumBars([]float64{0}, []float64{0.5}, 4, m.st); !strings.Contains(strings.Join(bars, "\n"), purple+"▁") {
+		t.Error("the peak cap is not drawn in the second accent")
+	}
+}
+
+func TestStackDrawsBothSeekBarsInGreen(t *testing.T) {
+	m, _, _ := beforeEach(t)
+	original := lipgloss.ColorProfile()
+	defer lipgloss.SetColorProfile(original)
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	m.st = newStyles(themeNamed("stack"))
+	const green = "\x1b[38;2;51;178;112m"
+
+	press(m, "enter")
+	m.state.Position = m.state.Song.Duration / 2
+	m.outline = nil
+	flat := m.progress(20)[0]
+	m.outline, m.songFor = []byte{255}, m.playingID()
+	outlined := m.progress(20)[0]
+
+	if !strings.HasPrefix(flat, green+"━") || !strings.HasPrefix(outlined, green+"█") {
+		t.Errorf("flat bar %q, outlined bar %q", flat, outlined)
+	}
+}
+
+func TestAThemeWithNoSecondAccentMarksInItsOwnColors(t *testing.T) {
+	s := newStyles(themeNamed("deck-dark"))
+
+	if s.wave.GetForeground() != s.accent.GetForeground() || s.peak.GetForeground() != s.status.GetForeground() {
+		t.Errorf("wave %v, peak %v", s.wave.GetForeground(), s.peak.GetForeground())
+	}
+	if s.note.GetForeground() != s.key.GetForeground() || s.tag.GetForeground() != s.faint.GetForeground() {
+		t.Errorf("note %v, tag %v", s.note.GetForeground(), s.tag.GetForeground())
 	}
 }
 
@@ -92,7 +166,7 @@ func TestGreyedStylesColorEveryBarAlikeInTheMutedGrey(t *testing.T) {
 	if s.bar(0, 5).GetForeground() == s.bar(4, 5).GetForeground() {
 		t.Error("the normal bars lost their gradient")
 	}
-	if g.accent.GetForeground() != s.dim.GetForeground() || g.peak.GetForeground() != s.faint.GetForeground() {
+	if g.wave.GetForeground() != s.dim.GetForeground() || g.peak.GetForeground() != s.faint.GetForeground() {
 		t.Error("the waveform and peak caps keep their color while muted")
 	}
 }

@@ -79,8 +79,8 @@ Clear space is one bar width (11 units) on every side. Below 32 px always use th
   reads on light and dark pages, since GitHub does not resolve a relative `<picture>` `srcset` in a private repo.
 - In the terminal player, where no SVG can draw, the top of the song list carries the name and the tagline:
   `encore` in bold, `en` in the theme's text color and `core` in its accent, then *Turn your agents into your DJ.*
-  in the accent, then a blank row before the list. The accent is amber in the `encore` themes. With the list
-  hidden, both move to the stage's top-left corner.
+  in the accent, then a blank row before the list. The accent is amber in the `encore` themes. The `stack` theme
+  draws the tagline in its second accent, purple. With the list hidden, both move to the stage's top-left corner.
 - The player's default theme, `encore`, is the Stage palette on its dark ground (`#0F0C09`, ink `#F4EEE6`, amber
   `#F59E0B` for keys, the cursor, progress and the spectrum's low end, pale amber `#FDE68A` at its high end and
   for peak caps). `encore-light` is the same on the light ground, with `amber-text` `#B45309` for keys.
