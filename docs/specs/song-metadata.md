@@ -215,7 +215,7 @@ library gets better at each kind of work.
 | `app/internal/mcp/server.go` | Filters on `list_songs`, metadata in results, `like_song`, `tag_songs`, `list_tags`, `describe_song`, the instructions |
 | `app/internal/cli/meta.go`, `config.go` | `list` filters and `--long`, `tag`, `like`, `dislike`, `describe`, `enrich`, `config` |
 | `app/internal/tui/settings.go` | `f`/`F`, `t`, `♥` in the list, the playing song's tags on the stage, the [settings](settings.md) modal |
-| `app/internal/tui/info.go` | `m`: a box with everything known about the selected song (sound, words and lyrics, genres, moods, tags, like, listens, note, file), where `f`/`F` like and `t` edits tags in place |
+| `app/internal/tui/info.go` | `m`: a box with everything known about the selected song, or the playing one when no song is selected (sound, words and lyrics, genres, moods, tags, like, listens, note, file). `f`/`F` like the song shown and `t` edits its tags in place; `w` turns the box to the playing song and back, leaving the cursor. The title says `Selected song` or `Playing song`, or `Song info` once the song shown is neither |
 
 ## Testing
 

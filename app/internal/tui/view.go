@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -86,7 +87,7 @@ func (m *Model) leftPanel() []string {
 	if r := m.row(); r.shelf != "" {
 		enter = map[bool]string{true: "fold", false: "open"}[m.isOpen(r.shelf)]
 	}
-	keys := m.keyHints([][2]string{{"enter", enter}, {"/", "filter"}})
+	keys := m.listHints(enter)
 	if len(m.fetching) > 0 {
 		keys = m.st.status.Render(fmt.Sprintf("finding %d…", len(m.fetching)))
 	}
@@ -105,12 +106,27 @@ func (m *Model) leftPanel() []string {
 	return append(lines[:max(m.height-1, 0)], "  "+keys)
 }
 
-func (m *Model) keyHints(pairs [][2]string) string {
+// listHints are the list's keys on its last row. A narrow list keeps the first and the last;
+// a heading has no song to queue or like.
+func (m *Model) listHints(enter string) string {
+	pairs := [][2]string{{"enter", enter}, {"e", "queue"}, {"f", "like"}, {"/", "filter"}}
+	if m.row().track.ID == "" {
+		pairs = slices.Delete(pairs, 1, 3)
+	}
+	for len(pairs) > 2 && lipgloss.Width(m.hints(pairs, "  ")) > m.listWidth()-2 {
+		pairs = slices.Delete(pairs, len(pairs)-2, len(pairs)-1)
+	}
+	return m.hints(pairs, "  ")
+}
+
+func (m *Model) keyHints(pairs [][2]string) string { return m.hints(pairs, "   ") }
+
+func (m *Model) hints(pairs [][2]string, gap string) string {
 	parts := make([]string, len(pairs))
 	for i, p := range pairs {
 		parts[i] = m.st.key.Render(p[0]) + " " + m.st.dim.Render(p[1])
 	}
-	return strings.Join(parts, "   ")
+	return strings.Join(parts, gap)
 }
 
 // tagline is the brand's, shown under the name.

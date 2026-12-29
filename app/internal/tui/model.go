@@ -119,7 +119,7 @@ type Model struct {
 	rows   []listRow
 	cursor int
 	offset int
-	// boxed is the ID of the song the info box or the add-to-playlist picker was opened for.
+	// boxed is the ID of the song the info box or the add-to-playlist picker is about.
 	boxed  string
 	width  int
 	height int
@@ -132,6 +132,9 @@ type Model struct {
 	// state is the server's, as of the last reply; samples are the audio it last sent.
 	state   protocol.State
 	samples []float64
+	// heard is the ID of the last song seen playing, kept through a stop so the cursor can
+	// follow the music from it.
+	heard string
 	// serverGone is set when the server stops answering, until a playback key starts one.
 	serverGone bool
 	// framing is set while a frame request is on its way. asked counts every other request,
@@ -262,10 +265,11 @@ func (m *Model) take(reply protocol.Reply, err error) {
 	}
 }
 
-// setState takes a new state: the cursor follows a change of song, and a change in the
-// server's library count means someone else changed the library.
+// setState takes a new state: the cursor follows a change of song unless the person moved it
+// off the last one, and a change in the server's library count means someone else changed
+// the library.
 func (m *Model) setState(st protocol.State) {
-	before, count := m.playingID(), m.state.Library
+	before, count, follow := m.playingID(), m.state.Library, m.onHeard()
 	m.state = st
 	if st.Library != count {
 		m.reload()
@@ -274,8 +278,42 @@ func (m *Model) setState(st protocol.State) {
 	}
 	if id := m.playingID(); id != "" && id != before {
 		m.findPlaying()
-		m.selectID(id)
+		m.heard = id
+		if follow {
+			m.selectID(id)
+		}
 	}
+}
+
+// onHeard reports whether the cursor is on the last song heard, or on the heading of the
+// folded shelf that holds it.
+func (m *Model) onHeard() bool {
+	if m.heard == "" {
+		return false
+	}
+	r := m.row()
+	if r.shelf != "" {
+		return !m.isOpen(r.shelf) && m.trackByID(m.heard).On == r.shelf
+	}
+	return r.track.ID == m.heard
+}
+
+// goToPlaying puts the cursor on the playing song, opening its shelf, or going to All songs
+// when the list shown lacks it.
+func (m *Model) goToPlaying() {
+	t := m.trackByID(m.playingID())
+	if t.ID == "" {
+		m.status = "No song from the library is playing"
+		return
+	}
+	m.showList()
+	if !slices.ContainsFunc(m.visible, func(v library.Track) bool { return v.ID == t.ID }) {
+		m.show(nil)
+	}
+	if m.shelved() && !m.isOpen(t.On) {
+		m.foldShelfNamed(t.On)
+	}
+	m.selectID(t.ID)
 }
 
 // findPlaying keeps the playing song's details from the list the player read last.
@@ -359,19 +397,18 @@ func (m *Model) selectID(id string) {
 	}
 }
 
-// selected is the song an open box is about, else the cursor's, or an empty one on a shelf's
-// heading. A box can't go by the cursor, which moves when the playing song changes.
+// selected is the song the song keys act on: the one an open box is about, else the playing
+// song while the list is hidden, since the cursor is out of sight, else the cursor's, or an
+// empty one on a shelf's heading. A box can't go by the cursor, which can move while it is open.
 func (m *Model) selected() library.Track {
 	info := m.mode == songInfo || m.mode == tagging && m.afterTag == songInfo
-	if !info && !(m.picker.open && m.picker.purpose == pickAddTo) {
-		return m.row().track
+	switch {
+	case info || m.picker.open && m.picker.purpose == pickAddTo:
+		return m.trackByID(m.boxed)
+	case m.listHidden:
+		return m.trackByID(m.playingID())
 	}
-	for _, t := range m.tracks {
-		if t.ID == m.boxed {
-			return t
-		}
-	}
-	return library.Track{}
+	return m.row().track
 }
 
 // listHeight is the rows the list or the picker gets: the window less the name, tagline and
@@ -682,7 +719,7 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 	case "enter":
 		if m.row().shelf != "" {
 			m.foldShelf()
-		} else if t := m.selected(); t.ID != "" {
+		} else if t := m.row().track; t.ID != "" {
 			m.play(t)
 		}
 	case "z":
@@ -742,9 +779,15 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 	case ",":
 		m.mode = settingsOpen
 	case "m":
-		if t := m.selected(); t.ID != "" {
+		t := m.selected()
+		if t.ID == "" {
+			t = m.trackByID(m.playingID())
+		}
+		if t.ID != "" {
 			m.mode, m.boxed = songInfo, t.ID
 		}
+	case "w":
+		m.goToPlaying()
 	case "f":
 		m.like(true)
 	case "F":
@@ -810,6 +853,7 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 	case "o":
 		if t := m.selected(); t.ID != "" {
 			m.boxed = t.ID
+			m.showList()
 			m.openPicker(pickAddTo)
 		}
 	case "x", "J", "K":
@@ -940,9 +984,12 @@ func (m *Model) rename(t library.Track, value string) {
 		m.alert("Couldn't rename: " + err.Error())
 		return
 	}
+	onIt := m.row().track.ID == t.ID
 	m.reload()
 	m.changed()
-	m.selectID(renamed.ID)
+	if onIt {
+		m.selectID(renamed.ID)
+	}
 	m.status = "Renamed to " + renamed.Name()
 }
 
@@ -952,11 +999,13 @@ func (m *Model) delete(t library.Track) {
 		m.alert("Couldn't delete: " + err.Error())
 		return
 	}
-	cursor := m.cursor
+	cursor, onIt := m.cursor, m.row().track.ID == t.ID
 	m.reload()
 	m.changed()
-	m.cursor = cursor
-	m.clamp()
+	if onIt {
+		m.cursor = cursor
+		m.clamp()
+	}
 	m.status = "Deleted " + t.Name()
 }
 

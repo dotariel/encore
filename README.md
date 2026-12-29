@@ -209,12 +209,16 @@ Agents can play the same views ("play my liked songs", "something from the 80s")
 
 ![The browser](docs/screenshots/browse.svg)
 
+Song keys (`f`, `t`, `m`, `e` and the like) act on the **selected** song, the one under the cursor. To act on the
+song you're hearing, press `w` first to go to it, or hide the list with `b` and they act on the playing song.
+
 <details>
 <summary><b>Every key</b></summary>
 
 | Key | Does |
 |---|---|
 | `enter` | Play the selected song now; what was queued still follows. On a shelf, open or fold it |
+| `w` | Go to the playing song in the list |
 | `z` / `Z` | Fold the selected song's shelf / fold or open them all |
 | `O` | Put the selected song on a shelf; empty lets encore guess |
 | `space` | Pause or resume |
@@ -237,7 +241,7 @@ Agents can play the same views ("play my liked songs", "something from the 80s")
 | `v` | Waveform, spectrum, or no visualizer |
 | `f` / `F` | Like / dislike the selected song (a disliked song is one agents won't pick) |
 | `t` | Tag the selected song: `+focus -party not:debugging` |
-| `m` | Everything known about the selected song: sound, words, genres, moods, tags, likes, listens, file |
+| `m` | Everything known about the selected song: sound, words, genres, moods, tags, likes, listens, file. `w` there turns to the playing song and back |
 | `,` | Settings: leveling, captions, visualizer, song list, theme, online lookups, server idle time, media keys |
 | `c` | Synced lyrics on or off |
 | `N` | Loudness leveling on or off |

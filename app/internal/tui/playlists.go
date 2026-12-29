@@ -275,7 +275,7 @@ func (m *Model) confirmDeletePlaylistKey(msg tea.KeyMsg) tea.Cmd {
 }
 
 func (m *Model) playlistEditKey(key string) tea.Cmd {
-	t := m.selected()
+	t := m.row().track
 	if m.playlist == nil {
 		m.status = "x, J and K edit a playlist; tab opens one"
 		return nil

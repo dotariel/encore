@@ -486,6 +486,217 @@ func TestQLeavesTheMusicPlayingAndCapitalQStopsTheServer(t *testing.T) {
 	}
 }
 
+func TestTheCursorFollowsTheMusicUntilThePersonMovesIt(t *testing.T) {
+	testCases := []struct {
+		keys []string
+		want string
+	}{
+		{[]string{"P", "n"}, "b"},
+		{[]string{"P", "G", "n"}, "c"},
+		{[]string{"P", "G", "n", "w", "n"}, "c"},
+		{[]string{"P", "G", "n", "w", "p"}, "a"},
+	}
+
+	for _, tc := range testCases {
+		m, _, _ := beforeEach(t)
+		press(m, tc.keys...)
+		if got := m.row().track.ID; got != tc.want {
+			t.Errorf("after %v the cursor is on %q, want %q", tc.keys, got, tc.want)
+		}
+	}
+}
+
+func TestTheCursorStillFollowsAfterTheMusicStopped(t *testing.T) {
+	m, _, _ := beforeEach(t)
+	press(m, "enter")
+	m.server.Do(protocol.Request{Cmd: protocol.Stop}, false)
+	tickAndFrame(t, m)
+	stopped := m.playingID()
+
+	m.server.Do(protocol.Request{Cmd: protocol.Play, ID: "c"}, true)
+	tickAndFrame(t, m)
+
+	if stopped != "" || m.row().track.ID != "c" {
+		t.Errorf("playing %q after stop; cursor on %s, want c", stopped, m.row().track.ID)
+	}
+}
+
+func TestSongKeysUseThePlayingSongWhileTheListIsHidden(t *testing.T) {
+	testCases := []struct {
+		key  string
+		used func(m *Model) string
+	}{
+		{"f", func(m *Model) string { return likedIDs(m, true) }},
+		{"F", func(m *Model) string { return likedIDs(m, false) }},
+		{"m", func(m *Model) string { return m.boxed }},
+		{"o", func(m *Model) string { return m.boxed }},
+		{"t", func(m *Model) string { return m.pending.ID }},
+		{"O", func(m *Model) string { return m.pending.ID }},
+		{"r", func(m *Model) string { return m.pending.ID }},
+		{"d", func(m *Model) string { return m.pending.ID }},
+		{"e", func(m *Model) string { return m.state.Queue.UpNext[0].ID }},
+	}
+
+	for _, tc := range testCases {
+		m, _, _ := beforeEach(t)
+		press(m, "enter", "G", "b", tc.key)
+		if got := tc.used(m); got != "a" {
+			t.Errorf("%s used %q, want the playing song a", tc.key, got)
+		}
+	}
+}
+
+func likedIDs(m *Model, liked bool) string {
+	var ids []string
+	for _, tr := range m.tracks {
+		if tr.Liked != nil && *tr.Liked == liked {
+			ids = append(ids, tr.ID)
+		}
+	}
+	return strings.Join(ids, ",")
+}
+
+func TestListKeysKeepTheCursorsSongWhileTheListIsHidden(t *testing.T) {
+	m, p, _ := beforeEach(t)
+
+	press(m, "enter", "G", "b", "enter")
+	mix, err := m.lib.CreatePlaylist("Mix")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tr := range m.tracks {
+		if mix, _, err = m.lib.AddToPlaylist(mix, tr.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m.show(&mix)
+	press(m, "g", "x")
+
+	if strings.Join(p.played, ",") != "a.m4a,c.m4a" {
+		t.Errorf("played %v, want a then c", p.played)
+	}
+	if left, _ := m.lib.Playlist("Mix"); strings.Join(left.IDs, ",") != "b,c" {
+		t.Errorf("x with c playing and the cursor on a left %v, want b and c", left.IDs)
+	}
+}
+
+func TestEditingThePlayingSongWithTheListHiddenLeavesTheCursor(t *testing.T) {
+	testCases := []struct {
+		name string
+		edit func(m *Model)
+	}{
+		{"delete", func(m *Model) { press(m, "d", "y") }},
+		{"rename", func(m *Model) { press(m, "r"); typeText(m, "!"); press(m, "enter") }},
+		{"shelve", func(m *Model) { press(m, "O"); typeText(m, "Pop"); press(m, "enter") }},
+	}
+
+	for _, tc := range testCases {
+		m, _, _ := beforeEach(t)
+		press(m, "enter", "j", "b")
+		m.updateSettings(func(s *library.Settings) { s.OpenShelves = []string{"Pop", library.Unshelved} })
+		tc.edit(m)
+		if got := m.row().track.ID; got != "b" {
+			t.Errorf("after %s the cursor is on %q, want b", tc.name, got)
+		}
+	}
+}
+
+func TestTheCursorFollowsWhenTheLibraryChangesWithTheSong(t *testing.T) {
+	m, _, _ := beforeEach(t)
+	press(m, "enter")
+	a, _ := m.lib.Get("a")
+	if err := m.lib.Delete(a); err != nil {
+		t.Fatal(err)
+	}
+	m.server.Do(protocol.Request{Cmd: protocol.Reload}, false)
+	m.server.Do(protocol.Request{Cmd: protocol.Play, ID: "c"}, true)
+
+	tickAndFrame(t, m)
+
+	if m.row().track.ID != "c" {
+		t.Errorf("cursor on %q, want c", m.row().track.ID)
+	}
+}
+
+func TestTheKeysBoxFits80Columns(t *testing.T) {
+	m, _, _ := beforeEach(t)
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 50})
+
+	for _, line := range m.helpBox() {
+		if lipgloss.Width(line) > 80 {
+			t.Errorf("%d columns: %s", lipgloss.Width(line), ansi.Strip(line))
+		}
+	}
+}
+
+func TestOShowsAHiddenListForItsPicker(t *testing.T) {
+	m, _, _ := beforeEach(t)
+
+	press(m, "enter", "b", "o")
+
+	if m.listHidden || !strings.Contains(ansi.Strip(m.View()), "Add Waterloo to") {
+		t.Errorf("hidden %v:\n%s", m.listHidden, ansi.Strip(m.View()))
+	}
+}
+
+func TestWGoesToThePlayingSongFromAnyList(t *testing.T) {
+	m, _, _ := beforeEach(t)
+	mix, err := m.lib.CreatePlaylist("Mix")
+	if err != nil {
+		t.Fatal(err)
+	}
+	press(m, "w")
+	silent := m.status
+	press(m, "enter", "G", "w")
+	inList := m.row().track.ID
+
+	press(m, "/")
+	typeText(m, "believe")
+	press(m, "enter", "w")
+	fromFilter := m.row().track.ID + m.filter
+	if mix, _, err = m.lib.AddToPlaylist(mix, "b"); err != nil {
+		t.Fatal(err)
+	}
+	m.show(&mix)
+	press(m, "w")
+	fromPlaylist := m.sourceName() + " " + m.row().track.ID
+	press(m, "G", "b", "w")
+	fromHidden := m.row().track.ID
+	m.show(&mix)
+	m.server.Do(protocol.Request{Cmd: protocol.Play, ID: "b"}, true)
+	tickAndFrame(t, m)
+	press(m, "w")
+
+	if silent != "No song from the library is playing" || inList != "a" || fromFilter != "a" || fromPlaylist != "All songs a" {
+		t.Errorf("silent %q, in list %q, from a filter %q, from a playlist %q", silent, inList, fromFilter, fromPlaylist)
+	}
+	if m.listHidden || fromHidden != "a" {
+		t.Errorf("from a hidden list: hidden %v, cursor on %q", m.listHidden, fromHidden)
+	}
+	if m.sourceName() != "Mix" || m.row().track.ID != "b" {
+		t.Errorf("with the song in the playlist: %s %q, want to stay in Mix on b", m.sourceName(), m.row().track.ID)
+	}
+}
+
+func TestTheListsKeysFitItsWidth(t *testing.T) {
+	testCases := []struct {
+		width int
+		want  string
+	}{
+		{120, "enter play  e queue  f like  / filter"},
+		{100, "enter play  e queue  / filter"},
+		{72, "enter play  / filter"},
+	}
+
+	for _, tc := range testCases {
+		m, _, _ := beforeEach(t)
+		m.Update(tea.WindowSizeMsg{Width: tc.width, Height: 20})
+		if got := ansi.Strip(m.listHints("play")); got != tc.want {
+			t.Errorf("at %d columns: %q, want %q", tc.width, got, tc.want)
+		}
+	}
+}
+
 func TestReopeningPutsTheCursorOnThePlayingSong(t *testing.T) {
 	m, p, f := beforeEach(t)
 	srv := m.server
@@ -737,7 +948,7 @@ func TestQuestionMarkOpensTheKeysAndEscClosesThem(t *testing.T) {
 	open := m.View()
 	press(m, "j", "esc")
 
-	if !strings.Contains(open, "Playback") || !strings.Contains(open, "import from leaf") {
+	if !strings.Contains(open, "Playing song") || !strings.Contains(open, "Selected song") || !strings.Contains(open, "import from leaf") {
 		t.Errorf("keys modal missing:\n%s", open)
 	}
 	if m.mode != normal || m.cursor != 0 || len(p.played) != 0 {

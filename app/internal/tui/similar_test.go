@@ -97,6 +97,16 @@ func TestSFindsSongsLikeTheSelectedOneAndEnterDownloadsTheTickedInOrder(t *testi
 	}
 }
 
+func TestSUsesThePlayingSongWhileTheListIsHidden(t *testing.T) {
+	m, _, seeds := beforeEachSimilar(t)
+
+	runAll(m, press(m, "enter", "G", "b", "S"))
+
+	if strings.Join(*seeds, ",") != "a" {
+		t.Errorf("looked up %v, want the playing song a", *seeds)
+	}
+}
+
 func TestATicksEverySongTheLibraryLacks(t *testing.T) {
 	m, fetched, _ := beforeEachSimilar(t)
 

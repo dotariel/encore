@@ -81,11 +81,14 @@ func (m *Model) setOpenShelves(open []string) {
 func (m *Model) foldShelf() {
 	name := m.row().shelf
 	if name == "" {
-		name = m.selected().On
+		name = m.row().track.On
 	}
-	if !m.shelved() || name == "" {
-		return
+	if m.shelved() && name != "" {
+		m.foldShelfNamed(name)
 	}
+}
+
+func (m *Model) foldShelfNamed(name string) {
 	if m.isOpen(name) {
 		m.setOpenShelves(slices.DeleteFunc(slices.Clone(m.settings.OpenShelves), func(s string) bool { return strings.EqualFold(s, name) }))
 		return
@@ -152,9 +155,12 @@ func (m *Model) shelfPromptKey(msg tea.KeyMsg) tea.Cmd {
 			m.alert("Couldn't shelve: " + err.Error())
 			return nil
 		}
+		onIt := m.row().track.ID == t.ID
 		m.reload()
 		m.changed()
-		m.selectID(t.ID)
+		if onIt {
+			m.selectID(t.ID)
+		}
 		m.status = t.Name() + ": no shelves yet"
 		for _, other := range m.tracks {
 			if other.ID == t.ID && other.On != "" {

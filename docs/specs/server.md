@@ -172,6 +172,14 @@ adds shows up in an open TUI.
   for its own reply. A `frame` reply that left the server before one of the TUI's own requests is
   dropped, so it never undoes a volume, pause or seek.
 - Opening the TUI while music plays puts the cursor on the playing song, or on its [shelf](shelves.md) when that is folded. The song is on the stage.
+- A key acts on one of two songs. `space`, the seek keys, `n`, `p`, `.` and `c` act on the **playing** song.
+  `enter`, `e`, `f`, `F`, `t`, `m`, `S`, `o`, `O`, `r` and `d` act on the **selected** song, the cursor's. While the
+  list is hidden (`b`) the cursor is out of sight, so all of these but `enter` act on the playing
+  song. `enter` and the list's own keys (`z`, `x`, `J`, `K`) go by the cursor. `?` groups the keys the same way.
+- When the song changes, the cursor follows it only from the song that played before it, or from the heading of
+  that song's folded shelf. A cursor the person moved elsewhere stays. The music stopping in between changes nothing.
+- `w` puts the cursor on the playing song: it shows a hidden list, opens a folded shelf, and goes to All songs
+  with no filter when the list shown lacks the song. With no library song playing it says so.
 - `frame` never starts a server. When the server goes away (it was stopped elsewhere, or crashed), the
   stage says `Server stopped` and the next playback key starts a new one.
 - After changing the library (add, rename, delete, import, any playlist edit) it sends `reload`, and it
@@ -230,6 +238,8 @@ server to play first and then attaching.
 - `app/internal/client`: against a scripted fake server on a socket, with `Start` swapped so no test forks a
   process: hello once per connection, starting and waiting, refused requests, a timeout and the redial
   after it.
+- `app/internal/tui`: when the cursor follows a change of song and when it stays, a stop in between included; each
+  song key with the list hidden; `w` from a filter, a playlist, a folded shelf and a hidden list.
 - `app/internal/tui`: the model against a real `server.Server` with a fake player, called in process, so the
   key tests check what actually plays. A tick's `frame` is a command the tests run themselves, to deliver
   its reply in order or late.

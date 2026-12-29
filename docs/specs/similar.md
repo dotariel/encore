@@ -56,7 +56,8 @@ A song's fetch input is its video link, `https://www.youtube.com/watch?v=<id>`, 
 
 ## The player
 
-- `S` in the song list (any view, playlist or filter) uses the highlighted song. In the queue box (`u`) it uses
+- `S` in the song list (any view, playlist or filter) uses the highlighted song, or the playing one
+  while the list is [hidden](server.md#tui). In the queue box (`u`) it uses
   the highlighted coming song; `k` above the first coming song highlights the playing song, and with nothing
   coming the playing song is the one. `S` with no song does nothing.
 - The lookup runs off the screen's update loop. The status line reads `Finding songs like <song>…` until it

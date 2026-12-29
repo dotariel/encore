@@ -18,16 +18,14 @@ type keyGroup struct {
 // helpGroups are laid out three columns wide when the window has room, else two.
 var helpGroups = [][]keyGroup{
 	{
-		{"Playback", [][2]string{{"enter", "play now"}, {"P", "play the list"}, {"space", "pause"}, {"←/→", "seek 5s"}, {"H/L", "seek 30s"}, {"n/p", "next, previous"}, {"s", "shuffle"}, {".", "loop this song"}, {"+/-", "volume"}, {"M", "mute"}, {"e", "add to queue"}, {"E", "clear queue"}, {"u", "queue"}, {"N", "leveling"}}},
-		{"Song info", [][2]string{{"m", "everything about it"}, {"f", "like"}, {"F", "dislike"}, {"t", "tags"}, {"S", "find similar songs"}}},
+		{"Playing song", [][2]string{{"space", "pause"}, {"←/→", "seek 5s"}, {"H/L", "seek 30s"}, {"n/p", "next, previous"}, {".", "loop"}, {"c", "captions"}, {"w", "go to it"}}},
+		{"Selected song", [][2]string{{"enter", "play now"}, {"e", "add to queue"}, {"m", "everything about it"}, {"f", "like"}, {"F", "dislike"}, {"t", "tags"}, {"S", "find similar songs"}, {"o", "add to playlist"}, {"O", "put on a shelf"}, {"r", "rename"}, {"d", "delete"}}},
 	},
 	{
-		{"Library", [][2]string{{"/", "filter"}, {"esc", "clear filter"}, {"a", "add a song"}, {"r", "rename"}, {"d", "delete"}, {"i", "import from leaf"}, {"R", "reload"}}},
-		{"Shelves", [][2]string{{"enter", "open or fold one"}, {"z", "fold this song's"}, {"Z", "fold or open all"}, {"O", "put a song on one"}}},
+		{"List", [][2]string{{"P", "play the list"}, {"/", "filter"}, {"esc", "clear filter"}, {"tab", "browse, playlists"}, {"z", "fold this shelf"}, {"Z", "fold or open all"}, {"x", "remove from playlist"}, {"J/K", "move in playlist"}, {"b", "show or hide"}, {"a", "add a song"}, {"i", "import from leaf"}, {"R", "reload"}}},
 	},
 	{
-		{"Playlists", [][2]string{{"tab", "browse: views, artists, playlists"}, {"o", "add to playlist"}, {"x", "remove from it"}, {"J/K", "move in it"}}},
-		{"View", [][2]string{{"A", "agents"}, {"b", "song list"}, {"v", "visualizer"}, {"c", "captions"}, {"T", "theme"}, {",", "settings"}, {"?", "these keys"}, {"q", "quit, music plays on"}, {"Q", "stop music and quit"}}},
+		{"App", [][2]string{{"u", "queue"}, {"E", "clear queue"}, {"s", "shuffle"}, {"+/-", "volume"}, {"M", "mute"}, {"N", "leveling"}, {"v", "visualizer"}, {"A", "agents"}, {"T", "theme"}, {",", "settings"}, {"?", "these keys"}, {"q", "quit, music plays on"}, {"Q", "stop music and quit"}}},
 	},
 }
 
@@ -106,6 +104,7 @@ func (m *Model) helpBox() []string {
 			body[i] += cell
 		}
 	}
+	body = append(body, "", m.st.dim.Render("With the list hidden, the selected song's keys"), m.st.dim.Render("(except enter) use the playing song."))
 	return m.box("Keys", body, m.keyHints([][2]string{{"esc", "close"}}))
 }
 

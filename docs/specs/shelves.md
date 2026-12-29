@@ -32,8 +32,8 @@ songs by style, and every song is on exactly one, so All songs becomes a short l
   `open_shelves`.
 - `P` on a heading plays that shelf. `P` on a song plays All songs, folded shelves included, shelf by shelf; the
   server queues All songs in the same order (`library.ByShelf`).
-- `♪` on a heading marks the shelf of the playing song. When the song changes and its shelf is folded, the cursor
-  goes to the heading and the shelf stays folded. The song info box and the add-to-playlist picker keep the
+- `♪` on a heading marks the shelf of the playing song. When the cursor [follows](server.md#tui) a
+  change of song onto a folded shelf, it goes to the heading and the shelf stays folded; `w` opens the shelf. The song info box and the add-to-playlist picker keep the
   song they were opened for, wherever the cursor goes.
 - `O` asks for the selected song's shelf; an empty answer goes back to the guess. The song info box (`m`) shows
   the shelf, with "(guessed)" when nobody chose it.
@@ -60,6 +60,6 @@ songs by style, and every song is on exactly one, so All songs becomes a short l
 - `library`: guesses by artist, then genres; no shelves until one is chosen; the order; the view; a guess is
   not saved.
 - `tui`: opening and folding, and that it is kept; `P` on a heading and on a song; the playing mark; a filter
-  over folded shelves; `O`; scrolling with rows of both heights.
+  over folded shelves; `O`; `w` onto a folded shelf; scrolling with rows of both heights.
 - `server`: All songs queue shelf by shelf.
 - `mcp`, `cli`: placing songs, and clearing on the command line.

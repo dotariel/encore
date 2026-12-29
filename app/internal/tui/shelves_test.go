@@ -118,6 +118,79 @@ func TestAPlayingSongOnAFoldedShelfMarksItsHeading(t *testing.T) {
 	}
 }
 
+func TestWOpensThePlayingSongsFoldedShelf(t *testing.T) {
+	m, _ := beforeEachShelved(t)
+	m.server.Do(protocol.Request{Cmd: protocol.Play, ID: "c"}, true)
+	tickAndFrame(t, m)
+	unmoved := m.row().shelf
+
+	press(m, "w")
+
+	if unmoved != "Alternative" || m.row().track.ID != "c" || rowNames(m) != "[Alternative 1] [Pop 2] a c" {
+		t.Errorf("before w on %q; after, on %+v of %s", unmoved, m.row(), rowNames(m))
+	}
+}
+
+func TestZFoldsTheCursorsShelfWhileTheListIsHidden(t *testing.T) {
+	m, _ := beforeEachShelved(t)
+	press(m, "Z", "j", "enter", "G", "b", "z")
+
+	if m.playingID() != "b" || rowNames(m) != "[Alternative 1] b [Pop 2]" {
+		t.Errorf("playing %s, rows %s, want Pop folded", m.playingID(), rowNames(m))
+	}
+}
+
+func TestWKeepsAnOpenShelfOpen(t *testing.T) {
+	m, _ := beforeEachShelved(t)
+	press(m, "Z", "G", "enter", "g", "w")
+
+	if m.row().track.ID != "c" || rowNames(m) != "[Alternative 1] b [Pop 2] a c" {
+		t.Errorf("cursor on %+v of %s", m.row(), rowNames(m))
+	}
+}
+
+func TestAHeadingThatDoesNotStandForTheMusicKeepsTheCursor(t *testing.T) {
+	testCases := []struct {
+		name string
+		keys []string
+		want string
+	}{
+		{"another folded shelf", []string{"G", "P", "g"}, "Alternative"},
+		{"the music's open shelf", []string{"G", "P", "enter"}, "Pop"},
+	}
+
+	for _, tc := range testCases {
+		m, _ := beforeEachShelved(t)
+		press(m, tc.keys...)
+		m.server.Do(protocol.Request{Cmd: protocol.Play, ID: "c"}, true)
+		tickAndFrame(t, m)
+		if m.row().shelf != tc.want {
+			t.Errorf("%s: cursor on %+v, want %s", tc.name, m.row(), tc.want)
+		}
+	}
+}
+
+func TestAHeadingsKeysLeaveOutTheSongKeys(t *testing.T) {
+	m, _ := beforeEachShelved(t)
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
+
+	if got := ansi.Strip(m.listHints("open")); got != "enter open  / filter" {
+		t.Errorf("keys on a heading: %q", got)
+	}
+}
+
+func TestTheCursorFollowsTheMusicFromAFoldedShelf(t *testing.T) {
+	m, _ := beforeEachShelved(t)
+	press(m, "G", "P")
+
+	m.server.Do(protocol.Request{Cmd: protocol.Play, ID: "b"}, true)
+	tickAndFrame(t, m)
+
+	if m.row().shelf != "Alternative" {
+		t.Errorf("cursor on %+v, want Alternative's heading", m.row())
+	}
+}
+
 func TestSongInfoKeepsItsSongWhenPlaybackOrItsShelfMoves(t *testing.T) {
 	m, _ := beforeEachShelved(t)
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})

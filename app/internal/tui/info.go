@@ -12,8 +12,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-// infoKey handles the song info modal: f and F like and dislike the song it shows, and t
-// edits its tags in the box, coming back to it after.
+// infoKey handles the song info modal: f and F like and dislike the song it shows, t edits
+// its tags in the box, coming back to it after, and w shows the playing song or the selected one.
 func (m *Model) infoKey(msg tea.KeyMsg) tea.Cmd {
 	switch msg.String() {
 	case "esc", "m", "q":
@@ -26,11 +26,48 @@ func (m *Model) infoKey(msg tea.KeyMsg) tea.Cmd {
 		cmd := m.startTagging()
 		m.afterTag = songInfo
 		return cmd
+	case "w":
+		if id, _ := m.otherInfo(); id != "" {
+			m.boxed = id
+		}
 	}
 	return nil
 }
 
-// infoBox shows everything encore knows about the selected song.
+// otherInfo is the song w turns the box to, and what to call it: the playing song, or from
+// that one the selected song. It is empty when there is no other.
+func (m *Model) otherInfo() (id, name string) {
+	playing, selected := m.trackByID(m.playingID()).ID, m.cursorID()
+	switch {
+	case playing != "" && m.boxed != playing:
+		return playing, "playing song"
+	case selected != "" && m.boxed != selected:
+		return selected, "selected song"
+	}
+	return "", ""
+}
+
+// cursorID is the ID of the song the cursor is on, or empty while the list is hidden.
+func (m *Model) cursorID() string {
+	if m.listHidden {
+		return ""
+	}
+	return m.row().track.ID
+}
+
+// infoTitle says whose song the box shows. The box keeps its song when the music moves on,
+// so the song can be neither.
+func (m *Model) infoTitle() string {
+	switch m.boxed {
+	case m.playingID():
+		return "Playing song"
+	case m.cursorID():
+		return "Selected song"
+	}
+	return "Song info"
+}
+
+// infoBox shows everything encore knows about the song in boxed.
 func (m *Model) infoBox(now time.Time) []string {
 	t := m.selected()
 	if fresh, err := m.lib.Get(t.ID); err == nil {
@@ -65,11 +102,15 @@ func (m *Model) infoBox(now time.Time) []string {
 		"",
 		row("File", fileLine(t)),
 	)
-	hint := m.keyHints([][2]string{{"f", "like"}, {"F", "dislike"}, {"t", "tags"}, {"esc", "close"}})
+	keys := [][2]string{{"f", "like"}, {"F", "dislike"}, {"t", "tags"}}
+	if id, name := m.otherInfo(); id != "" {
+		keys = append(keys, [2]string{"w", name})
+	}
+	hint := m.keyHints(append(keys, [2]string{"esc", "close"}))
 	if m.mode == tagging {
 		hint = m.input.View()
 	}
-	return m.box("Song info", body, hint)
+	return m.box(m.infoTitle(), body, hint)
 }
 
 func soundLine(f *library.Features) string {
