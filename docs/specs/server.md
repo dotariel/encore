@@ -179,7 +179,8 @@ adds shows up in an open TUI.
 - When the song changes, the cursor follows it only from the song that played before it, or from the heading of
   that song's folded shelf. A cursor the person moved elsewhere stays. The music stopping in between changes nothing.
 - `w` puts the cursor on the playing song: it shows a hidden list, opens a folded shelf, and goes to All songs
-  with no filter when the list shown lacks the song. With no library song playing it says so.
+  with no filter when the list shown lacks the song. The status line names the song, also when the cursor was on it, or says that
+  no library song is playing.
 - `frame` never starts a server. When the server goes away (it was stopped elsewhere, or crashed), the
   stage says `Server stopped` and the next playback key starts a new one.
 - After changing the library (add, rename, delete, import, any playlist edit) it sends `reload`, and it

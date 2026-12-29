@@ -678,6 +678,22 @@ func TestWGoesToThePlayingSongFromAnyList(t *testing.T) {
 	}
 }
 
+func TestWNamesThePlayingSongWhetherOrNotTheCursorMoves(t *testing.T) {
+	testCases := [][]string{
+		{"enter", "w"},
+		{"enter", "G", "w"},
+		{"enter", "b", "w"},
+	}
+
+	for _, keys := range testCases {
+		m, _, _ := beforeEach(t)
+		press(m, keys...)
+		if m.status != "On the playing song: Abba - Waterloo" {
+			t.Errorf("after %v the status is %q", keys, m.status)
+		}
+	}
+}
+
 func TestTheListsKeysFitItsWidth(t *testing.T) {
 	testCases := []struct {
 		width int

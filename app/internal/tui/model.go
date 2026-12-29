@@ -307,6 +307,7 @@ func (m *Model) goToPlaying() {
 		return
 	}
 	m.showList()
+	m.status = "On the playing song: " + t.Name()
 	if !slices.ContainsFunc(m.visible, func(v library.Track) bool { return v.ID == t.ID }) {
 		m.show(nil)
 	}
