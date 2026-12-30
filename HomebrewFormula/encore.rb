@@ -1,5 +1,5 @@
 # Builds encore from a tagged release of its private repository. Homebrew clones the tag over SSH with
-# your SSH key for github.com, so no token is needed. make release
+# your SSH key for github.com, so no token is needed. The release workflow
 # rewrites the tag and revision below.
 class Encore < Formula
   desc "Terminal music player your coding agent can DJ through MCP"

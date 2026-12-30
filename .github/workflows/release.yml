@@ -1,0 +1,41 @@
+# Publishes a release when a version tag is pushed: checks, the dist archives, a GitHub
+# release, then points the Homebrew formula at the tag on master.
+name: release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    runs-on: macos-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: app/go.mod
+          cache-dependency-path: app/go.sum
+      - run: brew install ffmpeg
+      - run: make check
+      - run: scripts/dist.sh "$GITHUB_REF_NAME"
+      - run: >-
+          gh release create "$GITHUB_REF_NAME" dist/*.tar.gz dist/*.zip dist/checksums.txt
+          --title "encore $GITHUB_REF_NAME" --generate-notes --verify-tag
+      - name: Point the Homebrew formula at the tag
+        run: |
+          git checkout master
+          scripts/bump-formula.sh "$GITHUB_REF_NAME"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Point the Homebrew formula at $GITHUB_REF_NAME" HomebrewFormula/encore.rb
+          git push origin master

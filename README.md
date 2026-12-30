@@ -377,16 +377,15 @@ The tests never open an audio device, start a real server or touch the network; 
 ffmpeg and skip without it. How each part works is in [`docs/specs/`](docs/specs/), starting with
 `server.md`. The brand (mark, colors, type) is in [`brand/`](brand/BRAND.md).
 
-**Releasing.** There's no CI; releases are cut from a machine:
+**Releasing.** Tag and push a version:
 
 ```
-make check
-git tag -a v0.2.0 -m "encore v0.2.0" && git push origin v0.2.0
-make release VERSION=v0.2.0
+make release VERSION=vX.Y.Z
 ```
 
-`make release` also points `HomebrewFormula/encore.rb` at the new tag and pushes that to `master`, which is what
-`brew upgrade` reads.
+The [release workflow](.github/workflows/release.yml) runs `make check`, publishes a GitHub release with the
+archives, and points `HomebrewFormula/encore.rb` at the tag on `master`, which is what `brew upgrade` reads.
+Pull `master` afterwards.
 
 ## License
 
