@@ -186,6 +186,9 @@ func (m *Model) settingsKey(msg tea.KeyMsg) tea.Cmd {
 	return nil
 }
 
+// explainWidth is where a setting's explanation wraps.
+const explainWidth = 56
+
 func (m *Model) settingsBox() []string {
 	s := m.settings
 	var body []string
@@ -205,8 +208,18 @@ func (m *Model) settingsBox() []string {
 		body = append(body, m.edge(i == m.settingCursor)+label+m.st.key.Render(r.value(m, s)))
 	}
 	body = append(body, "")
-	for _, line := range wrap(settingRows[m.settingCursor].explain, 56) {
-		body = append(body, m.st.dim.Render(line))
+	// The box keeps the size of the longest explanation, whichever row is selected.
+	tallest := 0
+	for _, r := range settingRows {
+		tallest = max(tallest, len(wrap(r.explain, explainWidth)))
+	}
+	explain := wrap(settingRows[m.settingCursor].explain, explainWidth)
+	for i := range tallest {
+		line := ""
+		if i < len(explain) {
+			line = explain[i]
+		}
+		body = append(body, m.st.dim.Render(padRight(line, explainWidth)))
 	}
 	hint := m.keyHints([][2]string{{"enter", "change"}, {"esc", "close"}})
 	if m.mode == editingSetting {

@@ -7,6 +7,7 @@ import (
 	"encore/internal/lyrics"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -138,5 +139,22 @@ func TestCapitalMMutesAndTheControlsSaySo(t *testing.T) {
 
 	if !strings.Contains(muted, "muted") || silent != 0 || m.state.Muted || !strings.Contains(ansi.Strip(m.transport()), "vol 50%") {
 		t.Errorf("muted controls %q, player %v; after M again %q", muted, silent, ansi.Strip(m.transport()))
+	}
+}
+
+func TestSettingsBoxKeepsItsSizeAcrossRows(t *testing.T) {
+	m, _, _ := beforeEach(t)
+	press(m, ",")
+	size := func() [2]int {
+		box := m.settingsBox()
+		return [2]int{lipgloss.Width(box[0]), len(box)}
+	}
+	want := size()
+
+	for i := range settingRows {
+		m.settingCursor = i
+		if got := size(); got != want {
+			t.Errorf("row %q: size %v, want %v", settingRows[i].label, got, want)
+		}
 	}
 }
