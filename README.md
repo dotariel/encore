@@ -370,3 +370,7 @@ make release VERSION=v0.2.0
 
 `make release` also points `HomebrewFormula/encore.rb` at the new tag and pushes that to `master`, which is what
 `brew upgrade` reads.
+
+## License
+
+[MIT](LICENSE). The bundled IBM Plex fonts are under the [OFL](brand/fonts/).

@@ -4,6 +4,7 @@
 class Encore < Formula
   desc "Terminal music player your coding agent can DJ through MCP"
   homepage "https://github.com/dotariel/encore"
+  license "MIT"
   url "git@github.com:dotariel/encore.git",
       using:    :git,
       tag:      "v0.9.1",
