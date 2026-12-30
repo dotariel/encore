@@ -8,7 +8,7 @@ import (
 )
 
 func TestPlaylistCommandsBuildAndShowAPlaylist(t *testing.T) {
-	lib, _ := beforeEach(t)
+	lib := beforeEach(t)
 
 	steps := []struct {
 		args []string

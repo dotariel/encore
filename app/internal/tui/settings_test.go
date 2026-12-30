@@ -88,7 +88,7 @@ func TestTheVisualizerChoiceIsRemembered(t *testing.T) {
 	m, p, f := beforeEach(t)
 
 	press(m, "v")
-	again := New(m.lib, m.leaf, m.server, f, &fakeLyrics{})
+	again := New(m.lib, m.server, f, &fakeLyrics{})
 
 	if again.viz != vizSpectrum || m.lib.Settings().Visualizer != "spectrum" || p == nil {
 		t.Errorf("reopened on %s", vizNames[again.viz])
@@ -118,7 +118,7 @@ func TestBHidesTheSongListAndTabBringsItBack(t *testing.T) {
 	press(m, "b")
 	hidden := ansi.Strip(m.View())
 	stage := m.stageWidth()
-	reopened := New(m.lib, m.leaf, m.server, f, &fakeLyrics{})
+	reopened := New(m.lib, m.server, f, &fakeLyrics{})
 	pressTab(m)
 
 	if strings.Contains(hidden, "All songs") || strings.Contains(hidden, "│") || stage != 120 {

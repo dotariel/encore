@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"time"
 
@@ -34,7 +33,6 @@ Usage:
   encore add <file|folder>...     import audio from disk (mp3, flac, wav, m4a, ...)
   encore delete <n|id|text> [-y]  delete a song
   encore rename <n|id|text> "Artist - Title"
-  encore import                   copy the songs leaf play saved into this library
   encore analyze [--all]          measure loudness and outline of songs not yet analyzed
 
 Song info (what agents pick by):
@@ -78,8 +76,7 @@ Agents:
   encore mcp                      an MCP server on stdio: claude mcp add encore -- encore mcp
   encore agents [--log]           which agents connected and what they did
 
-The library is ~/.encore/library (ENCORE_LIBRARY). leaf's cache, read by import,
-is ~/Library/Caches/leaf/audio (LEAF_AUDIO_DIR).`
+The library is ~/.encore/library (ENCORE_LIBRARY).`
 
 type startAt struct {
 	song     string
@@ -93,10 +90,10 @@ type IO struct {
 }
 
 // runTUI is swapped in tests, which cannot open a terminal or start a server.
-var runTUI = func(lib, leaf *library.Library, start startAt) error {
+var runTUI = func(lib *library.Library, start startAt) error {
 	c := newClient(lib)
 	defer c.Close()
-	m := tui.New(lib, leaf, c, fetch.NewFetcher(lib), lyrics.NewFetcher())
+	m := tui.New(lib, c, fetch.NewFetcher(lib), lyrics.NewFetcher())
 	m.UseSimilar(newSimilar(lib))
 	if c.ServerVersion != "" && c.ServerVersion != Version() {
 		m.Notify("The server is from another build of encore (" + c.ServerVersion + "); Q stops it, and it restarts on the next key.")
@@ -122,7 +119,7 @@ func LibraryDir() string {
 	home, _ := os.UserHomeDir()
 	dir := filepath.Join(home, ".encore", "library")
 	moveOldLibrary(dir, serverRunning, filepath.Join(home, "Music", "encore"),
-		filepath.Join(home, "Music", "tapedeck"), filepath.Join(home, "Music", "leaf-audio"))
+		filepath.Join(home, "Music", "tapedeck"))
 	return dir
 }
 
@@ -156,31 +153,15 @@ func serverRunning() bool {
 	return true
 }
 
-// LeafCacheDir mirrors where leaf keeps the songs it plays.
-func LeafCacheDir() string {
-	if dir := os.Getenv("LEAF_AUDIO_DIR"); dir != "" {
-		return dir
-	}
-	home, _ := os.UserHomeDir()
-	if runtime.GOOS == "darwin" {
-		return filepath.Join(home, "Library", "Caches", "leaf", "audio")
-	}
-	if cache := os.Getenv("XDG_CACHE_HOME"); cache != "" {
-		return filepath.Join(cache, "leaf", "audio")
-	}
-	return filepath.Join(home, ".cache", "leaf", "audio")
-}
-
 func Run(args []string, stdio IO) int {
 	lib := library.NewLibrary(LibraryDir())
-	leaf := library.NewLibrary(LeafCacheDir())
 	if len(args) == 0 {
-		return fail(stdio, runTUI(lib, leaf, startAt{}))
+		return fail(stdio, runTUI(lib, startAt{}))
 	}
 	cmd, rest := args[0], args[1:]
 	switch cmd {
 	case "play":
-		return fail(stdio, runTUI(lib, leaf, startAt{song: strings.Join(rest, " ")}))
+		return fail(stdio, runTUI(lib, startAt{song: strings.Join(rest, " ")}))
 	case "list", "ls", "l":
 		return fail(stdio, listFiltered(lib, rest, stdio.Out))
 	case "tag":
@@ -245,9 +226,7 @@ func Run(args []string, stdio IO) int {
 		}
 		return afterChange(lib, fail(stdio, rename(lib, rest[0], strings.Join(rest[1:], " "), stdio.Out)))
 	case "playlist", "playlists", "pl":
-		return afterChange(lib, runPlaylist(lib, leaf, rest, stdio))
-	case "import":
-		return afterChange(lib, fail(stdio, importLeaf(lib, leaf, stdio.Out)))
+		return afterChange(lib, runPlaylist(lib, rest, stdio))
 	case "version", "--version", "-v":
 		fmt.Fprintln(stdio.Out, "encore", Version())
 		return 0
@@ -257,7 +236,7 @@ func Run(args []string, stdio IO) int {
 	case "server":
 		return runServer(lib, rest, stdio)
 	case "mcp":
-		return fail(stdio, serveMCP(lib, leaf))
+		return fail(stdio, serveMCP(lib))
 	case "analyze":
 		return afterChange(lib, fail(stdio, analyzeLibrary(lib, len(rest) > 0 && rest[0] == "--all", stdio)))
 	case "enqueue", "next-up":
@@ -449,14 +428,5 @@ func rename(lib *library.Library, query, name string, out io.Writer) error {
 		return err
 	}
 	fmt.Fprintf(out, "Renamed %s to %s\n", t.Name(), renamed.Name())
-	return nil
-}
-
-func importLeaf(lib, leaf *library.Library, out io.Writer) error {
-	copied, skipped, err := lib.Import(leaf)
-	if err != nil {
-		return err
-	}
-	fmt.Fprintf(out, "Imported %d songs from %s, %d already here\n", copied, leaf.Dir, skipped)
 	return nil
 }

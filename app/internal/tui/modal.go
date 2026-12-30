@@ -22,7 +22,7 @@ var helpGroups = [][]keyGroup{
 		{"Selected song", [][2]string{{"enter", "play now"}, {"e", "add to queue"}, {"m", "everything about it"}, {"f", "like"}, {"F", "dislike"}, {"t", "tags"}, {"S", "find similar songs"}, {"o", "add to playlist"}, {"O", "put on a shelf"}, {"r", "rename"}, {"d", "delete"}}},
 	},
 	{
-		{"List", [][2]string{{"P", "play the list"}, {"/", "filter"}, {"esc", "clear filter"}, {"tab", "browse, playlists"}, {"z", "fold this shelf"}, {"Z", "fold or open all"}, {"x", "remove from playlist"}, {"J/K", "move in playlist"}, {"b", "show or hide"}, {"a", "add a song"}, {"i", "import from leaf"}, {"R", "reload"}}},
+		{"List", [][2]string{{"P", "play the list"}, {"/", "filter"}, {"esc", "clear filter"}, {"tab", "browse, playlists"}, {"z", "fold this shelf"}, {"Z", "fold or open all"}, {"x", "remove from playlist"}, {"J/K", "move in playlist"}, {"b", "show or hide"}, {"a", "add a song"}, {"R", "reload"}}},
 	},
 	{
 		{"App", [][2]string{{"u", "queue"}, {"E", "clear queue"}, {"s", "shuffle"}, {"+/-", "volume"}, {"M", "mute"}, {"N", "leveling"}, {"v", "visualizer"}, {"A", "agents"}, {"T", "theme"}, {",", "settings"}, {"?", "these keys"}, {"q", "quit, music plays on"}, {"Q", "stop music and quit"}}},

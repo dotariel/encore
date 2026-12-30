@@ -343,9 +343,8 @@ want after upgrading.
 | Server socket | `$TMPDIR/encore-<uid>.sock`, or `ENCORE_SOCKET` |
 | Agent log | `agents.jsonl` |
 
-The library layout matches [leaf](https://github.com/DeepanshuMishraa/leaf)'s, so `encore import` copies
-leaf's cache straight in. A library from an earlier version (`~/Music/encore`, or the older
-`~/Music/tapedeck` and `~/Music/leaf-audio`) moves over the first time encore runs with no server running.
+A library from an earlier version (`~/Music/encore`, or the older `~/Music/tapedeck`) moves over the
+first time encore runs with no server running.
 
 ## Development
 

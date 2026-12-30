@@ -13,7 +13,7 @@ import (
 )
 
 func TestListFiltersAndShowsDetails(t *testing.T) {
-	lib, _ := beforeEach(t)
+	lib := beforeEach(t)
 	l := library.NewLibrary(lib)
 	instrumental := true
 	l.UpdateTrack("aaaaaaaaaaa", func(tr *library.Track) error {
@@ -36,7 +36,7 @@ func TestListFiltersAndShowsDetails(t *testing.T) {
 }
 
 func TestTagLikeAndDescribeChangeASong(t *testing.T) {
-	lib, _ := beforeEach(t)
+	lib := beforeEach(t)
 
 	runCLI("", "tag", "danger", "zone", "+Deep Work", "+focus")
 	runCLI("", "tag", "1", "-focus")
@@ -62,7 +62,7 @@ func TestTagLikeAndDescribeChangeASong(t *testing.T) {
 }
 
 func TestShelfPlacesASongAndEmptyClearsIt(t *testing.T) {
-	lib, _ := beforeEach(t)
+	lib := beforeEach(t)
 
 	placed := runCLI("", "shelf", "danger zone", "80s & classics")
 	a, _ := library.NewLibrary(lib).Get("aaaaaaaaaaa")
@@ -87,7 +87,7 @@ func (f fakeEnricher) Save(_ context.Context, _ *library.Library, t library.Trac
 }
 
 func TestEnrichRunsOnceAndTurnsTheBackgroundOnAndOff(t *testing.T) {
-	lib, _ := beforeEach(t)
+	lib := beforeEach(t)
 	l := library.NewLibrary(lib)
 	original := newEnricher
 	defer func() { newEnricher = original }()
@@ -112,7 +112,7 @@ func TestEnrichRunsOnceAndTurnsTheBackgroundOnAndOff(t *testing.T) {
 }
 
 func TestConfigListsSetsAndRefuses(t *testing.T) {
-	lib, _ := beforeEach(t)
+	lib := beforeEach(t)
 
 	set := runCLI("", "config", "idle_minutes", "60")
 	key := runCLI("", "config", "lastfm_key", "abcdef1234")
@@ -145,7 +145,7 @@ func (f fakeLooker) Lookup(_ context.Context, _, title string, _ float64) (lyric
 }
 
 func TestLyricsPrintsTheWordsAndCachesThem(t *testing.T) {
-	lib, _ := beforeEach(t)
+	lib := beforeEach(t)
 	original := lyricsLooker
 	defer func() { lyricsLooker = original }()
 	asked := 0
@@ -174,7 +174,7 @@ func TestLyricsPrintsTheWordsAndCachesThem(t *testing.T) {
 }
 
 func TestAgentsListsSessionsAndTheLog(t *testing.T) {
-	lib, _ := beforeEach(t)
+	lib := beforeEach(t)
 	l := library.NewLibrary(lib)
 	empty := runCLI("", "agents")
 	at := time.Date(2026, 12, 11, 9, 0, 0, 0, time.Local)

@@ -108,7 +108,7 @@ func TestResumeWithNoServerTriesToStartOne(t *testing.T) {
 }
 
 func TestPlaybackCommandsDriveARunningServer(t *testing.T) {
-	lib, _ := beforeEach(t)
+	lib := beforeEach(t)
 	serving(t, lib)
 
 	status := runCLI("", "status")
@@ -131,7 +131,7 @@ func TestPlaybackCommandsDriveARunningServer(t *testing.T) {
 }
 
 func TestLibraryCommandsTellARunningServer(t *testing.T) {
-	lib, _ := beforeEach(t)
+	lib := beforeEach(t)
 	s := serving(t, lib)
 
 	r := runCLI("", "rename", "1", "Kenny Loggins - Footloose")
@@ -143,7 +143,7 @@ func TestLibraryCommandsTellARunningServer(t *testing.T) {
 }
 
 func TestServerStopEndsARunningServer(t *testing.T) {
-	lib, _ := beforeEach(t)
+	lib := beforeEach(t)
 	serving(t, lib)
 
 	r := runCLI("", "server", "stop")
@@ -191,7 +191,7 @@ func sameFloat(a, b *float64) bool {
 }
 
 func TestAnalyzeMeasuresSongsWithoutAGainAndTellsTheServer(t *testing.T) {
-	lib, _ := beforeEach(t)
+	lib := beforeEach(t)
 	s := serving(t, lib)
 	original := analyzeSong
 	defer func() { analyzeSong = original }()
@@ -215,7 +215,7 @@ func TestAnalyzeMeasuresSongsWithoutAGainAndTellsTheServer(t *testing.T) {
 }
 
 func TestEnqueueAddsASongToTheEndOfTheQueue(t *testing.T) {
-	lib, _ := beforeEach(t)
+	lib := beforeEach(t)
 	s := serving(t, lib)
 	before := len(s.Do(protocol.Request{Cmd: protocol.GetState}).State.Queue.UpNext)
 
@@ -228,7 +228,7 @@ func TestEnqueueAddsASongToTheEndOfTheQueue(t *testing.T) {
 }
 
 func TestMuteAndLoopFromTheCommandLine(t *testing.T) {
-	lib, _ := beforeEach(t)
+	lib := beforeEach(t)
 	serving(t, lib)
 	testCases := []struct {
 		cmd  string

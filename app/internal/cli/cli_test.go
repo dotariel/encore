@@ -33,10 +33,9 @@ func writeTrack(t *testing.T, dir, id, artist, title string) {
 }
 
 // beforeEach points both directories at temp folders and holds two songs in the library.
-func beforeEach(t *testing.T) (lib, leaf string) {
-	lib, leaf = t.TempDir(), t.TempDir()
+func beforeEach(t *testing.T) (lib string) {
+	lib = t.TempDir()
 	t.Setenv("ENCORE_LIBRARY", lib)
-	t.Setenv("LEAF_AUDIO_DIR", leaf)
 	t.Setenv("ENCORE_SOCKET", sockPath(t))
 	original := newClient
 	newClient = func(l *library.Library) *client.Client {
@@ -47,7 +46,7 @@ func beforeEach(t *testing.T) (lib, leaf string) {
 	t.Cleanup(func() { newClient = original })
 	writeTrack(t, lib, "aaaaaaaaaaa", "Kenny Loggins", "Danger Zone")
 	writeTrack(t, lib, "bbbbbbbbbbb", "Shakira", "Dai Dai")
-	return lib, leaf
+	return lib
 }
 
 func runCLI(stdin string, args ...string) result {
@@ -90,7 +89,7 @@ func TestDeleteAsksAndHonoursTheAnswer(t *testing.T) {
 	}
 
 	for _, tc := range testCases {
-		lib, _ := beforeEach(t)
+		lib := beforeEach(t)
 
 		r := runCLI(tc.stdin, tc.args...)
 
@@ -102,7 +101,7 @@ func TestDeleteAsksAndHonoursTheAnswer(t *testing.T) {
 }
 
 func TestAmbiguousDeleteListsTheMatchesAndDeletesNothing(t *testing.T) {
-	lib, _ := beforeEach(t)
+	lib := beforeEach(t)
 
 	r := runCLI("", "delete", "a", "-y")
 
@@ -115,7 +114,7 @@ func TestAmbiguousDeleteListsTheMatchesAndDeletesNothing(t *testing.T) {
 }
 
 func TestRenameSetsArtistAndTitle(t *testing.T) {
-	lib, _ := beforeEach(t)
+	lib := beforeEach(t)
 
 	r := runCLI("", "rename", "2", "Shakira", "-", "Dai", "Dai", "(Remix)")
 
@@ -128,24 +127,12 @@ func TestRenameSetsArtistAndTitle(t *testing.T) {
 	}
 }
 
-func TestImportReportsCopiedAndSkipped(t *testing.T) {
-	_, leaf := beforeEach(t)
-	writeTrack(t, leaf, "aaaaaaaaaaa", "Kenny Loggins", "Danger Zone")
-	writeTrack(t, leaf, "ccccccccccc", "Milli Vanilli", "Girl I'm Gonna Miss You")
-
-	r := runCLI("", "import")
-
-	if r.code != 0 || !strings.Contains(r.out, "Imported 1 songs from "+leaf+", 1 already here") {
-		t.Errorf("code %d out %q err %q", r.code, r.out, r.err)
-	}
-}
-
 func TestBareCommandAndPlayOpenThePlayer(t *testing.T) {
 	beforeEach(t)
 	orig := runTUI
 	defer func() { runTUI = orig }()
 	var starts []startAt
-	runTUI = func(_, _ *library.Library, start startAt) error {
+	runTUI = func(_ *library.Library, start startAt) error {
 		starts = append(starts, start)
 		return nil
 	}
@@ -187,7 +174,7 @@ func TestUsageErrorsExitTwo(t *testing.T) {
 func TestHelpPrintsUsage(t *testing.T) {
 	r := runCLI("", "--help")
 
-	if r.code != 0 || !strings.Contains(r.out, "encore import") {
+	if r.code != 0 || !strings.Contains(r.out, "encore add") {
 		t.Errorf("code %d out %q", r.code, r.out)
 	}
 }
@@ -196,10 +183,9 @@ func TestDirectoriesFollowTheEnvironment(t *testing.T) {
 	// The default library moves an old folder in the home directory, so HOME is a temp dir.
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("ENCORE_LIBRARY", "/lib")
-	t.Setenv("LEAF_AUDIO_DIR", "/cache")
 
-	if LibraryDir() != "/lib" || LeafCacheDir() != "/cache" {
-		t.Errorf("LibraryDir %q LeafCacheDir %q", LibraryDir(), LeafCacheDir())
+	if LibraryDir() != "/lib" {
+		t.Errorf("LibraryDir %q", LibraryDir())
 	}
 	t.Setenv("ENCORE_LIBRARY", "")
 	if !strings.HasSuffix(LibraryDir(), filepath.Join(".encore", "library")) {
@@ -208,7 +194,7 @@ func TestDirectoriesFollowTheEnvironment(t *testing.T) {
 }
 
 func TestDefaultLibraryMovesAnOldFolderOverOnce(t *testing.T) {
-	testCases := []string{"encore", "tapedeck", "leaf-audio"}
+	testCases := []string{"encore", "tapedeck"}
 
 	for _, old := range testCases {
 		home := t.TempDir()
@@ -237,7 +223,7 @@ func TestAddImportsFilesFromDiskAndSaysWhatHappened(t *testing.T) {
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		t.Skip("ffmpeg not installed")
 	}
-	lib, _ := beforeEach(t)
+	lib := beforeEach(t)
 	dir := t.TempDir()
 	song := filepath.Join(dir, "Blur - Song 2.wav")
 	if out, err := exec.Command("ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "sine=duration=1", song).CombinedOutput(); err != nil {

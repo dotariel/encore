@@ -1,6 +1,6 @@
 # Song analysis: loudness leveling and the song outline
 
-Songs come from YouTube, SoundCloud, Bandcamp and leaf's cache, mastered years apart, so one song can
+Songs come from YouTube, SoundCloud and Bandcamp, mastered years apart, so one song can
 be twice as loud as the next. And the stage's progress bar is a flat line where a
 shaped one would show what is coming: the quiet intro, the drop, the long fade. Both need the same thing: one pass over
 the decoded audio of each song. This spec covers that pass and its two uses.
@@ -34,8 +34,7 @@ ffmpeg -nostdin -hide_banner -i <id>.m4a -filter_complex \
 at -70 LUFS, ebur128's floor) gets a gain of 0 and an outline of zeros, so it is not analyzed again.
 
 `library.Track` gains `Gain *float64 \`json:"gain,omitempty"\``. `library.Delete` removes
-`<id>.outline` with the song, and `library.Import` analyzes nothing: imported songs are picked up by
-the background pass below.
+`<id>.outline` with the song.
 
 ### When songs are analyzed
 

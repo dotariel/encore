@@ -245,41 +245,6 @@ func TestCorruptFoundMapStartsOver(t *testing.T) {
 	}
 }
 
-func TestImportCopiesMissingTracksAndTheirFoundEntries(t *testing.T) {
-	cache := NewLibrary(t.TempDir())
-	writeTrack(t, cache, "one", "A", "One")
-	writeTrack(t, cache, "two", "B", "Two")
-	writeFound(t, cache, map[string]string{"one words": "one", "two words": "two", "stale": "deleted"})
-	l := beforeEach(t)
-	writeTrack(t, l, "two", "B", "Two renamed")
-	writeFound(t, l, map[string]string{"mine": "two"})
-
-	copied, skipped, err := l.Import(cache)
-
-	if err != nil {
-		t.Fatal(err)
-	}
-	if copied != 1 || skipped != 1 {
-		t.Errorf("copied=%d skipped=%d, want 1 1", copied, skipped)
-	}
-	if got, _ := l.Get("two"); got.Title != "Two renamed" {
-		t.Errorf("existing track overwritten: %+v", got)
-	}
-	if !l.Has("one") || !cache.Has("one") {
-		t.Errorf("one: library=%v cache=%v, want both true", l.Has("one"), cache.Has("one"))
-	}
-	found := readFound(t, l)
-	want := map[string]string{"mine": "two", "one words": "one", "two words": "two"}
-	if len(found) != len(want) {
-		t.Errorf("found = %v, want %v", found, want)
-	}
-	for k, v := range want {
-		if found[k] != v {
-			t.Errorf("found[%q] = %q, want %q", k, found[k], v)
-		}
-	}
-}
-
 func TestNameOmitsAMissingArtist(t *testing.T) {
 	testCases := []struct {
 		track Track

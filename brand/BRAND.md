@@ -161,7 +161,7 @@ Don't:
 
 ## 8. Decision record
 
-- **Name, `encore`.** After leaf-audio and tapedeck. Chosen from musical nouns for being a real word, short to
+- **Name, `encore`.** After tapedeck. Chosen from musical nouns for being a real word, short to
   type and about what the player does: the music comes back, including after you close the window, and an agent
   can call for one more.
 - **Positioning, your agents as your DJ.** encore started as a terminal player. Once the background server and

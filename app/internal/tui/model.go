@@ -84,10 +84,6 @@ type (
 		track library.Track
 		err   error
 	}
-	importedMsg struct {
-		copied, skipped int
-		err             error
-	}
 	importedFilesMsg struct {
 		folder               string
 		added, kept, skipped int
@@ -102,7 +98,6 @@ type (
 
 type Model struct {
 	lib     *library.Library
-	leaf    *library.Library
 	server  Server
 	fetcher Fetcher
 	lyrics  LyricsFetcher
@@ -189,13 +184,13 @@ type Model struct {
 	similarCursor int
 }
 
-// New builds the model. leaf is leaf's own cache, the source for import.
+// New builds the model.
 // New builds the model and shows what the server is playing, if anything: its queue's
 // playlist and filter, with the cursor on the song.
-func New(lib, leaf *library.Library, srv Server, f Fetcher, lf LyricsFetcher) *Model {
+func New(lib *library.Library, srv Server, f Fetcher, lf LyricsFetcher) *Model {
 	input := textinput.New()
 	input.CharLimit = 500
-	m := &Model{lib: lib, leaf: leaf, server: srv, fetcher: f, lyrics: lf, input: input, height: 24, width: 80, finding: map[string]bool{}}
+	m := &Model{lib: lib, server: srv, fetcher: f, lyrics: lf, input: input, height: 24, width: 80, finding: map[string]bool{}}
 	settings := lib.Settings()
 	m.useTheme(themeNamed(settings.Theme))
 	m.captions = settings.CaptionsOn()
@@ -487,15 +482,6 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.fetched(msg)
 	case similarMsg:
 		m.gotSimilar(msg)
-		return m, nil
-	case importedMsg:
-		if msg.err != nil {
-			m.alert("Import failed: " + msg.err.Error())
-		} else {
-			m.status = fmt.Sprintf("Imported %d songs from leaf, %d already here", msg.copied, msg.skipped)
-		}
-		m.reload()
-		m.changed()
 		return m, nil
 	case tea.KeyMsg:
 		return m, m.key(msg)
@@ -832,9 +818,6 @@ func (m *Model) normalKey(msg tea.KeyMsg) tea.Cmd {
 		if len(m.playlists) > 0 {
 			m.status = "Delete " + t.Name() + " from the library and every playlist? y/n"
 		}
-	case "i":
-		m.status = "Importing from leaf…"
-		return m.importLeaf()
 	case "R":
 		m.reload()
 		m.status = fmt.Sprintf("%d songs", len(m.tracks))
@@ -1008,14 +991,6 @@ func (m *Model) delete(t library.Track) {
 		m.clamp()
 	}
 	m.status = "Deleted " + t.Name()
-}
-
-func (m *Model) importLeaf() tea.Cmd {
-	lib, leaf := m.lib, m.leaf
-	return func() tea.Msg {
-		copied, skipped, err := lib.Import(leaf)
-		return importedMsg{copied, skipped, err}
-	}
 }
 
 // play plays t now: it goes into the queue after the current song, and what was queued

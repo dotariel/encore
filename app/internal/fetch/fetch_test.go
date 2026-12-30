@@ -279,7 +279,7 @@ func TestParsePrintedPrefersTrackAndArtist(t *testing.T) {
 	}
 }
 
-func TestRequestKeysMatchLeafs(t *testing.T) {
+func TestRequestKeys(t *testing.T) {
 	testCases := []struct {
 		input string
 		link  bool
@@ -298,7 +298,7 @@ func TestRequestKeysMatchLeafs(t *testing.T) {
 	}
 }
 
-func TestYtdlpArgsUseLeafsFormatAndChunking(t *testing.T) {
+func TestYtdlpArgsUseFormatAndChunking(t *testing.T) {
 	args := strings.Join(ytdlpArgs("/w", "target"), " ")
 
 	for _, want := range []string{"-f bestaudio[ext=m4a]/bestaudio", "-N 8 --http-chunk-size 512K", "--no-playlist", "-o /w/%(id)s.%(ext)s target"} {

@@ -159,7 +159,7 @@ func (m *Model) heading() string {
 func (m *Model) list() string {
 	lines := []string{m.heading(), ""}
 	if len(m.visible) == 0 {
-		empty := "No songs. Press a to add one, or i to import leaf's."
+		empty := "No songs. Press a to add one."
 		switch {
 		case m.filter != "":
 			empty = "Nothing matches. esc clears the filter."

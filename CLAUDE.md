@@ -1,6 +1,6 @@
 # encore
 
-Turn your agents into your DJ: a music player that agents such as Claude Code drive through MCP while they work, with a terminal player for the person and its own library. It finds songs the way `leaf play` does (yt-dlp, YouTube Music search first), keeps them in `~/.encore/library` with no size limit (moved there from `~/Music/encore`, `~/Music/tapedeck` or `~/Music/leaf-audio`, where earlier versions kept it, the first time encore runs with no server running), and adds what leaf's library lacks: delete, rename, filter, shuffle, playlists and import from leaf's cache.
+Turn your agents into your DJ: a music player that agents such as Claude Code drive through MCP while they work, with a terminal player for the person and its own library. It finds songs with yt-dlp (YouTube Music search first), keeps them in `~/.encore/library` with no size limit (moved there from `~/Music/encore` or `~/Music/tapedeck`, where earlier versions kept it, the first time encore runs with no server running), with delete, rename, filter, shuffle and playlists.
 
 `REVIEW.md` is the review contract. Read it before starting a change.
 
@@ -10,7 +10,7 @@ The Go module is `app/` (`go.mod` is there; the module is still named `encore`, 
 
 - `app/cmd/encore`: the `encore` command; `main` locks itself to the main thread and calls `app/internal/cli`.
 - `app/internal/cli`: subcommands and the default directories.
-- `app/internal/library`: the on-disk library (load, find, delete, rename, import, `found.json`) and playlists (`playlist.go`).
+- `app/internal/library`: the on-disk library (load, find, delete, rename, `found.json`) and playlists (`playlist.go`).
 - `app/internal/fetch`: words or links to a saved song through yt-dlp; Spotify song links become a search. `local.go` imports files and folders from disk; `similar.go` finds songs like one in its YouTube Music radio.
 - `app/internal/player`: ffmpeg decodes to raw PCM and `ebitengine/oto` plays it. Seeking restarts ffmpeg at the new offset.
 - `app/internal/server`: the background playback server: owns the player and the queue (`queue.go`), answers on a Unix socket. `app/internal/protocol` is its wire format, `app/internal/client` dials it and starts it when allowed.
@@ -47,7 +47,6 @@ encore list [text]
 encore add <words|link|file|folder>
 encore delete <n|id|text> [-y]
 encore rename <n|id|text> "Artist - Title"
-encore import                   # copy leaf's saved songs in
 encore playlist                 # list playlists
 encore playlist new|show|play <name>
 encore playlist add <name> <n|id|text>
@@ -79,7 +78,7 @@ Music plays in a background server that the first client starts (`encore server`
 
 Quote a playlist name with spaces when more arguments follow it.
 
-Player keys: `enter` play, `space` pause, `←/→` 5s, `H/L` 30s, `+/-` volume, `M` mute, `n/p` next/previous, `s` shuffle, `.` loop the playing song, `P` play the list shown, `e` add to queue, `E` clear queue, `u` queue (`S` there: songs like the highlighted or playing song), `S` songs like the selected one (a checklist: `space` ticks, `a` ticks all, `enter` downloads to the end of the queue, `esc` cancels), `A` agents, `N` leveling, `c` captions, `f` like, `F` dislike, `t` tags, `m` song info (`w` there: the playing song and back), `w` go to the playing song, `b` song list (hidden, the song keys act on the playing song), `,` settings, `v` visualizer (waveform, spectrum, off), `T` theme picker (`enter` keeps, `esc` cancels), `/` filter, `esc` clear, `a` add, `r` rename, `d` delete, `i` import, `R` reload, `?` keys (`esc` closes), `q` quit (the music plays on), `Q` stop the music and the server.
+Player keys: `enter` play, `space` pause, `←/→` 5s, `H/L` 30s, `+/-` volume, `M` mute, `n/p` next/previous, `s` shuffle, `.` loop the playing song, `P` play the list shown, `e` add to queue, `E` clear queue, `u` queue (`S` there: songs like the highlighted or playing song), `S` songs like the selected one (a checklist: `space` ticks, `a` ticks all, `enter` downloads to the end of the queue, `esc` cancels), `A` agents, `N` leveling, `c` captions, `f` like, `F` dislike, `t` tags, `m` song info (`w` there: the playing song and back), `w` go to the playing song, `b` song list (hidden, the song keys act on the playing song), `,` settings, `v` visualizer (waveform, spectrum, off), `T` theme picker (`enter` keeps, `esc` cancels), `/` filter, `esc` clear, `a` add, `r` rename, `d` delete, `R` reload, `?` keys (`esc` closes), `q` quit (the music plays on), `Q` stop the music and the server.
 
 Shelves (`docs/specs/shelves.md`): once a song has one, All songs shows headings; `enter` opens or folds one, `z` folds the selected song's, `Z` folds or opens all, `O` puts the song on one, `P` on a heading plays that shelf.
 
@@ -90,16 +89,11 @@ The play queue is explicit: it starts empty, `enter` plays a song now (after the
 ## Directories
 
 - Library: `~/.encore/library`, or `ENCORE_LIBRARY`.
-- leaf's cache, read by `import`: `~/Library/Caches/leaf/audio`, or `LEAF_AUDIO_DIR`.
 
-Both use leaf's layout: `<id>.m4a`, `<id>.json` (`{"id","title","artist","duration"}`, plus `"gain"` here once analyzed) and `found.json`, which maps a request to an ID so a repeat skips yt-dlp. Search words are keyed lower-cased with spacing collapsed, links as written, matching leaf.
+The library layout: `<id>.m4a`, `<id>.json` (`{"id","title","artist","duration"}`, plus `"gain"` here once analyzed) and `found.json`, which maps a request to an ID so a repeat skips yt-dlp. Search words are keyed lower-cased with spacing collapsed, links as written.
 
 Settings are `settings.json` in the library (mode 0600): theme, volume, visualizer, level, captions, enrich (off unless true), contact, lastfm_key, idle_minutes, open_shelves (set by folding in the list). `,` in the player and `encore config` change them. Each writer changes only its own key (`UpdateSettings`). The themes live in `app/internal/tui/theme.go`: encore (the default) and encore-light in the brand's Stage palette, the ones copied from the skins of deck, a terminal tool with k9s-style themes (deck-dark, deck-light, the two color-blind ones, deepspan and terminal), plus synthwave, tape-amber, catppuccin-mocha and tokyo-night.
 
 Listens go to `history.jsonl` and `stats.json` in the library (server-written); agent sessions and tool calls to `agents.jsonl` (written by `encore mcp`). Beside each song encore may keep `<id>.outline` (512 bytes of loudness over time), `<id>.lrc` (synced lyrics), `<id>.txt` (lyrics without timings) or `<id>.nolyrics` (looked up, none found), and `<id>.radio` (the songs like it, used for a week). Delete removes them; rename forgets the lyrics and the radio.
 
 Playlists are `playlists/<slug>.json` in the library: `{"name", "ids"}`, IDs in play order. Names are unique ignoring case. Deleting a song from the library removes it from every playlist; an ID whose song is gone is skipped when shown.
-
-## Upstream
-
-leaf is https://github.com/DeepanshuMishraa/leaf. The yt-dlp flags, search order, title parsing and Spotify handling mirror its `src/online.rs` (`fetch`, `search`, `parse_printed`, `song_words`), except that a video with no artist or track in its metadata is named by `splitName` (`docs/specs/similar.md`). When leaf changes its cache format, `import` is what breaks.

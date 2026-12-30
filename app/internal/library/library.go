@@ -85,7 +85,7 @@ func (l *Library) AudioPath(id string) string { return filepath.Join(l.Dir, id+"
 
 func (l *Library) metaPath(id string) string { return filepath.Join(l.Dir, id+".json") }
 
-// Has reports whether both files of a track are present; leaf lists a track only then too.
+// Has reports whether both files of a track are present.
 func (l *Library) Has(id string) bool {
 	_, audioErr := os.Stat(l.AudioPath(id))
 	_, metaErr := os.Stat(l.metaPath(id))
@@ -313,45 +313,6 @@ func (l *Library) writeFound(found map[string]string) error {
 		return err
 	}
 	return writeAtomic(filepath.Join(l.Dir, foundFile), data)
-}
-
-// Import copies the tracks of another library that this one lacks, and the requests
-// that found them.
-func (l *Library) Import(from *Library) (copied, skipped int, err error) {
-	tracks, err := from.Load()
-	if err != nil {
-		return 0, 0, err
-	}
-	if err := os.MkdirAll(l.Dir, 0o755); err != nil {
-		return 0, 0, err
-	}
-	for _, t := range tracks {
-		if l.Has(t.ID) {
-			skipped++
-			continue
-		}
-		if err := copyFile(t.Path, l.AudioPath(t.ID)); err != nil {
-			return copied, skipped, err
-		}
-		if err := l.writeMeta(t); err != nil {
-			return copied, skipped, err
-		}
-		copied++
-	}
-	theirs, err := from.found()
-	if err != nil {
-		return copied, skipped, err
-	}
-	ours, err := l.found()
-	if err != nil {
-		return copied, skipped, err
-	}
-	for k, id := range theirs {
-		if _, ok := ours[k]; !ok && l.Has(id) {
-			ours[k] = id
-		}
-	}
-	return copied, skipped, l.writeFound(ours)
 }
 
 func writeAtomic(path string, data []byte) error {

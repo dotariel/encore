@@ -15,7 +15,7 @@ import (
 func TestAnAgentsChangeShowsInTheStatusLineButHistoryDoesNot(t *testing.T) {
 	m, _, f := beforeEach(t)
 	m.lib.RecordAgent(library.AgentEvent{At: time.Now(), Session: "s", Kind: library.AgentCall, Client: "claude-code", Summary: "played before you looked", Changes: true})
-	fresh := New(m.lib, m.leaf, m.server, f, &fakeLyrics{})
+	fresh := New(m.lib, m.server, f, &fakeLyrics{})
 
 	fresh.Update(tickMsg{})
 	quiet := fresh.status

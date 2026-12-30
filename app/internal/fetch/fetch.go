@@ -21,8 +21,8 @@ import (
 	"encore/internal/library"
 )
 
-// The same choices leaf makes: AAC in MP4 plays everywhere without conversion, and
-// YouTube throttles one long download to playback pace while many small ranges are fast.
+// AAC in MP4 plays everywhere without conversion, and YouTube throttles one long download
+// to playback pace while many small ranges are fast.
 const (
 	format   = "bestaudio[ext=m4a]/bestaudio"
 	printTpl = "%(.{id,title,uploader,artist,track,duration,album,release_year,upload_date,genre})j"
@@ -101,7 +101,7 @@ func ParseRequest(input string) Request {
 }
 
 // Key is how a request is remembered: links as written, since paths can be
-// case-sensitive; words ignoring case and spacing. It matches leaf's found.json keys.
+// case-sensitive; words ignoring case and spacing.
 func (r Request) Key() string {
 	if r.Link {
 		return r.Text

@@ -255,13 +255,13 @@ func seekRequest(arg string) (protocol.Request, error) {
 }
 
 // serveMCP speaks MCP on stdin and stdout until the agent disconnects.
-func serveMCP(lib, leaf *library.Library) error {
+func serveMCP(lib *library.Library) error {
 	c := newClient(lib)
 	defer c.Close()
 	if err := lib.TrimAgentLog(); err != nil {
 		fmt.Fprintln(os.Stderr, "trimming the agent log:", err)
 	}
-	s, disconnected := mcp.NewServer(lib, leaf, fetch.NewFetcher(lib), c, lyricsLooker, newSimilar(lib), Version())
+	s, disconnected := mcp.NewServer(lib, fetch.NewFetcher(lib), c, lyricsLooker, newSimilar(lib), Version())
 	defer disconnected()
 	return s.Run(context.Background(), &sdk.StdioTransport{})
 }

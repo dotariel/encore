@@ -41,11 +41,11 @@ type SimilarFinder interface {
 }
 
 type tools struct {
-	lib, leaf *library.Library
-	fetcher   Fetcher
-	player    Player
-	lyrics    lyrics.Looker
-	similar   SimilarFinder
+	lib     *library.Library
+	fetcher Fetcher
+	player  Player
+	lyrics  lyrics.Looker
+	similar SimilarFinder
 }
 
 type SimilarSong struct {
@@ -137,11 +137,6 @@ type Playlist struct {
 
 type Deleted struct {
 	Deleted string `json:"deleted"`
-}
-
-type Imported struct {
-	Copied  int `json:"copied"`
-	Skipped int `json:"skipped"`
 }
 
 type FileImport struct {
@@ -297,8 +292,8 @@ the closest shelf in use; make a new shelf only when the person asks for one.`
 
 // NewServer builds the MCP server with every tool. The returned function records that the
 // agent left; call it when the server stops.
-func NewServer(lib, leaf *library.Library, f Fetcher, p Player, look lyrics.Looker, similar SimilarFinder, version string) (*sdk.Server, func()) {
-	t := &tools{lib: lib, leaf: leaf, fetcher: f, player: p, lyrics: look, similar: similar}
+func NewServer(lib *library.Library, f Fetcher, p Player, look lyrics.Looker, similar SimilarFinder, version string) (*sdk.Server, func()) {
+	t := &tools{lib: lib, fetcher: f, player: p, lyrics: look, similar: similar}
 	log := newAgentLog(lib)
 	s := sdk.NewServer(&sdk.Implementation{Name: "encore", Version: version},
 		&sdk.ServerOptions{Instructions: Instructions, InitializedHandler: log.connected})
@@ -325,7 +320,6 @@ func NewServer(lib, leaf *library.Library, f Fetcher, p Player, look lyrics.Look
 	sdk.AddTool(s, &sdk.Tool{Name: "remove_from_playlist", Description: "Remove a song from a playlist. The song stays in the library."}, t.removeFromPlaylist)
 	sdk.AddTool(s, &sdk.Tool{Name: "rename_playlist", Description: "Rename a playlist."}, t.renamePlaylist)
 	sdk.AddTool(s, &sdk.Tool{Name: "delete_playlist", Description: "Delete a playlist. Its songs stay in the library.", Annotations: destructive}, t.deletePlaylist)
-	sdk.AddTool(s, &sdk.Tool{Name: "import_from_leaf", Description: "Copy the songs leaf play saved into this library."}, t.importFromLeaf)
 
 	sdk.AddTool(s, &sdk.Tool{Name: "now_playing", Description: "What is playing: the song and everything known about it, position, volume, shuffle, loop, the queue it plays from and the songs up next.", Annotations: read}, t.nowPlaying)
 	sdk.AddTool(s, &sdk.Tool{Name: "play", Description: "Play a song now: it goes into the queue after the current one, and what was queued still follows. Or replace the queue with a playlist or view (liked, recent, top, one shelf, artist, genre, tag or decade) and play it from its first song, or from the song given. With none, resume the queue."}, t.play)
@@ -677,15 +671,6 @@ func (t *tools) deletePlaylist(_ context.Context, _ *sdk.CallToolRequest, in nam
 	}
 	t.changed()
 	return nil, Deleted{Deleted: p.Name}, nil
-}
-
-func (t *tools) importFromLeaf(_ context.Context, _ *sdk.CallToolRequest, _ noIn) (*sdk.CallToolResult, Imported, error) {
-	copied, skipped, err := t.lib.Import(t.leaf)
-	if err != nil {
-		return nil, Imported{}, err
-	}
-	t.changed()
-	return nil, Imported{Copied: copied, Skipped: skipped}, nil
 }
 
 // nowPlaying never starts a server: with none, nothing is playing.

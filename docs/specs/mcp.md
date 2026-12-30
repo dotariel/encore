@@ -75,7 +75,6 @@ tool's structured content and as text. Tools that only read are annotated `readO
 | `remove_from_playlist` | `name`, `song` | the playlist | |
 | `rename_playlist` | `name`, `new_name` | the playlist | When it is the playlist playing, the server's queue follows the new name. |
 | `delete_playlist` | `name` | `{deleted}` | Annotated `destructiveHint`. Deletes the list, not the songs. |
-| `import_from_leaf` | | `{copied, skipped}` | Same as `encore import`. |
 
 ### Playback (through the server)
 

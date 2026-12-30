@@ -8,7 +8,7 @@ import (
 	"encore/internal/library"
 )
 
-func runPlaylist(lib, leaf *library.Library, args []string, stdio IO) int {
+func runPlaylist(lib *library.Library, args []string, stdio IO) int {
 	if len(args) == 0 || args[0] == "list" || args[0] == "ls" {
 		return fail(stdio, listPlaylists(lib, stdio))
 	}
@@ -33,7 +33,7 @@ func runPlaylist(lib, leaf *library.Library, args []string, stdio IO) int {
 		case "show":
 			return fail(stdio, showPlaylist(lib, name, stdio))
 		case "play":
-			return fail(stdio, runTUI(lib, leaf, startAt{playlist: name}))
+			return fail(stdio, runTUI(lib, startAt{playlist: name}))
 		default:
 			return fail(stdio, deletePlaylist(lib, name, yes, stdio))
 		}

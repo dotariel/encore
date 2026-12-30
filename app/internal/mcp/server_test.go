@@ -95,7 +95,7 @@ func beforeEach(t *testing.T) (*sdk.ClientSession, *fakePlayer, *fakeFetcher, *l
 
 // beforeEachWith is beforeEach with the finder similar_songs asks.
 func beforeEachWith(t *testing.T, similar SimilarFinder) (*sdk.ClientSession, *fakePlayer, *fakeFetcher, *library.Library) {
-	lib, leaf := library.NewLibrary(t.TempDir()), library.NewLibrary(t.TempDir())
+	lib := library.NewLibrary(t.TempDir())
 	writeTrack(t, lib.Dir, "aaaaaaaaaaa", "Abba", "Waterloo")
 	writeTrack(t, lib.Dir, "bbbbbbbbbbb", "Blondie", "Call Me")
 	writeTrack(t, lib.Dir, "ccccccccccc", "Blur", "Song 2")
@@ -105,7 +105,7 @@ func beforeEachWith(t *testing.T, similar SimilarFinder) (*sdk.ClientSession, *f
 	}}
 	ctx := context.Background()
 	serverEnd, clientEnd := sdk.NewInMemoryTransports()
-	srv, _ := NewServer(lib, leaf, f, p, fakeLyrics{}, similar, "test")
+	srv, _ := NewServer(lib, f, p, fakeLyrics{}, similar, "test")
 	if _, err := srv.Connect(ctx, serverEnd, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +169,7 @@ func TestEveryToolIsListedAndDeletesAreMarkedDestructive(t *testing.T) {
 	}
 	slices.Sort(names)
 	slices.Sort(destructive)
-	want := "add_song,add_to_playlist,clear_up_next,create_playlist,delete_playlist,delete_song,describe_song,enqueue,get_lyrics,import_files,import_from_leaf,like_song,list_playlists,list_songs,list_tags,mute,next,now_playing,pause,play,previous,remove_from_playlist,rename_playlist,rename_song,resume,seek,set_loop,set_shuffle,set_volume,shelve_songs,show_playlist,similar_songs,stop,tag_songs"
+	want := "add_song,add_to_playlist,clear_up_next,create_playlist,delete_playlist,delete_song,describe_song,enqueue,get_lyrics,import_files,like_song,list_playlists,list_songs,list_tags,mute,next,now_playing,pause,play,previous,remove_from_playlist,rename_playlist,rename_song,resume,seek,set_loop,set_shuffle,set_volume,shelve_songs,show_playlist,similar_songs,stop,tag_songs"
 	if strings.Join(names, ",") != want || strings.Join(destructive, ",") != "delete_playlist,delete_song" {
 		t.Errorf("tools %v\ndestructive %v", names, destructive)
 	}

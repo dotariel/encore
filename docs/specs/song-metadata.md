@@ -27,7 +27,7 @@ person skips and likes instead of guessing again tomorrow.
 | Plays, skips, last played | per-song counters | `stats.json` | the server only |
 | Each listen | one line per event | `history.jsonl` | the server only |
 
-Song files keep leaf's layout and gain fields; leaf ignores what it doesn't know. Counters go in their own
+Song files gain fields. Counters go in their own
 file because they change on every play and only the server writes them, so a song's `.json` is never
 rewritten while a client edits its tags.
 

@@ -156,19 +156,18 @@ func writeTrack(t *testing.T, dir, id, artist, title string) {
 	}
 }
 
-// beforeEach builds a model over three songs, sorted a, b, c, with a leaf cache holding one more.
+// beforeEach builds a model over three songs, sorted a, b, c.
 func beforeEach(t *testing.T) (*Model, *fakePlayer, *fakeFetcher) {
-	dir, leafDir := t.TempDir(), t.TempDir()
+	dir := t.TempDir()
 	writeTrack(t, dir, "a", "Abba", "Waterloo")
 	writeTrack(t, dir, "b", "Blondie", "Call Me")
 	writeTrack(t, dir, "c", "Cher", "Believe")
-	writeTrack(t, leafDir, "z", "Zappa", "Peaches")
 	p := &fakePlayer{volume: 0.5, done: make(chan struct{})}
 	f := &fakeFetcher{FetchFunc: func(context.Context, string) (library.Track, error) {
 		return library.Track{}, errors.New("unexpected fetch")
 	}}
 	lib := library.NewLibrary(dir)
-	m := New(lib, library.NewLibrary(leafDir), newFakeServer(lib, p), f, &fakeLyrics{})
+	m := New(lib, newFakeServer(lib, p), f, &fakeLyrics{})
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 20})
 	return m, p, f
 }
@@ -435,16 +434,6 @@ func TestRenamePromptStartsWithTheCurrentName(t *testing.T) {
 	press(m, "esc")
 	if m.mode != normal {
 		t.Errorf("mode = %v after esc", m.mode)
-	}
-}
-
-func TestImportCopiesLeafsSongsIntoTheList(t *testing.T) {
-	m, _, _ := beforeEach(t)
-
-	run(m, press(m, "i"))
-
-	if len(m.tracks) != 4 || !strings.Contains(m.status, "Imported 1 songs from leaf, 0 already here") {
-		t.Errorf("tracks %d, status %q", len(m.tracks), m.status)
 	}
 }
 
@@ -718,7 +707,7 @@ func TestReopeningPutsTheCursorOnThePlayingSong(t *testing.T) {
 	srv := m.server
 	srv.Do(protocol.Request{Cmd: protocol.Play, ID: "b"}, true)
 
-	again := New(m.lib, m.leaf, srv, f, &fakeLyrics{})
+	again := New(m.lib, srv, f, &fakeLyrics{})
 
 	if again.selected().ID != "b" || len(p.played) != 1 {
 		t.Errorf("selected %s played %v", again.selected().ID, p.played)
@@ -873,11 +862,11 @@ func TestListScrollsToKeepTheCursorVisible(t *testing.T) {
 func TestEmptyLibraryExplainsHowToStart(t *testing.T) {
 	p := &fakePlayer{done: make(chan struct{})}
 	lib := library.NewLibrary(t.TempDir())
-	m := New(lib, library.NewLibrary(t.TempDir()), newFakeServer(lib, p), fakeFetcher{}, &fakeLyrics{})
+	m := New(lib, newFakeServer(lib, p), fakeFetcher{}, &fakeLyrics{})
 
 	press(m, "enter", "d", "r")
 
-	if view := ansi.Strip(m.View()); !strings.Contains(view, "No songs. Press a to") || !strings.Contains(view, "import") || len(p.played) != 0 || m.mode != normal {
+	if view := ansi.Strip(m.View()); !strings.Contains(view, "No songs. Press a to") || len(p.played) != 0 || m.mode != normal {
 		t.Errorf("played %v mode %v; view:\n%s", p.played, m.mode, m.View())
 	}
 }
@@ -964,7 +953,7 @@ func TestQuestionMarkOpensTheKeysAndEscClosesThem(t *testing.T) {
 	open := m.View()
 	press(m, "j", "esc")
 
-	if !strings.Contains(open, "Playing song") || !strings.Contains(open, "Selected song") || !strings.Contains(open, "import from leaf") {
+	if !strings.Contains(open, "Playing song") || !strings.Contains(open, "Selected song") {
 		t.Errorf("keys modal missing:\n%s", open)
 	}
 	if m.mode != normal || m.cursor != 0 || len(p.played) != 0 {
