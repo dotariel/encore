@@ -7,8 +7,8 @@ class Encore < Formula
   license "MIT"
   url "git@github.com:dotariel/encore.git",
       using:    :git,
-      tag:      "v0.10.0",
-      revision: "3e21f8bf35ca33f0f3db043632757c4adefbc7a9"
+      tag:      "v0.10.1",
+      revision: "03eef257cce588b8abeefe5bbf8b8778390e8daa"
   head "git@github.com:dotariel/encore.git", branch: "master", using: :git
 
   depends_on "go" => :build
