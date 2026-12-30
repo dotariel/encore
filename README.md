@@ -290,6 +290,24 @@ Each new song gets measured once. Its loudness levels it, so a quiet 1970s maste
 single play at about the same level (-14 LUFS); its outline becomes the seek bar; and its sound is what
 agents pick by. `encore analyze` measures any backlog at once.
 
+### Optional: getting past download limits
+
+YouTube sometimes refuses a download ("Sign in to confirm you're not a bot"), and age-restricted or
+members-only songs need an account. encore has no sign-in of its own, but yt-dlp can use the YouTube login
+from your browser. Sign in to YouTube in Chrome, then:
+
+```
+mkdir -p ~/.config/yt-dlp
+echo '--cookies-from-browser chrome' >> ~/.config/yt-dlp/config
+yt-dlp --simulate --print title "ytsearch1:daft punk one more time"   # test it
+```
+
+On macOS, allow access to "Chrome Safe Storage" if asked. For another Chrome profile, use
+`chrome:Profile 1`.
+
+This applies to every yt-dlp run on your machine, not only encore's. YouTube can restrict or ban accounts
+used this way, so consider a secondary account. Delete the line to turn it off.
+
 ## From the shell
 
 Playback runs in a small background server that the first command starts. That's why `q` doesn't stop
