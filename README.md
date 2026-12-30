@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="brand/assets/banner.svg" alt="encore" width="420">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/assets/lockup-horizontal-dark.svg">
+    <img src="brand/assets/lockup-horizontal.svg" alt="encore" width="330">
+  </picture>
 </p>
 
 <p align="center"><em>Turn your agents into your DJ.</em></p>

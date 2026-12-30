@@ -125,19 +125,6 @@ def lockup(horizontal, ink, amber, text_amber):
     return svg(f"0 0 {width:.1f} {height:.1f}", mark + word, "encore logo")
 
 
-def banner():
-    # The dark lockup on its own rounded stage, so one image reads on light and dark pages
-    # alike: GitHub does not resolve a relative <picture> srcset in a private repo.
-    inner = lockup(True, INK_D, AMBER_D, AMBER_D)
-    view = inner.split('viewBox="')[1].split('"')[0].split()
-    w, h = float(view[2]), float(view[3])
-    pad_x, pad_y = 56.0, 44.0
-    body = inner.split(">", 1)[1].rsplit("</svg>", 1)[0]
-    return svg(f"0 0 {w + 2 * pad_x:.1f} {h + 2 * pad_y:.1f}",
-               f'<rect width="{w + 2 * pad_x:.1f}" height="{h + 2 * pad_y:.1f}" rx="28" fill="{GROUND_D}"/>'
-               f'<g transform="translate({pad_x},{pad_y})">{body}</g>', "encore")
-
-
 TEXT_AMBER_L = C["brand"]["amber-text"]["light"]
 assets = {
     "mark.svg": svg("0 0 100 100", mark_body(INK_L, AMBER_L), "encore mark"),
@@ -151,7 +138,6 @@ assets = {
     "lockup-horizontal.svg": lockup(True, INK_L, AMBER_L, TEXT_AMBER_L),
     "lockup-horizontal-dark.svg": lockup(True, INK_D, AMBER_D, AMBER_D),
     "lockup-stacked.svg": lockup(False, INK_L, AMBER_L, TEXT_AMBER_L),
-    "banner.svg": banner(),
 }
 os.makedirs(OUT, exist_ok=True)
 for name, content in assets.items():
