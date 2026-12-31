@@ -54,9 +54,9 @@ How to talk about it:
 
 ### The mark: *Spectrum*
 
-Five bars at rest heights 26, 44, 62, 40 and 52 in a 100-unit box. The middle and tallest bar is amber; the others
-are ink. The lit bar is the track the agent picked: one choice, made for you, standing out from the rest. Each bar is mirrored below the baseline at 28% height and 28% opacity, exactly as the player's spectrum
-draws its reflection, so the mark and the app look like each other.
+Five bars, the middle and tallest one amber. The lit bar is the track the agent picked: one choice, made for
+you, standing out from the rest. The reflection is the one the player's spectrum draws, so the mark and the app
+look like each other.
 
 | File | Use |
 |---|---|
@@ -69,36 +69,12 @@ Clear space is one bar width (11 units) on every side. Below 32 px always use th
 
 ### Wordmark and lockups
 
-- [`wordmark.svg`](./assets/wordmark.svg), [`wordmark-dark.svg`](./assets/wordmark-dark.svg): Plex Sans SemiBold,
-  outlined to paths, so they render the same everywhere with no font installed.
-- [`lockup-horizontal.svg`](./assets/lockup-horizontal.svg) and
-  [`lockup-horizontal-dark.svg`](./assets/lockup-horizontal-dark.svg): mark then wordmark, for README headers.
-  The wordmark sits on the bars' baseline, and its x-height is half the tallest bar.
-- [`lockup-stacked.svg`](./assets/lockup-stacked.svg): mark over wordmark, for square spots.
-- For the README, a `<picture>` picks the light or dark horizontal lockup, both with no background.
-- In the terminal player, where no SVG can draw, the top of the song list carries the name and the tagline:
-  `encore` in bold, `en` in the theme's text color and `core` in its accent, then *Turn your agents into your DJ.*
-  in the accent, then a blank row before the list. The accent is amber in the `encore` themes. With the list hidden, both move to the stage's top-left corner.
-- The player's default theme, `encore`, is the Stage palette on its dark ground (`#0F0C09`, ink `#F4EEE6`, amber
-  `#F59E0B` for keys, the cursor, progress and the spectrum's low end, pale amber `#FDE68A` at its high end and
-  for peak caps). `encore-light` is the same on the light ground, with `amber-text` `#B45309` for keys.
-- App icon: [`icon-dark.svg`](./assets/icon-dark.svg) (primary) and [`icon-light.svg`](./assets/icon-light.svg),
-  with rasterized `favicon-16.png`, `favicon-32.png`, `icon-512.png`, and `mark-512.png` and
-  `mark-reversed-512.png` (copied into `app/internal/mediakeys` as the Now Playing fallback artwork).
+- The wordmark is outlined to paths, so it renders the same everywhere with no font installed.
+- Horizontal lockups are for README headers, the stacked one for square spots. Both have no background.
 
 ## 4. Color: *Stage*
 
 Ink is the dark stage, amber the light on it. All values live in [`tokens.json`](./tokens.json).
-
-| Token | Light | Dark | Role |
-|---|---|---|---|
-| `ink` | `#1C1714` | `#F4EEE6` | bars, `en`, text |
-| `amber` | `#D97706` | `#F59E0B` | the lit bar, the one accent |
-| `amber-text` | `#B45309` | `#F59E0B` | amber as text and in the wordmark on light grounds |
-| `ground` | `#FAF7F2` | `#0F0C09` | page background |
-| `surface` | `#FFFFFF` | `#1A1511` | cards |
-| `muted` | `#6B5F52` | `#A89B8C` | captions, secondary text |
-| `hairline` | `#E8E0D4` | `#2A231C` | borders |
 
 - On dark grounds ink inverts to warm off-white, never near-black, and amber brightens one step.
 - Neutrals lean warm, toward the amber. No default greys.
@@ -124,26 +100,10 @@ Both are OFL-1.1 and bundled in [`fonts/`](./fonts). In the terminal encore uses
 only color; the player's themes are its terminal palette, and `tokens.json` → `ansi` maps the brand onto ANSI
 colors for anything plain-text.
 
-## 6. Package
+## 6. Rebuilding
 
-```
-brand/
-├─ BRAND.md          # this file
-├─ tokens.json       # color, type, radius, ansi
-├─ preview.html      # the identity sheet; open it in a browser
-├─ fonts/            # Plex woff2 and ttf, and the OFL license
-├─ tools/            # Go program that rebuilds every asset from the geometry and tokens
-└─ assets/           # mark, wordmark, lockups, icons, favicons (SVG and PNG)
-```
-
-Rebuild after changing a color in `tokens.json` or the geometry in `tools/`:
-
-```
-cd brand/tools && go run .
-```
-
-It is its own Go module, so its dependency stays out of the app. The wordmark is outlined from
-`fonts/IBMPlexSans-SemiBold.ttf`.
+After changing a color or the geometry, run `go run .` in `brand/tools`. It is its own Go module, so its
+dependency stays out of the app.
 
 ## 7. Do and don't
 
