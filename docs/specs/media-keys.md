@@ -9,7 +9,7 @@ macOS only so far.
 - The server registers with macOS as the Now Playing app when it starts, and shows the current song's title,
   artist, length, position and artwork: the song's cover, or the encore mark when it has none: the bars alone on a
   clear background, light for dark mode and dark for light mode (macOS's `AppleInterfaceStyle`, read at each
-  update). `brand/tools/build.py` renders them and copies them into `app/internal/mediakeys` to embed. macOS moves the position along by itself; the server sends it again only when the
+  update). `brand/tools` renders them and copies them into `app/internal/mediakeys` to embed. macOS moves the position along by itself; the server sends it again only when the
   song, playing or paused, its cover (when one arrives) or the position changes (a seek of more than 2
   seconds), checking once a second.
 - Keys go through the same requests as the CLI, marked `from: person`, so history and stats treat them as yours:

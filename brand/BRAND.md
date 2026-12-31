@@ -131,17 +131,19 @@ brand/
 ├─ BRAND.md          # this file
 ├─ tokens.json       # color, type, radius, ansi
 ├─ preview.html      # the identity sheet; open it in a browser
-├─ fonts/            # Plex woff2 and the OFL license
-├─ tools/build.py    # rebuilds every asset from the geometry and tokens
+├─ fonts/            # Plex woff2 and ttf, and the OFL license
+├─ tools/            # Go program that rebuilds every asset from the geometry and tokens
 └─ assets/           # mark, wordmark, lockups, icons, favicons (SVG and PNG)
 ```
 
-Rebuild after changing a color in `tokens.json` or the geometry in `tools/build.py`:
+Rebuild after changing a color in `tokens.json` or the geometry in `tools/`:
 
 ```
-pip install fonttools brotli
-python3 brand/tools/build.py      # PNGs need rsvg-convert: brew install librsvg
+cd brand/tools && go run .
 ```
+
+It is its own Go module, so its dependency stays out of the app. The wordmark is outlined from
+`fonts/IBMPlexSans-SemiBold.ttf`.
 
 ## 7. Do and don't
 
@@ -154,7 +156,7 @@ Don't:
 - Recolor the bars, light a different bar, or add bars.
 - Drop the reflection from the full mark (only the favicon goes without).
 - Set small text in `amber` `#D97706` on light grounds.
-- Re-space or re-weight the wordmark by hand; change `tools/build.py` and rebuild.
+- Re-space or re-weight the wordmark by hand; change `tools/word.go` and rebuild.
 - Add a second accent hue.
 
 ## 8. Decision record

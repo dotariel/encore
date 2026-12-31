@@ -213,7 +213,7 @@ func (m *macos) str(s string) objc.ID {
 }
 
 // The encore mark, for songs without a cover: light bars for dark mode, dark for light.
-// brand/tools/build.py renders both.
+// brand/tools renders both.
 var (
 	//go:embed mark-dark-mode.png
 	markDarkMode []byte
