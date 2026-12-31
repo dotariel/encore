@@ -38,7 +38,7 @@ func TestUnknownThemeNamesAreTheDefault(t *testing.T) {
 }
 
 func TestEncoreThemesComeFirst(t *testing.T) {
-	if names := ThemeNames(); names[0] != "encore" || names[1] != "encore-light" || names[2] != "dark" {
+	if names := ThemeNames(); names[0] != "encore" || names[1] != "encore-light" || names[2] != "catppuccin-mocha" {
 		t.Errorf("theme order = %v, want the encore themes first", names)
 	}
 }

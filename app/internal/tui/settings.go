@@ -29,11 +29,18 @@ func vizNamed(saved string) visualizer {
 
 // ThemeNames are the themes, in the picker's order.
 func ThemeNames() []string {
+	themes, _ := loadThemes()
 	var out []string
 	for _, t := range themes {
 		out = append(out, t.name)
 	}
 	return out
+}
+
+// ThemeProblems says why any of the person's theme files were left out.
+func ThemeProblems() []error {
+	_, problems := loadThemes()
+	return problems
 }
 
 // ThemeName is a saved theme's name, the default when none or an unknown one is saved.

@@ -31,7 +31,7 @@ func TestBandLevelsOfTooFewSamplesAreSilent(t *testing.T) {
 }
 
 func TestSpectrumBarsDrawLevelsCapsAndReflection(t *testing.T) {
-	got := spectrumBars([]float64{0, 0.5, 1}, []float64{0.5, 0.5, 1}, 2, newStyles(themes[0]))
+	got := spectrumBars([]float64{0, 0.5, 1}, []float64{0.5, 0.5, 1}, 2, newStyles(themeNamed("encore")))
 
 	want := []string{
 		"▁ ▁ █",

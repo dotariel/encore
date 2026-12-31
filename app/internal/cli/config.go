@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -116,7 +117,8 @@ func config(lib *library.Library, args []string, out io.Writer) error {
 		change = func(s *library.Settings) { s.Visualizer = value }
 	case "theme":
 		if !slices.Contains(tui.ThemeNames(), value) {
-			return fmt.Errorf("theme is one of %s", strings.Join(tui.ThemeNames(), ", "))
+			err := fmt.Errorf("theme is one of %s", strings.Join(tui.ThemeNames(), ", "))
+			return errors.Join(append([]error{err}, tui.ThemeProblems()...)...)
 		}
 		change = func(s *library.Settings) { s.Theme = value }
 	case "contact":

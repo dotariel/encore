@@ -1,0 +1,16 @@
+{
+  "muted": "244",
+  "faint": "240",
+  "line": "237",
+  "key": "4",
+  "accent": "6",
+  "violet": "5",
+  "amber": "3",
+  "reflection": [
+    "238",
+    "236",
+    "234"
+  ],
+  "gradient_from": "#d6d6d6",
+  "gradient_to": "#9c88a8"
+}

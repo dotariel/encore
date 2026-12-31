@@ -48,7 +48,7 @@ modals: a framed box centered on the screen, in groups.
 | Captions | `captions` | on, off | on | at once |
 | Visualizer | `visualizer` | waveform, spectrum, off | waveform | at once; `v` cycles it and now remembers it |
 | Song list | `hide_list` | shown, hidden | shown | at once; `b` toggles it, and `tab`, `/`, `o` and `w` show it again since they need it |
-| Theme | `theme` | the themes | encore | at once; the picker previews |
+| Theme | `theme` | the [themes](themes.md) | encore | at once; the picker previews |
 | Look up genres and moods | `enrich` | on, off | off | the next background pass |
 | Contact for MusicBrainz | `contact` | text, up to 100 characters | none | the next request |
 | Last.fm API key | `lastfm_key` | text | none | the next background pass |

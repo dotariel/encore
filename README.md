@@ -264,7 +264,8 @@ follows it), `e` adds a song to the end, and `P` plays the whole list on screen,
 your filter results, as the queue. When the queue runs out, the music stops. `u` shows it, `J`/`K`
 reorder it, and it's still there after a restart. Synced lyrics come from [LRCLIB](https://lrclib.net) and are cached
 with the song. Twelve themes: `encore` (the default) and `encore-light` in the brand colors, plus dark, synthwave, tape-amber, catppuccin-mocha, tokyo-night and more. `T`
-previews them.
+previews them. You can
+[add your own](app/internal/tui/themes/README.md) without rebuilding.
 
 ## Adding music
 
@@ -358,6 +359,7 @@ want after upgrading.
 | Settings | `settings.json`: playback, look, lookup and server settings ([every key](docs/specs/settings.md)), readable only by you; change them with `,` or `encore config`, the volume with `+`/`-` or `encore volume` |
 | Listening history | `history.jsonl` and `stats.json` |
 | Server socket | `$TMPDIR/encore-<uid>.sock`, or `ENCORE_SOCKET` |
+| Your themes | `~/.encore/themes/*.json`, or `ENCORE_THEMES` ([how to write one](app/internal/tui/themes/README.md)) |
 | Agent log | `agents.jsonl` |
 
 A library from an earlier version (`~/Music/encore`, or the older `~/Music/tapedeck`) moves over the

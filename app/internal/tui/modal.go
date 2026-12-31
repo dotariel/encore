@@ -38,7 +38,7 @@ func (m *Model) helpKey(msg tea.KeyMsg) tea.Cmd {
 
 func (m *Model) openThemes() {
 	m.themeBefore = m.theme
-	for i, t := range themes {
+	for i, t := range m.themes {
 		if t.name == m.theme.name {
 			m.themeCursor = i
 		}
@@ -50,7 +50,7 @@ func (m *Model) openThemes() {
 func (m *Model) themeKey(msg tea.KeyMsg) tea.Cmd {
 	switch msg.String() {
 	case "j", "down":
-		m.themeCursor = min(m.themeCursor+1, len(themes)-1)
+		m.themeCursor = min(m.themeCursor+1, len(m.themes)-1)
 	case "k", "up":
 		m.themeCursor = max(m.themeCursor-1, 0)
 	case "enter":
@@ -66,7 +66,7 @@ func (m *Model) themeKey(msg tea.KeyMsg) tea.Cmd {
 		m.useTheme(m.themeBefore)
 		return nil
 	}
-	m.useTheme(themes[m.themeCursor])
+	m.useTheme(m.themes[m.themeCursor])
 	return nil
 }
 
@@ -110,7 +110,7 @@ func (m *Model) helpBox() []string {
 
 func (m *Model) themeBox() []string {
 	var body []string
-	for i, t := range themes {
+	for i, t := range m.themes {
 		swatch := ""
 		for _, c := range []string{t.key, t.accent, t.violet, t.amber} {
 			swatch += lipgloss.NewStyle().Foreground(lipgloss.Color(c)).Render("██") + " "

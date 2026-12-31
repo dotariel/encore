@@ -35,6 +35,7 @@ func writeTrack(t *testing.T, dir, id, artist, title string) {
 // beforeEach points both directories at temp folders and holds two songs in the library.
 func beforeEach(t *testing.T) (lib string) {
 	lib = t.TempDir()
+	t.Setenv("ENCORE_THEMES", t.TempDir())
 	t.Setenv("ENCORE_LIBRARY", lib)
 	t.Setenv("ENCORE_SOCKET", sockPath(t))
 	original := newClient

@@ -19,30 +19,6 @@ type theme struct {
 	gradientFrom, gradientTo   string
 }
 
-// themes are encore's two first, encore as the default, then the general dark, light and
-// color-blind palettes, encore's synthwave and tape-amber, two well-known editor palettes, and
-// the terminal's own colors last.
-var themes = []theme{
-	// encore is the brand's Stage palette: warm near-black, off-white ink, amber light.
-	newTheme("encore", "#0F0C09", "#F4EEE6", "#A89B8C", "#F59E0B", "#F59E0B", "#FDE68A", "#FDE68A"),
-	newTheme("encore-light", "#FAF7F2", "#1C1714", "#6B5F52", "#B45309", "#D97706", "#B45309", "#92400E"),
-	newTheme("dark", "#1a1b1e", "#e6e7ea", "#8a8f99", "#8b9cf7", "#4aa8f0", "#c987e0", "#e5b447"),
-	newTheme("light", "#fcfcfb", "#1f2328", "#6b7078", "#4b57d6", "#0b66c3", "#8a3fb0", "#8f5f00"),
-	newTheme("cb-dark", "#1a1b1e", "#e6e7ea", "#8a8f99", "#8a93a6", "#2fd0e0", "#d28bd0", "#f4e225"),
-	newTheme("cb-light", "#fcfcfb", "#1f2328", "#6b7078", "#5a6270", "#1b636a", "#8a3a8c", "#9b6a08"),
-	newTheme("periwinkle", "#090b12", "#eaebf4", "#969db6", "#a5b4fc", "#60a5fa", "#a78bfa", "#d29922"),
-	newTheme("synthwave", "#1a1033", "#f4eefc", "#9a86c2", "#ff7edb", "#ff4fa3", "#36e2f6", "#fede5d"),
-	newTheme("tape-amber", "#17110a", "#f5e6c8", "#a08a68", "#ffb347", "#e8590c", "#ffc14d", "#fff0c2"),
-	newTheme("catppuccin-mocha", "#1e1e2e", "#cdd6f4", "#a6adc8", "#b4befe", "#89b4fa", "#cba6f7", "#fab387"),
-	newTheme("tokyo-night", "#1a1b26", "#c0caf5", "#737aa2", "#7aa2f7", "#7dcfff", "#bb9af7", "#ff9e64"),
-	{
-		name: "terminal", muted: "244", faint: "240", line: "237",
-		key: "4", accent: "6", violet: "5", amber: "3",
-		reflection:   [reflectionRows]string{"238", "236", "234"},
-		gradientFrom: "#d6d6d6", gradientTo: "#9c88a8",
-	},
-}
-
 // newTheme derives the fainter shades a palette does not set by mixing toward its background.
 func newTheme(name, bg, fg, muted, key, accent, violet, amber string) theme {
 	mid := blend(accent, violet, 0.5)
@@ -53,15 +29,6 @@ func newTheme(name, bg, fg, muted, key, accent, violet, amber string) theme {
 		reflection:   [reflectionRows]string{blend(mid, bg, 0.7), blend(mid, bg, 0.8), blend(mid, bg, 0.9)},
 		gradientFrom: accent, gradientTo: violet,
 	}
-}
-
-func themeNamed(name string) theme {
-	for _, t := range themes {
-		if t.name == name {
-			return t
-		}
-	}
-	return themes[0]
 }
 
 type styles struct {

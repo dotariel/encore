@@ -163,6 +163,7 @@ type Model struct {
 	// themeBefore is the theme to put back when the picker is cancelled.
 	themeBefore theme
 	themeCursor int
+	themes      []theme
 	st          styles
 	viz         visualizer
 	// settingCursor and settingSet belong to the settings modal and its text prompt.
@@ -192,7 +193,9 @@ func New(lib *library.Library, srv Server, f Fetcher, lf LyricsFetcher) *Model {
 	input.CharLimit = 500
 	m := &Model{lib: lib, server: srv, fetcher: f, lyrics: lf, input: input, height: 24, width: 80, finding: map[string]bool{}}
 	settings := lib.Settings()
-	m.useTheme(themeNamed(settings.Theme))
+	themes, problems := loadThemes()
+	m.themes = themes
+	m.useTheme(themeIn(themes, settings.Theme))
 	m.captions = settings.CaptionsOn()
 	m.viz = vizNamed(settings.Visualizer)
 	m.listHidden = settings.HideList
@@ -202,6 +205,9 @@ func New(lib *library.Library, srv Server, f Fetcher, lf LyricsFetcher) *Model {
 	m.reload()
 	m.request(protocol.Request{Cmd: protocol.GetState}, true)
 	m.reattach()
+	if len(problems) > 0 {
+		m.alert(problems[0].Error())
+	}
 	return m
 }
 
