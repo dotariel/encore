@@ -11,12 +11,12 @@ func TestEachSettingsUpdateKeepsTheOthersAndStaysOutOfTheSongs(t *testing.T) {
 
 	volume := 0.3
 
-	l.UpdateSettings(func(s *Settings) { s.Theme = "deepspan" })
+	l.UpdateSettings(func(s *Settings) { s.Theme = "periwinkle" })
 	l.UpdateSettings(func(s *Settings) { s.Volume = &volume })
 	tracks, _ := l.Load()
 
 	got := l.Settings()
-	if got.Theme != "deepspan" || got.Volume == nil || *got.Volume != 0.3 || len(tracks) != 0 {
+	if got.Theme != "periwinkle" || got.Volume == nil || *got.Volume != 0.3 || len(tracks) != 0 {
 		t.Errorf("settings %+v, tracks %v", got, tracks)
 	}
 }

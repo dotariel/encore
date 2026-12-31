@@ -13,7 +13,7 @@
 | Positioning | The music player that makes the agents you work with your DJ |
 | Mark | *Spectrum*: five bars, the middle one lit, with the reflection the player draws |
 | Brand pair | `ink` (the bars, the stage) + `amber` (the light on them) |
-| Type | IBM Plex Sans + IBM Plex Mono (OFL-1.1), the same faces as deepspan and forge |
+| Type | IBM Plex Sans + IBM Plex Mono (OFL-1.1) |
 | Wordmark | Plex Sans SemiBold (600), tracking -0.035em, two-tone `en`·`core` |
 
 ## 1. Name and usage
@@ -78,8 +78,7 @@ Clear space is one bar width (11 units) on every side. Below 32 px always use th
 - For the README, a `<picture>` picks the light or dark horizontal lockup, both with no background.
 - In the terminal player, where no SVG can draw, the top of the song list carries the name and the tagline:
   `encore` in bold, `en` in the theme's text color and `core` in its accent, then *Turn your agents into your DJ.*
-  in the accent, then a blank row before the list. The accent is amber in the `encore` themes. The `stack` theme
-  draws the tagline in its second accent, purple. With the list hidden, both move to the stage's top-left corner.
+  in the accent, then a blank row before the list. The accent is amber in the `encore` themes. With the list hidden, both move to the stage's top-left corner.
 - The player's default theme, `encore`, is the Stage palette on its dark ground (`#0F0C09`, ink `#F4EEE6`, amber
   `#F59E0B` for keys, the cursor, progress and the spectrum's low end, pale amber `#FDE68A` at its high end and
   for peak caps). `encore-light` is the same on the light ground, with `amber-text` `#B45309` for keys.
@@ -89,8 +88,7 @@ Clear space is one bar width (11 units) on every side. Below 32 px always use th
 
 ## 4. Color: *Stage*
 
-Ink is the dark stage, amber the light on it. Warm where deepspan is cool blue, so the family sits together without
-looking alike. All values live in [`tokens.json`](./tokens.json).
+Ink is the dark stage, amber the light on it. All values live in [`tokens.json`](./tokens.json).
 
 | Token | Light | Dark | Role |
 |---|---|---|---|
@@ -173,6 +171,6 @@ Don't:
 - **Mark, *Spectrum*.** Chosen over *Replay disc* (a record with a returning arrow), *Curtain call* (a spotlight on
   a note) and *Waveform loop* (the song's outline as a ring). The bars are what you see in the player, and the
   reflection makes them encore's rather than any equalizer's.
-- **Palette, *Stage*.** Chosen over periwinkle (the player's deck-dark theme, too close to deepspan's blue) and
+- **Palette, *Stage*.** Chosen over periwinkle (too cool for a lit stage) and
   synthwave pink and cyan (loud, and least like the family). Warm ink and amber reads as a lit stage.
-- **Type, IBM Plex.** Shared with deepspan and forge on purpose, so the three read as one family.
+- **Type, IBM Plex.** Open-licensed sans and mono faces that pair well.

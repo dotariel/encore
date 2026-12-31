@@ -8,40 +8,33 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// A theme's colors take their roles from deck's skins: bg and fg the screen, muted the
-// secondary text, key the key hints and the cursor, accent and violet the ends of the
-// spectrum (deck's new and modify colors) and amber the peaks and messages (pending).
+// A theme's colors take these roles: bg and fg the screen, muted the secondary text, key the
+// key hints and the cursor, accent and violet the ends of the spectrum, and amber the peaks and
+// messages.
 type theme struct {
 	name                       string
 	bg, fg, muted, faint, line string
 	key, accent, violet, amber string
 	reflection                 [reflectionRows]string
 	gradientFrom, gradientTo   string
-	// mark, when set, is a second accent for the waveform, the peak caps and the small marks
-	// around the song, which otherwise share the colors above.
-	mark string
 }
 
-// themes are encore's two first, encore as the default, then STACK's, deck's shipped
-// palettes, encore's synthwave and tape-amber, two well-known editor palettes, and deck's
-// terminal last.
+// themes are encore's two first, encore as the default, then the general dark, light and
+// color-blind palettes, encore's synthwave and tape-amber, two well-known editor palettes, and
+// the terminal's own colors last.
 var themes = []theme{
 	// encore is the brand's Stage palette: warm near-black, off-white ink, amber light.
-	deckTheme("encore", "#0F0C09", "#F4EEE6", "#A89B8C", "#F59E0B", "#F59E0B", "#FDE68A", "#FDE68A"),
-	deckTheme("encore-light", "#FAF7F2", "#1C1714", "#6B5F52", "#B45309", "#D97706", "#B45309", "#92400E"),
-	// stack is the STACK brand on its darkest gray: gray ink, STACK Green as the one
-	// emphasis, its gradient greens for the spectrum and the yellow accent for messages. The
-	// purple is the brand's #4341BC lightened toward the ink, as it is too dim to read on the gray.
-	deckTheme("stack", "#1C1C1C", "#F4F4F4", "#8C8C8C", "#33B270", "#33B270", "#008E4A", "#FFDB45").marked("#8180D0"),
-	deckTheme("deck-dark", "#1a1b1e", "#e6e7ea", "#8a8f99", "#8b9cf7", "#4aa8f0", "#c987e0", "#e5b447"),
-	deckTheme("deck-light", "#fcfcfb", "#1f2328", "#6b7078", "#4b57d6", "#0b66c3", "#8a3fb0", "#8f5f00"),
-	deckTheme("deck-cb-dark", "#1a1b1e", "#e6e7ea", "#8a8f99", "#8a93a6", "#2fd0e0", "#d28bd0", "#f4e225"),
-	deckTheme("deck-cb-light", "#fcfcfb", "#1f2328", "#6b7078", "#5a6270", "#1b636a", "#8a3a8c", "#9b6a08"),
-	deckTheme("deepspan", "#090b12", "#eaebf4", "#969db6", "#a5b4fc", "#60a5fa", "#a78bfa", "#d29922"),
-	deckTheme("synthwave", "#1a1033", "#f4eefc", "#9a86c2", "#ff7edb", "#ff4fa3", "#36e2f6", "#fede5d"),
-	deckTheme("tape-amber", "#17110a", "#f5e6c8", "#a08a68", "#ffb347", "#e8590c", "#ffc14d", "#fff0c2"),
-	deckTheme("catppuccin-mocha", "#1e1e2e", "#cdd6f4", "#a6adc8", "#b4befe", "#89b4fa", "#cba6f7", "#fab387"),
-	deckTheme("tokyo-night", "#1a1b26", "#c0caf5", "#737aa2", "#7aa2f7", "#7dcfff", "#bb9af7", "#ff9e64"),
+	newTheme("encore", "#0F0C09", "#F4EEE6", "#A89B8C", "#F59E0B", "#F59E0B", "#FDE68A", "#FDE68A"),
+	newTheme("encore-light", "#FAF7F2", "#1C1714", "#6B5F52", "#B45309", "#D97706", "#B45309", "#92400E"),
+	newTheme("dark", "#1a1b1e", "#e6e7ea", "#8a8f99", "#8b9cf7", "#4aa8f0", "#c987e0", "#e5b447"),
+	newTheme("light", "#fcfcfb", "#1f2328", "#6b7078", "#4b57d6", "#0b66c3", "#8a3fb0", "#8f5f00"),
+	newTheme("cb-dark", "#1a1b1e", "#e6e7ea", "#8a8f99", "#8a93a6", "#2fd0e0", "#d28bd0", "#f4e225"),
+	newTheme("cb-light", "#fcfcfb", "#1f2328", "#6b7078", "#5a6270", "#1b636a", "#8a3a8c", "#9b6a08"),
+	newTheme("periwinkle", "#090b12", "#eaebf4", "#969db6", "#a5b4fc", "#60a5fa", "#a78bfa", "#d29922"),
+	newTheme("synthwave", "#1a1033", "#f4eefc", "#9a86c2", "#ff7edb", "#ff4fa3", "#36e2f6", "#fede5d"),
+	newTheme("tape-amber", "#17110a", "#f5e6c8", "#a08a68", "#ffb347", "#e8590c", "#ffc14d", "#fff0c2"),
+	newTheme("catppuccin-mocha", "#1e1e2e", "#cdd6f4", "#a6adc8", "#b4befe", "#89b4fa", "#cba6f7", "#fab387"),
+	newTheme("tokyo-night", "#1a1b26", "#c0caf5", "#737aa2", "#7aa2f7", "#7dcfff", "#bb9af7", "#ff9e64"),
 	{
 		name: "terminal", muted: "244", faint: "240", line: "237",
 		key: "4", accent: "6", violet: "5", amber: "3",
@@ -50,8 +43,8 @@ var themes = []theme{
 	},
 }
 
-// deckTheme derives the fainter shades a palette does not set by mixing toward its background.
-func deckTheme(name, bg, fg, muted, key, accent, violet, amber string) theme {
+// newTheme derives the fainter shades a palette does not set by mixing toward its background.
+func newTheme(name, bg, fg, muted, key, accent, violet, amber string) theme {
 	mid := blend(accent, violet, 0.5)
 	return theme{
 		name: name, bg: bg, fg: fg, muted: muted, key: key, accent: accent, violet: violet, amber: amber,
@@ -60,12 +53,6 @@ func deckTheme(name, bg, fg, muted, key, accent, violet, amber string) theme {
 		reflection:   [reflectionRows]string{blend(mid, bg, 0.7), blend(mid, bg, 0.8), blend(mid, bg, 0.9)},
 		gradientFrom: accent, gradientTo: violet,
 	}
-}
-
-// marked is t with c as its second accent, shown in the picker in place of the violet.
-func (t theme) marked(c string) theme {
-	t.mark, t.violet = c, c
-	return t
 }
 
 func themeNamed(name string) theme {
@@ -97,9 +84,6 @@ func newStyles(t theme) styles {
 		accent: fg(t.accent), status: fg(t.amber), peak: fg(t.amber),
 		wave: fg(t.accent), note: fg(t.key), tag: fg(t.faint),
 		from: t.gradientFrom, to: t.gradientTo,
-	}
-	if t.mark != "" {
-		s.wave, s.peak, s.note, s.tag = fg(t.mark), fg(t.mark), fg(t.mark), fg(t.mark)
 	}
 	if t.fg != "" {
 		s.bright, s.text = s.bright.Foreground(lipgloss.Color(t.fg)), fg(t.fg)

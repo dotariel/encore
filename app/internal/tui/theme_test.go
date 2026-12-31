@@ -3,9 +3,6 @@ package tui
 import (
 	"strings"
 	"testing"
-
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
 )
 
 func TestThemePickerPreviewsThenKeepsTheChoice(t *testing.T) {
@@ -16,7 +13,7 @@ func TestThemePickerPreviewsThenKeepsTheChoice(t *testing.T) {
 	press(m, "enter")
 	reopened := New(m.lib, m.server, f, &fakeLyrics{})
 
-	if previewing != "encore-light" || !strings.Contains(picker, "deepspan") || !strings.Contains(picker, "Theme") {
+	if previewing != "encore-light" || !strings.Contains(picker, "periwinkle") || !strings.Contains(picker, "Theme") {
 		t.Errorf("previewing %q; picker:\n%s", previewing, picker)
 	}
 	if m.mode != normal || m.status != "Theme: encore-light" || reopened.theme.name != "encore-light" {
@@ -35,87 +32,19 @@ func TestEscInTheThemePickerPutsTheOldThemeBack(t *testing.T) {
 }
 
 func TestUnknownThemeNamesAreTheDefault(t *testing.T) {
-	if themeNamed("nope").name != "encore" || themeNamed("deepspan").bg != "#090b12" {
-		t.Errorf("unknown = %s, deepspan bg = %s", themeNamed("nope").name, themeNamed("deepspan").bg)
+	if themeNamed("nope").name != "encore" || themeNamed("periwinkle").bg != "#090b12" {
+		t.Errorf("unknown = %s, periwinkle bg = %s", themeNamed("nope").name, themeNamed("periwinkle").bg)
 	}
 }
 
-func TestStackThemeIsTheBrandPaletteOnDarkestGrayAfterTheEncoreThemes(t *testing.T) {
-	s := themeNamed("stack")
-
-	if s.name != "stack" || s.bg != "#1C1C1C" || s.fg != "#F4F4F4" || s.muted != "#8C8C8C" || s.amber != "#FFDB45" {
-		t.Errorf("stack theme = %+v", s)
-	}
-	if s.key != "#33B270" || s.gradientFrom != "#33B270" || s.gradientTo != "#008E4A" {
-		t.Errorf("stack green: key %s, gradient %s to %s", s.key, s.gradientFrom, s.gradientTo)
-	}
-	if names := ThemeNames(); names[0] != "encore" || names[2] != "stack" {
-		t.Errorf("theme order = %v, want encore first and stack third", names)
+func TestEncoreThemesComeFirst(t *testing.T) {
+	if names := ThemeNames(); names[0] != "encore" || names[1] != "encore-light" || names[2] != "dark" {
+		t.Errorf("theme order = %v, want the encore themes first", names)
 	}
 }
 
-func TestStackMarksTheWaveformPeaksAndSongInPurpleAndKeepsKeysAndSeekBarGreen(t *testing.T) {
-	const green, purple = lipgloss.Color("#33B270"), lipgloss.Color("#8180D0")
-	s := newStyles(themeNamed("stack"))
-
-	for name, st := range map[string]lipgloss.Style{"wave": s.wave, "peak": s.peak, "note": s.note, "tag": s.tag} {
-		if st.GetForeground() != purple {
-			t.Errorf("%s = %v, want %v", name, st.GetForeground(), purple)
-		}
-	}
-	if s.key.GetForeground() != green || s.accent.GetForeground() != green {
-		t.Errorf("key %v, accent %v, want both %v", s.key.GetForeground(), s.accent.GetForeground(), green)
-	}
-}
-
-func TestStackDrawsTheSecondAccentAroundThePlayingSong(t *testing.T) {
-	m, _, _ := beforeEach(t)
-	original := lipgloss.ColorProfile()
-	defer lipgloss.SetColorProfile(original)
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	m.theme, m.st = themeNamed("stack"), newStyles(themeNamed("stack"))
-	const purple = "\x1b[38;2;129;128;208m"
-
-	press(m, "enter", "j", "e")
-	m.playing.Tags = []string{"focus"}
-	m.viz = vizWave
-	view := m.View()
-
-	for _, mark := range []string{"Turn your agents", "♪ ", "#focus", "up next", "level", "⠤"} {
-		if !strings.Contains(view, purple+mark) {
-			t.Errorf("%q is not drawn in the second accent", mark)
-		}
-	}
-	if box := strings.Join(m.queueBox(), "\n"); !strings.Contains(box, purple+"♪ ") {
-		t.Error("the queue box's note is not drawn in the second accent")
-	}
-	if bars := spectrumBars([]float64{0}, []float64{0.5}, 4, m.st); !strings.Contains(strings.Join(bars, "\n"), purple+"▁") {
-		t.Error("the peak cap is not drawn in the second accent")
-	}
-}
-
-func TestStackDrawsBothSeekBarsInGreen(t *testing.T) {
-	m, _, _ := beforeEach(t)
-	original := lipgloss.ColorProfile()
-	defer lipgloss.SetColorProfile(original)
-	lipgloss.SetColorProfile(termenv.TrueColor)
-	m.st = newStyles(themeNamed("stack"))
-	const green = "\x1b[38;2;51;178;112m"
-
-	press(m, "enter")
-	m.state.Position = m.state.Song.Duration / 2
-	m.outline = nil
-	flat := m.progress(20)[0]
-	m.outline, m.songFor = []byte{255}, m.playingID()
-	outlined := m.progress(20)[0]
-
-	if !strings.HasPrefix(flat, green+"━") || !strings.HasPrefix(outlined, green+"█") {
-		t.Errorf("flat bar %q, outlined bar %q", flat, outlined)
-	}
-}
-
-func TestAThemeWithNoSecondAccentMarksInItsOwnColors(t *testing.T) {
-	s := newStyles(themeNamed("deck-dark"))
+func TestSmallMarksUseTheThemesOwnColors(t *testing.T) {
+	s := newStyles(themeNamed("dark"))
 
 	if s.wave.GetForeground() != s.accent.GetForeground() || s.peak.GetForeground() != s.status.GetForeground() {
 		t.Errorf("wave %v, peak %v", s.wave.GetForeground(), s.peak.GetForeground())
@@ -157,7 +86,7 @@ func TestBlendMixesHexColors(t *testing.T) {
 }
 
 func TestGreyedStylesColorEveryBarAlikeInTheMutedGrey(t *testing.T) {
-	s := newStyles(themeNamed("deck-dark"))
+	s := newStyles(themeNamed("dark"))
 	g := s.greyed()
 
 	if g.bar(0, 5).GetForeground() != g.bar(4, 5).GetForeground() || g.bar(0, 5).GetForeground() != s.dim.GetForeground() {

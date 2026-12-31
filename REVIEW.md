@@ -1,6 +1,6 @@
 # Review contract
 
-The org standards apply to every change here. This contract adds the gates that are encore's own; each one cites the
+These are encore's review gates; each one cites the
 document that holds the rule. Read the spec of what you change first: `docs/specs/<topic>.md`, listed in `CLAUDE.md`.
 
 | Gate | Applies when | Fails when | Severity |

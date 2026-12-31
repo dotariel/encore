@@ -263,8 +263,7 @@ they stay with Music.
 follows it), `e` adds a song to the end, and `P` plays the whole list on screen, a view, a playlist or
 your filter results, as the queue. When the queue runs out, the music stops. `u` shows it, `J`/`K`
 reorder it, and it's still there after a restart. Synced lyrics come from [LRCLIB](https://lrclib.net) and are cached
-with the song. Thirteen themes: `encore` (the default) and `encore-light` in the brand colors, `stack` in
-STACK's brand on dark gray, plus deck-dark, synthwave, tape-amber, catppuccin-mocha, tokyo-night and more. `T`
+with the song. Twelve themes: `encore` (the default) and `encore-light` in the brand colors, plus dark, synthwave, tape-amber, catppuccin-mocha, tokyo-night and more. `T`
 previews them.
 
 ## Adding music

@@ -16,7 +16,7 @@ modals: a framed box centered on the screen, in groups.
 │ ▎ Loudness leveling              on                        │
 │   Captions                       on                        │
 │   Visualizer                     spectrum                  │
-│   Theme                          deck-dark                 │
+│   Theme                          dark                      │
 │                                                            │
 │   Song info                                                │
 │   Look up genres and moods       off                       │
